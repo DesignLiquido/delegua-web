@@ -323,10 +323,10 @@
   dependencies:
     dayjs "^1.11.13"
 
-"@designliquido/delegua@^1.28.6":
-  version "1.28.6"
-  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.28.6.tgz#73e1af7cd9eb657c392b344b2ad88d4a1608dd90"
-  integrity sha512-hDhOdRZOI2MwKLS0f7Q3STUlyOF2loxx8q8VhsnZr8ZSrF7GxsFGXufHCC2AHQfKprhTItfEqi4+SleuHS3t+Q==
+"@designliquido/delegua@^1.29.1":
+  version "1.29.1"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.29.1.tgz#81bb45a3f40fdd53df07f06b1e45a7b4d8d90bfe"
+  integrity sha512-swMaxOqQs2qZGJ82rfzph7MK2ad9OwQBamlsL+YfZN5tZNdBqxK2R+z4dwWHjr/xQ5riHUZ5EEZCxYCQJwTI7w==
   dependencies:
     antlr4ts "^0.5.0-alpha.4"
     browser-process-hrtime "^1.0.0"
