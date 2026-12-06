@@ -665,7 +665,7 @@ exports.default = {
     },
 };
 
-},{"../construtos":41,"../informacao-elemento-sintatico":77}],9:[function(require,module,exports){
+},{"../construtos":41,"../informacao-elemento-sintatico":111}],9:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatico");
@@ -750,7 +750,7 @@ exports.default = {
     },
 };
 
-},{"../informacao-elemento-sintatico":77}],10:[function(require,module,exports){
+},{"../informacao-elemento-sintatico":111}],10:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.implementacaoParticao = void 0;
@@ -1163,7 +1163,7 @@ primitivas.contem = sinonimoInclui('contem');
 primitivas.contém = sinonimoInclui('contém');
 exports.default = primitivas;
 
-},{"../construtos":41,"../excecoes":73,"../informacao-elemento-sintatico":77}],11:[function(require,module,exports){
+},{"../construtos":41,"../excecoes":107,"../informacao-elemento-sintatico":111}],11:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatico");
@@ -1589,7 +1589,7 @@ primitivas.contem = sinonimoInclui('contem');
 primitivas.contém = sinonimoInclui('contém');
 exports.default = primitivas;
 
-},{"../construtos":41,"../excecoes":73,"../inferenciador":76,"../informacao-elemento-sintatico":77}],12:[function(require,module,exports){
+},{"../construtos":41,"../excecoes":107,"../inferenciador":110,"../informacao-elemento-sintatico":111}],12:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoElementoMatriz = void 0;
@@ -2047,7 +2047,7 @@ class Binario {
 }
 exports.Binario = Binario;
 
-},{"../tipos-de-simbolos/delegua":80}],25:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":147}],25:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Bote = void 0;
@@ -2102,7 +2102,7 @@ class Chamada {
 }
 exports.Chamada = Chamada;
 
-},{"../geracao-identificadores":75}],27:[function(require,module,exports){
+},{"../geracao-identificadores":109}],27:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ComentarioComoConstruto = void 0;
@@ -2612,7 +2612,7 @@ class Leia {
 }
 exports.Leia = Leia;
 
-},{"../geracao-identificadores":75}],44:[function(require,module,exports){
+},{"../geracao-identificadores":109}],44:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ListaCompreensao = void 0;
@@ -2725,7 +2725,7 @@ class Logico {
 }
 exports.Logico = Logico;
 
-},{"../tipos-de-simbolos/delegua":80}],47:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":147}],47:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Morsa = void 0;
@@ -3447,6 +3447,946 @@ exports.Vetor = Vetor;
 },{"./comentario-como-construto":27,"./separador":53}],71:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.Ajuda = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * A declaração de ajuda (`ajuda()` em Delégua) exibe na saída padrão uma documentação sobre como
+ * utilizar qualquer elemento da linguagem que a implementa.
+ */
+class Ajuda extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, elemento, funcao = true) {
+        super(linha, hashArquivo);
+        this.elemento = elemento;
+        this.funcao = funcao;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoAjuda(this);
+    }
+    paraTexto() {
+        let retorno = `<ajuda `;
+        if (this.elemento) {
+            retorno += `elemento=${this.elemento.paraTexto()} `;
+        }
+        retorno += `funcao=${this.funcao ? 'Sim' : 'Não'} />`;
+        return retorno;
+    }
+}
+exports.Ajuda = Ajuda;
+
+},{"./declaracao":80}],72:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.BlocoPegue = void 0;
+class BlocoPegue {
+    constructor(parametro, tipoExcecao, corpo = []) {
+        this.parametro = parametro;
+        this.tipoExcecao = tipoExcecao;
+        this.corpo = corpo;
+    }
+}
+exports.BlocoPegue = BlocoPegue;
+
+},{}],73:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Bloco = void 0;
+const declaracao_1 = require("./declaracao");
+class Bloco extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, declaracoes) {
+        super(linha, hashArquivo);
+        this.declaracoes = declaracoes;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarExpressaoBloco(this);
+    }
+    paraTexto() {
+        let resultado = '<bloco>';
+        for (const declaracao of this.declaracoes) {
+            resultado += `${declaracao.paraTexto()}`;
+        }
+        resultado += '</bloco>';
+        return resultado;
+    }
+}
+exports.Bloco = Bloco;
+
+},{"./declaracao":80}],74:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.CabecalhoPrograma = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Usado por dialetos que definem uma seção chamada `algoritmo`, seguida por um nome.
+ */
+class CabecalhoPrograma extends declaracao_1.Declaracao {
+    constructor(linha, hashArquivo, nomeProgramaAlgoritmo) {
+        super(linha, hashArquivo);
+        this.nomeProgramaAlgoritmo = nomeProgramaAlgoritmo;
+    }
+    async aceitar(visitante) {
+        return visitante.visitarDeclaracaoCabecalhoPrograma(this);
+    }
+    paraTexto() {
+        return `<cabeçalho-programa nome=${this.nomeProgramaAlgoritmo} />`;
+    }
+}
+exports.CabecalhoPrograma = CabecalhoPrograma;
+
+},{"./declaracao":80}],75:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Classe = exports.MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA = void 0;
+exports.tipoMembroImplicito = tipoMembroImplicito;
+const declaracao_1 = require("./declaracao");
+/**
+ * Membros que toda classe estrangeira (`classe estrangeira`) oferece sem
+ * declaração, com o tipo de cada um. São definidos pela realização que
+ * compila a classe (por exemplo, `Estrutura.tamanhoEmBytes()` em Delégua LLVM
+ * devolve o `sizeof` da estrutura na plataforma alvo).
+ */
+exports.MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA = {
+    tamanhoEmBytes: 'inteiro',
+};
+/**
+ * Tipo de um membro implícito de classe estrangeira, ou `undefined` se a
+ * classe não é estrangeira ou o membro não é implícito.
+ */
+function tipoMembroImplicito(classe, nomeMembro) {
+    if (!classe?.estrangeira || !Object.prototype.hasOwnProperty.call(exports.MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA, nomeMembro)) {
+        return undefined;
+    }
+    return exports.MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA[nomeMembro];
+}
+class Classe extends declaracao_1.Declaracao {
+    /** Compat com tradutores e analisador semântico que ainda usam .superClasse */
+    get superClasse() {
+        return this.superClasses[0] ?? null;
+    }
+    constructor(simbolo, superClasses = [], metodos, propriedades = [], decoradores = [], abstrata = false, estrangeira = false, classeEstatica = false, implementa = [], mesclas = []) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+        this.simbolo = simbolo;
+        this.superClasses = superClasses;
+        this.mesclas = mesclas;
+        this.metodos = metodos;
+        this.propriedades = propriedades;
+        this.decoradores = decoradores;
+        this.abstrata = abstrata;
+        this.estrangeira = estrangeira;
+        this.classeEstatica = classeEstatica;
+        this.implementa = implementa;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoClasse(this);
+    }
+    paraTexto() {
+        let resultado = `<classe nome=${this.simbolo.lexema} `;
+        if (this.superClasses.length > 0) {
+            resultado += `herda=${this.superClasses.map((s) => s?.simbolo?.lexema ?? s).join(', ')} `;
+        }
+        if (this.mesclas.length > 0) {
+            resultado += `mescla=${this.mesclas.map((m) => m?.simbolo?.lexema ?? m).join(', ')} `;
+        }
+        resultado += '>';
+        for (const propriedade of this.propriedades) {
+            resultado += `${propriedade.paraTexto()}`;
+        }
+        for (const metodo of this.metodos) {
+            resultado += `${metodo.paraTexto()}`;
+        }
+        resultado += `</classe>`;
+        return resultado;
+    }
+}
+exports.Classe = Classe;
+
+},{"./declaracao":80}],76:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Comentario = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Como declaração, um comentário é normalmente útil para formatadores de código.
+ * Pode ser que em alguns casos ter um conteúdo dentro de um comentário possa ser
+ * importante. Por exemplo, uma ferramenta de testes ou de auto-documentação.
+ */
+class Comentario extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, conteudo, multilinha, documentacaoPadrao = false) {
+        super(linha, hashArquivo);
+        this.conteudo = conteudo;
+        this.multilinha = multilinha;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoComentario(this);
+    }
+    paraTexto() {
+        return `<comentário conteúdo=${this.conteudo} multilinha=${this.multilinha ? 'Sim' : 'Não'} />`;
+    }
+}
+exports.Comentario = Comentario;
+
+},{"./declaracao":80}],77:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ConstMultiplo = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Uma declaração de múltiplas constantes.
+ */
+class ConstMultiplo extends declaracao_1.Declaracao {
+    constructor(simbolos, inicializador, tipo = undefined) {
+        super(Number(simbolos[0].linha), simbolos[0].hashArquivo);
+        this.simbolos = simbolos;
+        this.inicializador = inicializador;
+        this.tipo = tipo;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoConstMultiplo(this);
+    }
+    paraTexto() {
+        const nomes = this.simbolos.map((s) => s.lexema).join(',');
+        return `<const-múltiplo nomes=[${nomes}] inicializador=${this.inicializador.paraTexto()} tipo=${this.tipo ?? 'qualquer'} />`;
+    }
+}
+exports.ConstMultiplo = ConstMultiplo;
+
+},{"./declaracao":80}],78:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Const = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Uma declaração de constante.
+ */
+class Const extends declaracao_1.Declaracao {
+    constructor(simbolo, inicializador, tipo = 'qualquer', tipoExplicito = false, decoradores = []) {
+        super(Number(simbolo.linha), simbolo.hashArquivo, decoradores);
+        this.simbolo = simbolo;
+        this.inicializador = inicializador;
+        if (tipo !== 'qualquer') {
+            this.tipo = tipo;
+        }
+        else {
+            this.tipo = inicializador?.tipo || tipo;
+        }
+        this.tipoExplicito = tipoExplicito;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoConst(this);
+    }
+    paraTexto() {
+        return `<const nome=${this.simbolo.lexema} inicializador=${this.inicializador.paraTexto()} tipo=${this.tipo} tipoExplícito=${this.tipoExplicito ? 'Sim' : 'Não'} />`;
+    }
+}
+exports.Const = Const;
+
+},{"./declaracao":80}],79:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Continua = void 0;
+const declaracao_1 = require("./declaracao");
+class Continua extends declaracao_1.Declaracao {
+    constructor(simbolo) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+    }
+    async aceitar(visitante) {
+        return Promise.resolve(visitante.visitarExpressaoContinua(this));
+    }
+    paraTexto() {
+        return `<continua />`;
+    }
+}
+exports.Continua = Continua;
+
+},{"./declaracao":80}],80:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Declaracao = void 0;
+class Declaracao {
+    constructor(linha, hashArquivo, decoradores = [], assinaturaMetodo = '<principal>') {
+        this.linha = linha;
+        this.hashArquivo = hashArquivo;
+        this.decoradores = decoradores;
+        // TODO: Por ora, todos os testes são feitos num script só.
+        // Quando iniciarem os testes em múltiplos arquivos e módulos,
+        // pensar numa forma melhor de preencher isso.
+        this.assinaturaMetodo = assinaturaMetodo;
+    }
+    async aceitar(visitante) {
+        return Promise.reject(new Error('Este método não deveria ser chamado.'));
+    }
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.Declaracao = Declaracao;
+
+},{}],81:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Enquanto = void 0;
+const declaracao_1 = require("./declaracao");
+class Enquanto extends declaracao_1.Declaracao {
+    constructor(condicao, corpo) {
+        super(condicao.linha, condicao.hashArquivo);
+        this.condicao = condicao;
+        this.corpo = corpo;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoEnquanto(this);
+    }
+    paraTexto() {
+        return `<enquanto condição=${this.condicao.paraTexto()}>${this.corpo.paraTexto()}</enquanto>`;
+    }
+}
+exports.Enquanto = Enquanto;
+
+},{"./declaracao":80}],82:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Escolha = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Declaração de escolha de caminho a executar de acordo com literal ou identificador.
+ */
+class Escolha extends declaracao_1.Declaracao {
+    constructor(identificadorOuLiteral, caminhos, caminhoPadrao) {
+        super(identificadorOuLiteral.linha, identificadorOuLiteral.hashArquivo);
+        this.identificadorOuLiteral = identificadorOuLiteral;
+        this.caminhos = caminhos;
+        this.caminhoPadrao = caminhoPadrao;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoEscolha(this);
+    }
+    paraTexto() {
+        const caminhos = this.caminhos
+            .map((c) => {
+            const condicoes = c.condicoes.map((cond) => cond.paraTexto()).join(',');
+            const declaracoes = c.declaracoes.map((d) => d.paraTexto()).join('');
+            return `<caminho condicoes=[${condicoes}]>${declaracoes}</caminho>`;
+        })
+            .join('');
+        const padrao = this.caminhoPadrao?.declaracoes.map((d) => d.paraTexto()).join('') ?? '';
+        return `<escolha identificadorOuLiteral=${this.identificadorOuLiteral.paraTexto()}>${caminhos}<padrão>${padrao}</padrão></escolha>`;
+    }
+}
+exports.Escolha = Escolha;
+
+},{"./declaracao":80}],83:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.EscrevaMesmaLinha = void 0;
+const declaracao_1 = require("./declaracao");
+class EscrevaMesmaLinha extends declaracao_1.Declaracao {
+    constructor(linha, hashArquivo, argumentos) {
+        super(linha, hashArquivo);
+        this.argumentos = argumentos;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoEscrevaMesmaLinha(this);
+    }
+    paraTexto() {
+        return `<escreva-mesma-linha argumentos=${this.argumentos.reduce((anterior, atual) => (anterior += atual.paraTexto()), '')} />`;
+    }
+}
+exports.EscrevaMesmaLinha = EscrevaMesmaLinha;
+
+},{"./declaracao":80}],84:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Escreva = void 0;
+const declaracao_1 = require("./declaracao");
+class Escreva extends declaracao_1.Declaracao {
+    constructor(linha, hashArquivo, argumentos) {
+        super(linha, hashArquivo);
+        this.argumentos = argumentos;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoEscreva(this);
+    }
+    paraTexto() {
+        return `<escreva argumentos=${this.argumentos.reduce((anterior, atual) => (anterior += atual.paraTexto()), '')} />`;
+    }
+}
+exports.Escreva = Escreva;
+
+},{"./declaracao":80}],85:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Expressao = void 0;
+const declaracao_1 = require("./declaracao");
+class Expressao extends declaracao_1.Declaracao {
+    paraTexto() {
+        return `<declaração-expressão subExpressao=${this.expressao.paraTexto()} />`;
+    }
+    constructor(expressao, decoradores = []) {
+        super(expressao.linha, expressao.hashArquivo, decoradores);
+        this.expressao = expressao;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoDeExpressao(this);
+    }
+}
+exports.Expressao = Expressao;
+
+},{"./declaracao":80}],86:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Extensao = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Declaração de Extensão de Classe.
+ */
+class Extensao extends declaracao_1.Declaracao {
+    constructor(simboloTipo, metodos, ehGlobal, hashArquivo) {
+        super(Number(simboloTipo.linha), hashArquivo);
+        this.simboloTipo = simboloTipo;
+        this.metodos = metodos;
+        this.ehGlobal = ehGlobal;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoExtensao(this);
+    }
+    paraTexto() {
+        const escopo = this.ehGlobal ? 'global ' : '';
+        let resultado = `<extensao ${escopo}tipo=${this.simboloTipo.lexema}>`;
+        for (const metodo of this.metodos) {
+            resultado += metodo.paraTexto();
+        }
+        resultado += '</extensao>';
+        return resultado;
+    }
+}
+exports.Extensao = Extensao;
+
+},{"./declaracao":80}],87:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Falhar = void 0;
+const declaracao_1 = require("./declaracao");
+class Falhar extends declaracao_1.Declaracao {
+    constructor(simbolo, explicacao) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+        this.simbolo = simbolo;
+        this.explicacao = explicacao;
+    }
+    async aceitar(visitante) {
+        return Promise.resolve(visitante.visitarExpressaoFalhar(this));
+    }
+    paraTexto() {
+        return `<falhar nome=${this.simbolo.lexema} explicação=${this.explicacao} />`;
+    }
+}
+exports.Falhar = Falhar;
+
+},{"./declaracao":80}],88:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Fazer = void 0;
+const declaracao_1 = require("./declaracao");
+class Fazer extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, caminhoFazer, condicaoEnquanto) {
+        super(linha, hashArquivo);
+        this.caminhoFazer = caminhoFazer;
+        this.condicaoEnquanto = condicaoEnquanto;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoFazer(this);
+    }
+    paraTexto() {
+        return `<fazer>${this.caminhoFazer.paraTexto()}<condição>${this.condicaoEnquanto.paraTexto()}</condição></fazer>`;
+    }
+}
+exports.Fazer = Fazer;
+
+},{"./declaracao":80}],89:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FuncaoDeclaracao = void 0;
+const declaracao_1 = require("./declaracao");
+const geracao_identificadores_1 = require("../geracao-identificadores");
+/**
+ * Uma declaração de função.
+ */
+class FuncaoDeclaracao extends declaracao_1.Declaracao {
+    constructor(simbolo, funcao, tipoRetorno = 'qualquer', decoradores = [], acesso = 'publico', estatico = false, abstrato = false, eObtenedor = false, eDefinidor = false, eFuncaoDeDecorador = false) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+        this.id = (0, geracao_identificadores_1.uuidv4)();
+        this.simbolo = simbolo;
+        this.funcao = funcao;
+        this.tipo = tipoRetorno;
+        this.decoradores = decoradores;
+        this.acesso = acesso;
+        this.estatico = estatico;
+        this.abstrato = abstrato;
+        this.eObtenedor = eObtenedor;
+        this.eDefinidor = eDefinidor;
+        this.eFuncaoDeDecorador = eFuncaoDeDecorador;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoDefinicaoFuncao(this);
+    }
+    paraTexto() {
+        return `<declaração-função nome=${this.simbolo.lexema} tipo=${this.tipo}>${this.funcao.paraTexto()}</declaração-função>`;
+    }
+}
+exports.FuncaoDeclaracao = FuncaoDeclaracao;
+
+},{"../geracao-identificadores":109,"./declaracao":80}],90:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Importar = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Declaração usada para segunda forma de importação.
+ * Para Delégua, a partir da versão 0.40.0, importações de módulos resolvem
+ * no avaliador sintático, já que alguma resolução de tipo é necessária.
+ */
+class Importar extends declaracao_1.Declaracao {
+    constructor(caminho) {
+        super(caminho.linha, caminho.hashArquivo);
+        this.simboloTudo = null;
+        this.elementosImportacao = [];
+        this.elementosImportacaoComo = [];
+        /**
+         * `importar { ... } de "caminho" para re-exportacao`: os nomes são importados
+         * para que outros módulos os importem deste, e não precisam ser usados aqui.
+         */
+        this.paraReexportacao = false;
+        this.caminho = caminho;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoImportar(this);
+    }
+    paraTexto() {
+        return `<importar caminho=${this.caminho.valor}${this.paraReexportacao ? ' paraReexportacao' : ''} />`;
+    }
+}
+exports.Importar = Importar;
+
+},{"./declaracao":80}],91:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./ajuda"), exports);
+__exportStar(require("./bloco-pegue"), exports);
+__exportStar(require("./bloco"), exports);
+__exportStar(require("./cabecalho-programa"), exports);
+__exportStar(require("./classe"), exports);
+__exportStar(require("./comentario"), exports);
+__exportStar(require("./const"), exports);
+__exportStar(require("./const-multiplo"), exports);
+__exportStar(require("./continua"), exports);
+__exportStar(require("./declaracao"), exports);
+__exportStar(require("./enquanto"), exports);
+__exportStar(require("./extensao"), exports);
+__exportStar(require("./escolha"), exports);
+__exportStar(require("./escreva"), exports);
+__exportStar(require("./escreva-mesma-linha"), exports);
+__exportStar(require("./expressao"), exports);
+__exportStar(require("./inicio-algoritmo"), exports);
+__exportStar(require("./falhar"), exports);
+__exportStar(require("./fazer"), exports);
+__exportStar(require("./funcao"), exports);
+__exportStar(require("./importar"), exports);
+__exportStar(require("./interface"), exports);
+__exportStar(require("./inicio-algoritmo"), exports);
+__exportStar(require("./para"), exports);
+__exportStar(require("./para-cada"), exports);
+__exportStar(require("./propriedade-classe"), exports);
+__exportStar(require("./retorna"), exports);
+__exportStar(require("./se"), exports);
+__exportStar(require("./sustar"), exports);
+__exportStar(require("./tendo-como"), exports);
+__exportStar(require("./tente"), exports);
+__exportStar(require("./texto-documentacao"), exports);
+__exportStar(require("./var"), exports);
+__exportStar(require("./var-multiplo"), exports);
+
+},{"./ajuda":71,"./bloco":73,"./bloco-pegue":72,"./cabecalho-programa":74,"./classe":75,"./comentario":76,"./const":78,"./const-multiplo":77,"./continua":79,"./declaracao":80,"./enquanto":81,"./escolha":82,"./escreva":84,"./escreva-mesma-linha":83,"./expressao":85,"./extensao":86,"./falhar":87,"./fazer":88,"./funcao":89,"./importar":90,"./inicio-algoritmo":92,"./interface":93,"./para":95,"./para-cada":94,"./propriedade-classe":96,"./retorna":97,"./se":98,"./sustar":99,"./tendo-como":100,"./tente":101,"./texto-documentacao":102,"./var":104,"./var-multiplo":103}],92:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.InicioAlgoritmo = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Representa a declaração de início do algoritmo, que é o ponto de entrada do programa.
+ * Usado por dialetos como Portugol Studio, Portugol IPT e VisusAlg.
+ */
+class InicioAlgoritmo extends declaracao_1.Declaracao {
+    constructor(linha, hashArquivo) {
+        super(linha, hashArquivo);
+    }
+    async aceitar(visitante) {
+        return visitante.visitarDeclaracaoInicioAlgoritmo(this);
+    }
+    paraTexto() {
+        return `<início-algoritmo />`;
+    }
+}
+exports.InicioAlgoritmo = InicioAlgoritmo;
+
+},{"./declaracao":80}],93:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.InterfaceDeclaracao = exports.AssinaturaMetodo = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Assinatura de um método em uma declaração de interface.
+ * Contém apenas nome e parâmetros — sem corpo.
+ */
+class AssinaturaMetodo {
+    constructor(nome, parametros = [], tipoRetorno) {
+        this.nome = nome;
+        this.parametros = parametros;
+        this.tipoRetorno = tipoRetorno;
+    }
+}
+exports.AssinaturaMetodo = AssinaturaMetodo;
+/**
+ * Declaração de uma interface.
+ * Define um contrato de métodos e propriedades que as classes implementadoras devem respeitar.
+ * A verificação é feita em tempo de análise sintática (parse-time), não em tempo de execução.
+ */
+class InterfaceDeclaracao extends declaracao_1.Declaracao {
+    constructor(simbolo, metodos = [], propriedades = []) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+        this.simbolo = simbolo;
+        this.metodos = metodos;
+        this.propriedades = propriedades;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoInterface(this);
+    }
+    paraTexto() {
+        let resultado = `<interface nome=${this.simbolo.lexema}>`;
+        for (const prop of this.propriedades) {
+            resultado += prop.paraTexto();
+        }
+        for (const metodo of this.metodos) {
+            resultado += `<assinatura-metodo nome=${metodo.nome.lexema} />`;
+        }
+        resultado += `</interface>`;
+        return resultado;
+    }
+}
+exports.InterfaceDeclaracao = InterfaceDeclaracao;
+
+},{"./declaracao":80}],94:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ParaCada = void 0;
+const declaracao_1 = require("./declaracao");
+class ParaCada extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, variavelIteracao, vetor, corpo) {
+        super(linha, hashArquivo);
+        this.variavelIteracao = variavelIteracao;
+        this.vetorOuDicionario = vetor;
+        this.corpo = corpo;
+        this.posicaoAtual = 0;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoParaCada(this);
+    }
+    paraTexto() {
+        return `<para-cada variávelIteração=${this.variavelIteracao.paraTexto()} vetor=${this.vetorOuDicionario.paraTexto()}>${this.corpo.paraTexto()}</para-cada>`;
+    }
+}
+exports.ParaCada = ParaCada;
+
+},{"./declaracao":80}],95:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Para = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Uma estrutura de repetição `para`, normalmente com um inicializador,
+ * uma condição de continuação e uma instrução de incremento.
+ */
+class Para extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, inicializador, condicao, incrementar, corpo, comParenteses = true) {
+        super(linha, hashArquivo);
+        this.inicializador = inicializador;
+        this.condicao = condicao;
+        this.incrementar = incrementar;
+        this.corpo = corpo;
+        this.inicializada = false;
+        this.blocoPosExecucao = undefined;
+        this.resolverIncrementoEmExecucao = false;
+        this.comParenteses = comParenteses;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoPara(this);
+    }
+    paraTexto() {
+        let inicializador = '';
+        if (Array.isArray(this.inicializador)) {
+            inicializador = this.inicializador.map((d) => d.paraTexto()).join(' ');
+        }
+        else if (this.inicializador) {
+            inicializador = this.inicializador.paraTexto();
+        }
+        return `<para inicializador=[${inicializador}] condição=${this.condicao.paraTexto()} incremento=${this.incrementar.paraTexto()}>${this.corpo.paraTexto()}</para>`;
+    }
+}
+exports.Para = Para;
+
+},{"./declaracao":80}],96:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.PropriedadeClasse = void 0;
+const declaracao_1 = require("./declaracao");
+class PropriedadeClasse extends declaracao_1.Declaracao {
+    constructor(nome, tipo, decoradores = [], acesso = 'publico', estatico = false, valorInicial) {
+        super(Number(nome.linha), nome.hashArquivo);
+        this.nome = nome;
+        this.tipo = tipo;
+        this.decoradores = decoradores;
+        this.acesso = acesso;
+        this.estatico = estatico;
+        this.autoObter = false;
+        this.autoDefinir = false;
+        this.valorInicial = valorInicial;
+    }
+    async aceitar(visitante) {
+        return Promise.reject(new Error('Não utilizado por enquanto.'));
+    }
+    paraTexto() {
+        return `<propriedade-classe nome=${this.nome.lexema} tipo=${this.tipo} />`;
+    }
+}
+exports.PropriedadeClasse = PropriedadeClasse;
+
+},{"./declaracao":80}],97:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Retorna = void 0;
+const declaracao_1 = require("./declaracao");
+class Retorna extends declaracao_1.Declaracao {
+    constructor(simboloChave, valor) {
+        super(Number(simboloChave.linha), simboloChave.hashArquivo);
+        this.simboloChave = simboloChave;
+        if (valor) {
+            this.valor = valor;
+            this.tipo = valor.tipo;
+        }
+        else {
+            this.tipo = 'vazio';
+        }
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarExpressaoRetornar(this);
+    }
+    paraTexto() {
+        return `<retorna valor=${this.valor ? this.valor.paraTexto() : 'Nada'} />`;
+    }
+}
+exports.Retorna = Retorna;
+
+},{"./declaracao":80}],98:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Se = void 0;
+const declaracao_1 = require("./declaracao");
+class Se extends declaracao_1.Declaracao {
+    constructor(condicao, caminhoEntao, caminhosSeSenao, caminhoSenao) {
+        super(condicao.linha, condicao.hashArquivo);
+        this.condicao = condicao;
+        this.caminhoEntao = caminhoEntao;
+        this.caminhosSeSenao = caminhosSeSenao;
+        this.caminhoSenao = caminhoSenao;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoSe(this);
+    }
+    paraTexto() {
+        let resultado = `<se condicao=${this.condicao.paraTexto()}><então>${this.caminhoEntao.paraTexto()}</então>`;
+        if (this.caminhosSeSenao) {
+            for (const seSenao of this.caminhosSeSenao) {
+                resultado += `<senão-se condicao=${seSenao.condicao.paraTexto()}>${seSenao.caminho.paraTexto()}</senão-se>`;
+            }
+        }
+        if (this.caminhoSenao) {
+            resultado += `<senão>${this.caminhoSenao.paraTexto()}</senão>`;
+        }
+        return resultado + '</se>';
+    }
+}
+exports.Se = Se;
+
+},{"./declaracao":80}],99:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Sustar = void 0;
+const declaracao_1 = require("./declaracao");
+class Sustar extends declaracao_1.Declaracao {
+    constructor(simbolo) {
+        super(Number(simbolo.linha), simbolo.hashArquivo);
+    }
+    async aceitar(visitante) {
+        return Promise.resolve(visitante.visitarExpressaoSustar(this));
+    }
+    paraTexto() {
+        return `<sustar />`;
+    }
+}
+exports.Sustar = Sustar;
+
+},{"./declaracao":80}],100:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.TendoComo = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Esta declaração funciona para designar uma variável que deve ser encerrada
+ * após a execução do bloco.
+ * Por exemplo, abertura de arquivos, variáveis de fluxo (`streams`), etc.
+ */
+class TendoComo extends declaracao_1.Declaracao {
+    constructor(linha, hashArquivo, simboloVariavel, inicializacaoVariavel, corpo) {
+        super(linha, hashArquivo);
+        this.simboloVariavel = simboloVariavel;
+        this.inicializacaoVariavel = inicializacaoVariavel;
+        this.corpo = corpo;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoTendoComo(this);
+    }
+    paraTexto() {
+        return `<tendo variável=${this.simboloVariavel.lexema} como=${this.inicializacaoVariavel.paraTexto()}>${this.corpo.paraTexto()}</tendo>`;
+    }
+}
+exports.TendoComo = TendoComo;
+
+},{"./declaracao":80}],101:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Tente = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Declaração `tente`.
+ */
+class Tente extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, caminhoTente, caminhoPegue, caminhoSenao, caminhoFinalmente) {
+        super(linha, hashArquivo);
+        this.caminhoTente = caminhoTente;
+        this.caminhoPegue = caminhoPegue;
+        this.caminhoSenao = caminhoSenao;
+        this.caminhoFinalmente = caminhoFinalmente;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoTente(this);
+    }
+    paraTexto() {
+        const tente = this.caminhoTente.map((d) => d.paraTexto()).join('');
+        const pegue = this.caminhoPegue
+            .map((b) => b.corpo.map((d) => d.paraTexto()).join(''))
+            .join('');
+        const senao = this.caminhoSenao.map((d) => d.paraTexto()).join('');
+        const finalmente = this.caminhoFinalmente.map((d) => d.paraTexto()).join('');
+        return `<tente><tente-corpo>${tente}</tente-corpo><pegue>${pegue}</pegue><senão>${senao}</senão><finalmente>${finalmente}</finalmente></tente>`;
+    }
+}
+exports.Tente = Tente;
+
+},{"./declaracao":80}],102:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.TextoDocumentacao = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Texto de documentação.
+ */
+class TextoDocumentacao extends declaracao_1.Declaracao {
+    constructor(hashArquivo, linha, conteudo) {
+        super(linha, hashArquivo);
+        this.conteudo = conteudo;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoTextoDocumentacao(this);
+    }
+    paraTexto() {
+        return `<texto-documentação conteúdo=${this.conteudo} />`;
+    }
+}
+exports.TextoDocumentacao = TextoDocumentacao;
+
+},{"./declaracao":80}],103:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.VarMultiplo = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Uma declaração de múltiplas variáveis.
+ */
+class VarMultiplo extends declaracao_1.Declaracao {
+    constructor(simbolos, inicializador, tipo = undefined) {
+        super(Number(simbolos[0].linha), simbolos[0].hashArquivo);
+        this.simbolos = simbolos;
+        this.inicializador = inicializador;
+        this.tipo = tipo;
+        this.referencia = false;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoVarMultiplo(this);
+    }
+    paraTexto() {
+        const nomes = this.simbolos.map((s) => s.lexema).join(',');
+        return `<var-múltiplo nomes=[${nomes}] inicializador=${this.inicializador.paraTexto()} tipo=${this.tipo ?? 'qualquer'} />`;
+    }
+}
+exports.VarMultiplo = VarMultiplo;
+
+},{"./declaracao":80}],104:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Var = void 0;
+const declaracao_1 = require("./declaracao");
+/**
+ * Uma declaração de variável.
+ */
+class Var extends declaracao_1.Declaracao {
+    constructor(simbolo, inicializador, tipo = 'qualquer', tipoExplicito = false, decoradores = [], tipoOriginal) {
+        super(Number(simbolo.linha), simbolo.hashArquivo, decoradores);
+        this.escopo = 'local';
+        this.simbolo = simbolo;
+        this.inicializador = inicializador;
+        // Preserva o tipo original especificado pelo usuário (antes de inferência do parser)
+        this.tipoOriginal = tipoOriginal !== undefined ? tipoOriginal : tipo;
+        if (tipo !== 'qualquer') {
+            this.tipo = tipo;
+        }
+        else {
+            this.tipo = inicializador?.tipo || tipo;
+        }
+        this.tipoExplicito = tipoExplicito;
+        this.referencia = false;
+        this.desestruturacao = false;
+    }
+    async aceitar(visitante) {
+        return await visitante.visitarDeclaracaoVar(this);
+    }
+    paraTexto() {
+        return `<var nome=${this.simbolo.lexema} valor=${this.inicializador ? this.inicializador.paraTexto() : 'Nada'} />`;
+    }
+}
+exports.Var = Var;
+
+},{"./declaracao":80}],105:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 exports.ErroDeAssertiva = void 0;
 const erro_em_tempo_de_execucao_1 = require("./erro-em-tempo-de-execucao");
 class ErroDeAssertiva extends erro_em_tempo_de_execucao_1.ErroEmTempoDeExecucao {
@@ -3459,7 +4399,7 @@ class ErroDeAssertiva extends erro_em_tempo_de_execucao_1.ErroEmTempoDeExecucao 
 }
 exports.ErroDeAssertiva = ErroDeAssertiva;
 
-},{"./erro-em-tempo-de-execucao":72}],72:[function(require,module,exports){
+},{"./erro-em-tempo-de-execucao":106}],106:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ErroEmTempoDeExecucao = void 0;
@@ -3474,7 +4414,7 @@ class ErroEmTempoDeExecucao extends Error {
 }
 exports.ErroEmTempoDeExecucao = ErroEmTempoDeExecucao;
 
-},{}],73:[function(require,module,exports){
+},{}],107:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -3495,7 +4435,7 @@ __exportStar(require("./erro-de-assertiva"), exports);
 __exportStar(require("./erro-em-tempo-de-execucao"), exports);
 __exportStar(require("./mensagem-erro"), exports);
 
-},{"./erro-de-assertiva":71,"./erro-em-tempo-de-execucao":72,"./mensagem-erro":74}],74:[function(require,module,exports){
+},{"./erro-de-assertiva":105,"./erro-em-tempo-de-execucao":106,"./mensagem-erro":108}],108:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.obterMensagemErro = obterMensagemErro;
@@ -3527,7 +4467,7 @@ function obterMensagemErro(erro) {
     return String(erro);
 }
 
-},{}],75:[function(require,module,exports){
+},{}],109:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.cyrb53 = cyrb53;
@@ -3571,7 +4511,7 @@ function uuidv4() {
     });
 }
 
-},{}],76:[function(require,module,exports){
+},{}],110:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -3579,6 +4519,15 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TipoNativoSimbolo = void 0;
 exports.inferirTipoVariavel = inferirTipoVariavel;
+const literal_1 = require("./construtos/literal");
+const vetor_1 = require("./construtos/vetor");
+const classe_1 = require("./declaracoes/classe");
+const delegua_funcao_1 = require("./interpretador/estruturas/delegua-funcao");
+const descritor_tipo_classe_1 = require("./interpretador/estruturas/descritor-tipo-classe");
+const funcao_padrao_1 = require("./interpretador/estruturas/funcao-padrao");
+const modulo_1 = require("./interpretador/estruturas/modulo");
+const objeto_delegua_classe_1 = require("./interpretador/estruturas/objeto-delegua-classe");
+const lexador_1 = require("./lexador");
 const primitivos_1 = __importDefault(require("./tipos-de-dados/primitivos"));
 const delegua_1 = __importDefault(require("./tipos-de-dados/delegua"));
 const delegua_2 = __importDefault(require("./tipos-de-simbolos/delegua"));
@@ -3597,10 +4546,12 @@ var TipoNativoSimbolo;
     TipoNativoSimbolo["VAZIO"] = "<palavra reservada vazio ajuda=\"palavra reservada usada para definir fun\u00E7\u00F5es que n\u00E3o retornam valores\">";
 })(TipoNativoSimbolo || (exports.TipoNativoSimbolo = TipoNativoSimbolo = {}));
 function inferirVetor(vetor) {
+    // Construtos são comparados pela classe, e não por `constructor.name`,
+    // que muda quando o código passa por empacotadores.
     const tiposEmVetor = new Set(vetor.map((elemento) => {
         if (elemento === null || elemento === undefined)
             return 'nulo';
-        return elemento.constructor.name;
+        return elemento.constructor;
     }));
     if (tiposEmVetor.size > 1) {
         return 'vetor';
@@ -3621,7 +4572,7 @@ function inferirVetor(vetor) {
                 return 'vetor';
             }
             return `${tiposObjetosEmVetor.values().next().value}[]`;
-        case 'Literal':
+        case literal_1.Literal:
             const tiposLiterais = new Set(vetor.map((e) => e.tipo));
             if (tiposLiterais.size > 1)
                 return 'vetor';
@@ -3634,39 +4585,41 @@ function inferirTipoVariavel(variavel) {
     if (variavel === null) {
         return 'nulo';
     }
-    const tipo = variavel && variavel.constructor ? variavel.constructor.name : typeof variavel;
+    // Com construtor, compara pela classe (nomes de classes não sobrevivem a
+    // empacotadores); sem construtor, pelo `typeof`.
+    const tipo = variavel && variavel.constructor ? variavel.constructor : typeof variavel;
     switch (tipo) {
-        case 'String':
+        case String:
         case 'string':
             return 'texto';
-        case 'Number':
+        case Number:
         case 'number':
             return 'número';
-        case 'BigInt':
+        case BigInt:
         case 'bigint':
             return 'longo';
-        case 'Boolean':
+        case Boolean:
         case 'boolean':
             return 'lógico';
         case 'undefined':
             return 'nulo';
-        case 'Object':
+        case Object:
         case 'object':
             if (variavel === null)
                 return 'nulo';
             return 'dicionário';
-        case 'Array':
-        case 'Vetor':
+        case Array:
+        case vetor_1.Vetor:
             return inferirVetor(variavel);
-        case 'DeleguaFuncao':
+        case delegua_funcao_1.DeleguaFuncao:
             return 'função';
-        case 'DeleguaModulo':
+        case modulo_1.DeleguaModulo:
             return 'módulo';
-        case 'Classe':
-        case 'DescritorTipoClasse':
-        case 'ObjetoDeleguaClasse':
+        case classe_1.Classe:
+        case descritor_tipo_classe_1.DescritorTipoClasse:
+        case objeto_delegua_classe_1.ObjetoDeleguaClasse:
             return 'objeto';
-        case 'Simbolo':
+        case lexador_1.Simbolo:
             const simbolo = variavel;
             switch (simbolo.tipo) {
                 case primitivos_1.default.BOOLEANO:
@@ -3692,14 +4645,15 @@ function inferirTipoVariavel(variavel) {
                     return TipoNativoSimbolo.VAZIO;
             }
         case 'function':
-        case 'FuncaoPadrao':
+        case funcao_padrao_1.FuncaoPadrao:
             return 'função';
+        case Symbol:
         case 'symbol':
             return 'símbolo';
     }
 }
 
-},{"./tipos-de-dados/delegua":78,"./tipos-de-dados/primitivos":79,"./tipos-de-simbolos/delegua":80}],77:[function(require,module,exports){
+},{"./construtos/literal":45,"./construtos/vetor":70,"./declaracoes/classe":75,"./interpretador/estruturas/delegua-funcao":114,"./interpretador/estruturas/descritor-tipo-classe":115,"./interpretador/estruturas/funcao-padrao":116,"./interpretador/estruturas/modulo":118,"./interpretador/estruturas/objeto-delegua-classe":119,"./lexador":136,"./tipos-de-dados/delegua":144,"./tipos-de-dados/primitivos":145,"./tipos-de-simbolos/delegua":147}],111:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InformacaoElementoSintatico = void 0;
@@ -3718,7 +4672,5102 @@ class InformacaoElementoSintatico {
 }
 exports.InformacaoElementoSintatico = InformacaoElementoSintatico;
 
-},{}],78:[function(require,module,exports){
+},{}],112:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.EspacoMemoria = void 0;
+/**
+ * Um espaço de memória é ligado a um `EscopoExecucao`.
+ * Contém valores de variáveis, endereços utilizados no montão,
+ * referências a funções (Delégua e Pituguês) e resoluções de chamadas.
+ *
+ * As resoluções de chamadas são utilizadas pelo depurador quando
+ * uma certa linha precisa "executar duas vezes". Isso acontece quando
+ * um ponto de parada é ativado dentro de um escopo relacionado com
+ * a chamada. É apenas usado pelo Interpretador com Depuração.
+ * @see EscopoExecucao
+ */
+class EspacoMemoria {
+    constructor() {
+        this.valores = {};
+        this.enderecosMontao = new Set();
+        this.resolucoesChamadas = {};
+        this.referenciasFuncoes = {};
+    }
+}
+exports.EspacoMemoria = EspacoMemoria;
+
+},{}],113:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Chamavel = void 0;
+class Chamavel {
+    constructor() {
+        this.valorAridade = 0;
+    }
+    aridade() {
+        return this.valorAridade;
+    }
+    async chamar(visitante, argumentos, simbolo) {
+        return Promise.reject(new Error('Este método não deveria ser chamado.'));
+    }
+}
+exports.Chamavel = Chamavel;
+
+},{}],114:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DeleguaFuncao = void 0;
+const chamavel_1 = require("./chamavel");
+const espaco_memoria_1 = require("../espaco-memoria");
+const quebras_1 = require("../../quebras");
+const objeto_delegua_classe_1 = require("./objeto-delegua-classe");
+const declaracoes_1 = require("../../declaracoes");
+const inferenciador_1 = require("../../inferenciador");
+const referencia_montao_1 = require("./referencia-montao");
+/**
+ * Converte um valor para `BigInt`, seguindo a mesma lógica usada por `longo()`
+ * e pela conversão de variáveis com tipo explícito `longo` (ver `converterValor`
+ * em `PilhaEscoposExecucao`). Não lança `ErroEmTempoDeExecucao` em caso de
+ * texto inválido, apenas deixa `BigInt` lançar seu próprio erro nativo.
+ * @param {any} valor O valor a ser convertido.
+ * @returns {bigint} O valor convertido para `BigInt`.
+ */
+function converterParaLongo(valor) {
+    if (typeof valor === 'bigint')
+        return valor;
+    if (typeof valor === 'number')
+        return globalThis.BigInt(Math.floor(valor));
+    const strValue = String(valor).trim();
+    if (!strValue)
+        return globalThis.BigInt(0);
+    return globalThis.BigInt(strValue.split('.')[0]);
+}
+/**
+ * Qualquer função declarada em código é uma DeleguaFuncao.
+ */
+class DeleguaFuncao extends chamavel_1.Chamavel {
+    constructor(nome, declaracao, instancia = undefined, eInicializador = false) {
+        super();
+        /** Classe que declarou este método; usado para calcular a posição no OReM em chamadas a `super()`. */
+        this.classeDefinidora = null;
+        this.nome = nome;
+        this.declaracao = declaracao;
+        this.instancia = instancia;
+        this.eInicializador = eInicializador;
+    }
+    /**
+     * Fotografa a pilha de escopos de execução corrente como o ambiente léxico desta função.
+     * Deve ser chamado uma única vez, no ponto em que a função é definida (expressão de função
+     * avaliada, declaração de função ou método processada) — nunca em `funcaoPorMetodoDeClasse`
+     * ou `funcaoPorExtensao`, que apenas revinculam `isto` e devem preservar o ambiente original.
+     * @param pilhaEscoposExecucao A pilha de escopos no momento da definição.
+     * @returns A própria instância, para uso encadeado: `new DeleguaFuncao(...).capturarEscopo(...)`.
+     */
+    capturarEscopo(pilhaEscoposExecucao) {
+        this.escoposCapturados = [...pilhaEscoposExecucao.pilha];
+        return this;
+    }
+    aridade() {
+        return this.declaracao?.parametros?.filter((p) => p.abrangencia !== 'multiplo').length || 0;
+    }
+    /**
+     * Método utilizado por Delégua para representar esta função quando impressa.
+     * @returns {string} A representação da função como texto.
+     */
+    paraTexto() {
+        if (!this.nome)
+            return '<função />';
+        let resultado = `<função nome=${this.nome}`;
+        let parametros = '';
+        let retorno = '';
+        for (let parametro of this.declaracao.parametros) {
+            parametros += `${parametro.nome.lexema}: ${parametro.tipoDado || 'qualquer'}, `;
+        }
+        if (this.declaracao.parametros.length > 0) {
+            parametros = `argumentos=<${parametros.slice(0, -2)}>`;
+        }
+        const retorna = this.declaracao.corpo.filter((c) => c instanceof declaracoes_1.Retorna)[0];
+        if (retorna instanceof declaracoes_1.Retorna) {
+            const valor = retorna?.valor?.valor;
+            retorno = `retorna=<${typeof valor === 'number' ? valor : `'${valor}'`}>`;
+        }
+        if (parametros) {
+            resultado += ` ${parametros}`;
+        }
+        if (retorno) {
+            resultado += ` ${retorno}`;
+        }
+        resultado += ' />';
+        return resultado;
+    }
+    /**
+     * Método utilizado pelo VSCode para inspecionar esta função em depuração.
+     * @returns {string} A representação da função como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+    resolverParametrosEspalhados(argumentos, indiceArgumentoAtual) {
+        const argumentosResolvidos = [];
+        for (let i = indiceArgumentoAtual; i < argumentos.length; i++) {
+            const argumentoAtual = argumentos[i];
+            argumentosResolvidos.push(argumentoAtual && argumentoAtual.hasOwnProperty('valor')
+                ? argumentoAtual.valor
+                : argumentoAtual);
+        }
+        return argumentosResolvidos;
+    }
+    async resolverAmbiente(visitante, argumentos) {
+        const ambiente = new espaco_memoria_1.EspacoMemoria();
+        const parametros = this.declaracao.parametros || [];
+        for (let i = 0; i < parametros.length; i++) {
+            const parametro = parametros[i];
+            const nome = parametro['nome'].lexema;
+            if (parametro.abrangencia === 'multiplo') {
+                const argumentosResolvidos = this.resolverParametrosEspalhados(argumentos, i);
+                // TODO: Verificar se `imutavel` é `true` aqui mesmo.
+                ambiente.valores[nome] = {
+                    tipo: 'vetor',
+                    valor: argumentosResolvidos,
+                    imutavel: true,
+                };
+            }
+            else {
+                let valorFinal;
+                const argumento = argumentos[i];
+                const valorExtraido = (argumento && argumento.hasOwnProperty('valor'))
+                    ? argumento.valor
+                    : argumento;
+                if (i < argumentos.length &&
+                    valorExtraido !== undefined &&
+                    valorExtraido !== null) {
+                    valorFinal = valorExtraido;
+                }
+                else if (parametro.valorPadrao) {
+                    valorFinal = await visitante.avaliar(parametro.valorPadrao);
+                }
+                else {
+                    valorFinal = null;
+                }
+                // Parâmetro anotado como `longo` deve receber o argumento como
+                // `BigInt`, senão a anotação de tipo é apenas decorativa e a
+                // aritmética dentro da função perde precisão (issue #1429).
+                if (parametro.tipoDado === 'longo' && valorFinal !== null) {
+                    valorFinal = converterParaLongo(valorFinal);
+                }
+                if (parametro.fixo) {
+                    // Vetores e dicionários vivem no montão; `valorFinal` é apenas
+                    // o ponteiro (`ReferenciaMontao`). É preciso congelar o valor
+                    // real armazenado no montão, não o ponteiro em si.
+                    if (valorFinal instanceof referencia_montao_1.ReferenciaMontao) {
+                        congelarProfundamente(visitante.resolverValor(valorFinal));
+                    }
+                    else {
+                        valorFinal = congelarProfundamente(valorFinal);
+                    }
+                }
+                if (parametro.imutavel || parametro.fixo) {
+                    ambiente.valores[nome] = {
+                        valor: valorFinal,
+                        tipo: (0, inferenciador_1.inferirTipoVariavel)(valorFinal),
+                        imutavel: true,
+                    };
+                }
+                else {
+                    ambiente.valores[nome] = valorFinal;
+                }
+                // Se o argumento é `DeleguaFuncao`, para habilitar o recurso de _currying_,
+                // copiamos seu valor para o escopo atual. Nem sempre podemos contar com a tipagem explícita aqui.
+                if (valorFinal &&
+                    typeof valorFinal === 'object' &&
+                    ['funcao', 'função'].includes(valorFinal.tipo)) {
+                    parametro.referencia = true;
+                }
+            }
+        }
+        return ambiente;
+    }
+    async chamar(visitante, argumentos) {
+        const interpretador = visitante;
+        const pilhaEscoposExecucao = interpretador.pilhaEscoposExecucao;
+        const pilhaDeQuemChamou = pilhaEscoposExecucao.pilha;
+        let ambiente;
+        let retornoBloco;
+        const classeAnteriorEmExecucao = interpretador.classeAtualEmExecucao;
+        try {
+            // Fecho léxico (_closure_): enquanto os parâmetros são resolvidos (valores padrão
+            // podem referenciar variáveis do ambiente de definição) e o corpo é executado, a
+            // função enxerga a pilha de escopos tal como estava no momento em que foi DEFINIDA,
+            // não a pilha dinâmica de quem a está chamando agora. Sem isto, uma função devolvida
+            // por outra (ex.: fábrica de contador) perde acesso a tudo que capturou assim que a
+            // chamada que a criou retorna e desempilha seu escopo.
+            // `escoposCapturados` fica `undefined` para funções construídas fora de uma execução
+            // (ex.: alguns testes); nesse caso mantemos o comportamento anterior de executar
+            // sobre a pilha corrente.
+            // Em modo de depuração, este mecanismo é desligado: o depurador indexa a pilha por
+            // posição absoluta e por comprimento (passo a passo, pontos de parada) e depende
+            // dela ser um único histórico monotônico da execução real (ver `emModoDepuracao`).
+            if (this.escoposCapturados && !interpretador.emModoDepuracao) {
+                pilhaEscoposExecucao.pilha = [...this.escoposCapturados];
+            }
+            ambiente = await this.resolverAmbiente(visitante, argumentos);
+            if (this.instancia !== undefined) {
+                ambiente.valores['isto'] = {
+                    valor: this.instancia,
+                    tipo: this.instancia instanceof objeto_delegua_classe_1.ObjetoDeleguaClasse
+                        ? 'objeto'
+                        : tipoDeDados(this.instancia),
+                    imutavel: false,
+                };
+                if (this.classeDefinidora) {
+                    ambiente.valores['classeExecutora'] = {
+                        valor: this.classeDefinidora,
+                        tipo: 'classe',
+                        imutavel: true,
+                    };
+                }
+            }
+            interpretador.proximoEscopo = 'funcao';
+            // Rastrear a classe atual em execução para verificação de acesso.
+            if (this.instancia instanceof objeto_delegua_classe_1.ObjetoDeleguaClasse) {
+                interpretador.classeAtualEmExecucao = this.instancia.classe;
+            }
+            retornoBloco = await interpretador.executarBloco(this.declaracao.corpo, ambiente);
+        }
+        finally {
+            interpretador.classeAtualEmExecucao = classeAnteriorEmExecucao;
+            // Restaura a pilha de quem chamou ANTES de qualquer lógica abaixo (propagação de
+            // parâmetros de referência, valor de retorno): essas etapas devem enxergar o
+            // ambiente dinâmico de quem chamou, não o léxico capturado da função chamada.
+            pilhaEscoposExecucao.pilha = pilhaDeQuemChamou;
+        }
+        const referencias = this.declaracao.parametros
+            .map((p, indice) => {
+            if (p.referencia) {
+                return {
+                    indice: indice,
+                    parametro: p,
+                };
+            }
+        })
+            .filter((r) => r);
+        const pilha = interpretador.pilhaEscoposExecucao;
+        for (let referencia of referencias) {
+            let argumentoReferencia = ambiente.valores[referencia.parametro.nome.lexema];
+            pilha.definirVariavel(referencia.parametro.nome.lexema, argumentoReferencia.valor);
+        }
+        if (retornoBloco instanceof quebras_1.RetornoQuebra) {
+            // Tipo de retorno `longo` também deve coagir o valor devolvido,
+            // pelo mesmo motivo do parâmetro (issue #1429).
+            if (this.declaracao.tipo === 'longo' && retornoBloco.valor !== null) {
+                return converterParaLongo(retornoBloco.valor);
+            }
+            return retornoBloco.valor;
+        }
+        if (this.eInicializador) {
+            return this.instancia;
+        }
+        return retornoBloco;
+    }
+    funcaoPorMetodoDeClasse(instancia) {
+        const funcao = new DeleguaFuncao(this.nome, this.declaracao, instancia, this.eInicializador);
+        funcao.documentacao = this.documentacao;
+        funcao.classeDefinidora = this.classeDefinidora;
+        // Revincula `isto`, mas a posição léxica da função continua sendo onde o método
+        // foi originalmente declarado — preserva o ambiente capturado, não recaptura.
+        funcao.escoposCapturados = this.escoposCapturados;
+        return funcao;
+    }
+    funcaoPorExtensao(valor) {
+        const funcao = new DeleguaFuncao(this.nome, this.declaracao, valor, false);
+        funcao.documentacao = this.documentacao;
+        funcao.escoposCapturados = this.escoposCapturados;
+        return funcao;
+    }
+}
+exports.DeleguaFuncao = DeleguaFuncao;
+/**
+ * Congela recursivamente vetores e objetos (dicionários), usados para
+ * implementar parâmetros `fixo`: qualquer tentativa de mutação do valor,
+ * mesmo através de um alias, deve resultar em erro em tempo de execução.
+ * Não congela instâncias de classe, funções ou outras estruturas de Delégua,
+ * pois isso quebraria comportamento esperado (ex.: métodos, `isto`).
+ */
+function congelarProfundamente(valor) {
+    if (valor === null || typeof valor !== 'object') {
+        return valor;
+    }
+    if (!Array.isArray(valor) && valor.constructor !== Object) {
+        return valor;
+    }
+    if (Object.isFrozen(valor)) {
+        return valor;
+    }
+    Object.freeze(valor);
+    const valores = Array.isArray(valor) ? valor : Object.values(valor);
+    for (const item of valores) {
+        congelarProfundamente(item);
+    }
+    return valor;
+}
+/**
+ * Mapeia o tipo JS de um valor primitivo para o nome de tipo de Delégua.
+ */
+function tipoDeDados(valor) {
+    if (Array.isArray(valor))
+        return 'vetor';
+    switch (typeof valor) {
+        case 'number':
+        case 'bigint':
+            return 'número';
+        case 'string':
+            return 'texto';
+        case 'boolean':
+            return 'lógico';
+        default:
+            return 'objeto';
+    }
+}
+
+},{"../../declaracoes":91,"../../inferenciador":110,"../../quebras":143,"../espaco-memoria":112,"./chamavel":113,"./objeto-delegua-classe":119,"./referencia-montao":120}],115:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DescritorTipoClasse = void 0;
+const excecoes_1 = require("../../excecoes");
+const chamavel_1 = require("./chamavel");
+const metodo_polimorfico_1 = require("./metodo-polimorfico");
+const objeto_delegua_classe_1 = require("./objeto-delegua-classe");
+const mapaDeNormalizacao = {
+    numero: 'número',
+    logico: 'lógico',
+    funcao: 'função',
+    dicionario: 'dicionário',
+    modulo: 'módulo',
+};
+function normalizarTipo(tipo) {
+    if (!tipo || tipo === 'qualquer')
+        return 'qualquer';
+    const tipoMinusculo = tipo.toLowerCase();
+    return mapaDeNormalizacao[tipoMinusculo] || tipoMinusculo;
+}
+function assinaturasIguais(a, b) {
+    const paramsA = a.declaracao?.parametros || [];
+    const paramsB = b.declaracao?.parametros || [];
+    if (paramsA.length !== paramsB.length)
+        return false;
+    for (let i = 0; i < paramsA.length; i++) {
+        if (normalizarTipo(paramsA[i].tipoDado) !== normalizarTipo(paramsB[i].tipoDado)) {
+            return false;
+        }
+    }
+    return true;
+}
+/**
+ * Descritor de tipo de classe. Quando uma declaração de classe é visitada, o que
+ * vai para a pilha de escopos de execução é esta estrutura. Quando uma nova instância
+ * de classe é criada, a referência para a instância é implementada aqui.
+ */
+class DescritorTipoClasse extends chamavel_1.Chamavel {
+    /** Obtenedor de compat: primeiro pai direto (usado por tradutores e partes do interpretador). */
+    get superClasse() {
+        return this.superClasses[0] ?? null;
+    }
+    /** Definidor de compat: atribui um único pai direto (usado pela atribuição implícita de OBJETO_BASE). */
+    set superClasse(v) {
+        this.superClasses = v ? [v] : [];
+    }
+    constructor(simboloOriginal, superClasses, metodos, propriedades) {
+        super();
+        this.dialetoRequerExpansaoPropriedadesEspacoMemoria = false;
+        this.sombrearPropriedadesDeClasse = false;
+        /**
+         * Se verdadeiro, sobrecargas de mesmo nome das superclasses são mescladas às da
+         * classe, como em Delégua. Dialetos como Égua Clássico procuram primeiro o método
+         * da própria classe e só recorrem à superclasse quando ele não existe.
+         */
+        this.mesclarSobrecargasDaHierarquia = true;
+        this.simboloOriginal = simboloOriginal;
+        if (Array.isArray(superClasses)) {
+            this.superClasses = superClasses;
+        }
+        else if (superClasses) {
+            this.superClasses = [superClasses];
+        }
+        else {
+            this.superClasses = [];
+        }
+        this.orem = [this];
+        this.metodos = metodos || {};
+        this.metodosEstaticos = {};
+        this.membrosEstaticos = {};
+        this.obtenedores = {};
+        this.definidores = {};
+        this.obtenedoresEstaticos = {};
+        this.definidoresEstaticos = {};
+        this.propriedades = propriedades || [];
+        this.dialetoRequerDeclaracaoPropriedades = false;
+        this.abstrata = false;
+        this.estrangeira = false;
+        this.classeEstatica = false;
+        this.metodosAbstratos = [];
+        this.acessoMetodos = {};
+        this.acessoPropriedades = {};
+    }
+    // ─── C3 OReM ──────────────────────────────────────────────────────────────
+    static mesclaC3(listas) {
+        const resultado = [];
+        while (true) {
+            const listasNaoVazias = listas.filter((l) => l.length > 0);
+            if (listasNaoVazias.length === 0)
+                break;
+            let candidato = null;
+            for (const lista of listasNaoVazias) {
+                const cabeca = lista[0];
+                const naCauda = listasNaoVazias.some((l) => l.slice(1).indexOf(cabeca) >= 0);
+                if (!naCauda) {
+                    candidato = cabeca;
+                    break;
+                }
+            }
+            if (candidato === null) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(undefined, 'Hierarquia de classes inconsistente: não foi possível calcular o OReM (C3).');
+            }
+            resultado.push(candidato);
+            for (const lista of listas) {
+                const idx = lista.indexOf(candidato);
+                if (idx === 0)
+                    lista.shift();
+            }
+        }
+        return resultado;
+    }
+    /** Calcula e armazena o OReM (linearização C3) para esta classe e retorna a lista resultante. */
+    static computarOReM(cls) {
+        if (cls.superClasses.length === 0) {
+            return [cls];
+        }
+        const oremsDePais = cls.superClasses.map((p) => DescritorTipoClasse.computarOReM(p));
+        const listas = [...oremsDePais.map((m) => [...m]), [...cls.superClasses]];
+        return [cls, ...DescritorTipoClasse.mesclaC3(listas)];
+    }
+    // ─── Verificação abstrata ─────────────────────────────────────────────────
+    /**
+     * Verifica se todos os métodos abstratos da superclasse estão implementados
+     * na subclasse fornecida. Lança erro em tempo de execução se algum faltar.
+     */
+    verificarImplementacaoAbstrata(subclasse) {
+        for (const nomeAbstrato of this.metodosAbstratos) {
+            const implementado = subclasse.metodos.hasOwnProperty(nomeAbstrato);
+            if (!implementado) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(subclasse.simboloOriginal, `Classe '${subclasse.simboloOriginal?.lexema}' não implementa o método abstrato '${nomeAbstrato}' ` +
+                    `da classe '${this.simboloOriginal?.lexema}'.`);
+            }
+        }
+    }
+    // ─── Obtenedores e definidores ────────────────────────────────────────────
+    encontrarObtenedor(nome, estatico = false) {
+        const mapa = estatico ? this.obtenedoresEstaticos : this.obtenedores;
+        if (Object.prototype.hasOwnProperty.call(mapa, nome)) {
+            return mapa[nome];
+        }
+        for (const ancestral of this.orem.slice(1)) {
+            const mapaAnc = estatico ? ancestral.obtenedoresEstaticos : ancestral.obtenedores;
+            if (Object.prototype.hasOwnProperty.call(mapaAnc, nome)) {
+                return mapaAnc[nome];
+            }
+        }
+        return undefined;
+    }
+    encontrarDefinidor(nome, estatico = false) {
+        const mapa = estatico ? this.definidoresEstaticos : this.definidores;
+        if (Object.prototype.hasOwnProperty.call(mapa, nome)) {
+            return mapa[nome];
+        }
+        for (const ancestral of this.orem.slice(1)) {
+            const mapaAnc = estatico ? ancestral.definidoresEstaticos : ancestral.definidores;
+            if (Object.prototype.hasOwnProperty.call(mapaAnc, nome)) {
+                return mapaAnc[nome];
+            }
+        }
+        return undefined;
+    }
+    // ─── Membros estáticos ────────────────────────────────────────────────────
+    async obterEstatico(nome, visitante) {
+        const obtenedor = this.encontrarObtenedor(nome, true);
+        if (obtenedor) {
+            if (!visitante) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Obtenedor estático '${nome}' requer contexto de execução.`);
+            }
+            return await obtenedor.chamar(visitante, []);
+        }
+        if (Object.prototype.hasOwnProperty.call(this.metodosEstaticos, nome)) {
+            return this.metodosEstaticos[nome];
+        }
+        if (Object.prototype.hasOwnProperty.call(this.membrosEstaticos, nome)) {
+            return this.membrosEstaticos[nome];
+        }
+        throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Membro estático '${nome}' não encontrado na classe '${this.simboloOriginal?.lexema}'.`);
+    }
+    async definirEstatico(nome, valor, visitante) {
+        const definidor = this.encontrarDefinidor(nome, true);
+        if (definidor) {
+            if (!visitante) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Definidor estático '${nome}' requer contexto de execução.`);
+            }
+            await definidor.chamar(visitante, [{ nome: null, valor }]);
+            return;
+        }
+        this.membrosEstaticos[nome] = valor;
+    }
+    // ─── Resolução de métodos via OReM ─────────────────────────────────────────
+    /**
+     * Mescla sobrecargas da classe atual com as de ancestrais (respeitando MRO).
+     * Sobrecargas da subclasse com mesma assinatura substituem as do ancestral.
+     */
+    mesclarComSuperclasse(metodosAtuais, metodosSuperclasse) {
+        const resultado = [...metodosAtuais];
+        for (const metodoSuper of metodosSuperclasse) {
+            const jaSobrescrito = metodosAtuais.some((m) => assinaturasIguais(m, metodoSuper));
+            if (!jaSobrescrito) {
+                resultado.push(metodoSuper);
+            }
+        }
+        return resultado;
+    }
+    obterSobrecargasDaSuperclasse(nome) {
+        let sobrecarga = [];
+        // Percorre a OReM[1:] na ordem do OReM — o primeiro ancestral vence
+        for (const ancestral of this.orem.slice(1)) {
+            if (!ancestral.metodos.hasOwnProperty(nome))
+                continue;
+            const metodo = ancestral.metodos[nome];
+            const novos = Array.isArray(metodo) ? metodo : [metodo];
+            for (const m of novos) {
+                if (!sobrecarga.some((s) => assinaturasIguais(s, m))) {
+                    sobrecarga.push(m);
+                }
+            }
+        }
+        return sobrecarga;
+    }
+    encontrarMetodo(nome) {
+        let metodosAtuais = [];
+        if (this.metodos.hasOwnProperty(nome)) {
+            const metodo = this.metodos[nome];
+            metodosAtuais = Array.isArray(metodo) ? metodo : [metodo];
+        }
+        if (!this.mesclarSobrecargasDaHierarquia && metodosAtuais.length > 0) {
+            return metodosAtuais.length === 1
+                ? metodosAtuais[0]
+                : new metodo_polimorfico_1.MetodoPolimorfico(nome, metodosAtuais);
+        }
+        const metodosSuperclasse = this.obterSobrecargasDaSuperclasse(nome);
+        let todasSobrecargas;
+        if (metodosAtuais.length > 0 && metodosSuperclasse.length > 0) {
+            todasSobrecargas = this.mesclarComSuperclasse(metodosAtuais, metodosSuperclasse);
+        }
+        else if (metodosAtuais.length > 0) {
+            todasSobrecargas = metodosAtuais;
+        }
+        else if (metodosSuperclasse.length > 0) {
+            todasSobrecargas = metodosSuperclasse;
+        }
+        else {
+            return undefined;
+        }
+        if (todasSobrecargas.length === 1) {
+            return todasSobrecargas[0];
+        }
+        return new metodo_polimorfico_1.MetodoPolimorfico(nome, todasSobrecargas);
+    }
+    encontrarPropriedade(nome) {
+        if (nome in this.propriedades) {
+            return this.propriedades[nome];
+        }
+        for (const ancestral of this.orem.slice(1)) {
+            if (nome in ancestral.propriedades) {
+                return ancestral.propriedades[nome];
+            }
+        }
+        if (this.dialetoRequerDeclaracaoPropriedades) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Propriedade "${nome}" não declarada na classe ${this.simboloOriginal?.lexema}.`);
+        }
+        return undefined;
+    }
+    // ─── Representação textual ────────────────────────────────────────────────
+    /**
+     * Método utilizado por Delégua para representar esta classe quando impressa.
+     * @returns {string} A representação da classe como texto.
+     */
+    paraTexto() {
+        const nome = this.simboloOriginal?.lexema ?? 'Objeto';
+        const nomesMetodos = Object.keys(this.metodos).join(', ');
+        const nomesPropriedades = this.propriedades.map((p) => p.nome.lexema).join(', ');
+        return `<[ ${nome} estático métodos=[${nomesMetodos}] propriedades=[${nomesPropriedades}] ]>`;
+    }
+    /**
+     * Método utilizado pelo VSCode para inspecionar esta classe em depuração.
+     * @returns {string} A representação da classe como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+    aridade() {
+        const inicializador = this.encontrarMetodo('construtor');
+        if (inicializador instanceof metodo_polimorfico_1.MetodoPolimorfico) {
+            return inicializador.aridade();
+        }
+        return inicializador ? inicializador.aridade() : 0;
+    }
+    async chamar(visitante, argumentos) {
+        if (this.classeEstatica) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Não é possível instanciar a classe estática '${this.simboloOriginal?.lexema}'.`);
+        }
+        if (this.abstrata) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Não é possível instanciar a classe abstrata '${this.simboloOriginal?.lexema}'.`);
+        }
+        if (this.estrangeira) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(this.simboloOriginal, `Não é possível instanciar a classe estrangeira '${this.simboloOriginal?.lexema}' diretamente.`);
+        }
+        const instancia = new objeto_delegua_classe_1.ObjetoDeleguaClasse(this);
+        const inicializador = this.encontrarMetodo('construtor');
+        if (inicializador) {
+            if (inicializador instanceof metodo_polimorfico_1.MetodoPolimorfico) {
+                const construtorVinculado = inicializador.funcaoPorMetodoDeClasse(instancia);
+                await construtorVinculado.chamar(visitante, argumentos);
+            }
+            else {
+                // Para construtor não polimórfico, completar os argumentos
+                // não preenchidos com valores indefinidos.
+                const aridadeConstrutor = inicializador.aridade();
+                if (argumentos.length < aridadeConstrutor) {
+                    const diferenca = aridadeConstrutor - argumentos.length;
+                    for (let i = 0; i < diferenca; i++) {
+                        argumentos.push({ nome: null, valor: null });
+                    }
+                }
+                const metodoConstrutor = inicializador.funcaoPorMetodoDeClasse(instancia);
+                await metodoConstrutor.chamar(visitante, argumentos);
+            }
+        }
+        return instancia;
+    }
+}
+exports.DescritorTipoClasse = DescritorTipoClasse;
+
+},{"../../excecoes":107,"./chamavel":113,"./metodo-polimorfico":117,"./objeto-delegua-classe":119}],116:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FuncaoPadrao = void 0;
+const chamavel_1 = require("./chamavel");
+/**
+ * Uma `FuncaoPadrao` normalmente é uma função em JavaScript que representa um
+ * método de uma biblioteca global, mas que pode ser usada para outros casos.
+ */
+class FuncaoPadrao extends chamavel_1.Chamavel {
+    constructor(valorAridade, funcao) {
+        super();
+        this.descartarPrimeiroArgumento = true;
+        this.valorAridade = valorAridade;
+        this.funcao = funcao;
+    }
+    async chamar(visitante, argumentos, simbolo) {
+        if (simbolo) {
+            this.simbolo = simbolo;
+        }
+        return await this.funcao.apply(this, [visitante, ...argumentos]);
+    }
+    /**
+     * Método utilizado por Delégua para inspecionar esta função em depuração.
+     * @returns {string} A representação da função como texto.
+     */
+    paraTexto() {
+        return `<função-padrão nome=${this.nome || this.simbolo?.lexema || '(função anônima)'} />`;
+    }
+    /**
+     * Método utilizado pelo VSCode para representar esta função quando impressa.
+     * @returns {string} A representação da classe como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.FuncaoPadrao = FuncaoPadrao;
+
+},{"./chamavel":113}],117:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MetodoPolimorfico = void 0;
+const inferenciador_1 = require("../../inferenciador");
+const excecoes_1 = require("../../excecoes");
+const chamavel_1 = require("./chamavel");
+const tiposNumericos = ['inteiro', 'número', 'real', 'longo'];
+const mapaDeNormalizacao = {
+    numero: 'número',
+    logico: 'lógico',
+    funcao: 'função',
+    dicionario: 'dicionário',
+    modulo: 'módulo',
+};
+function normalizarTipo(tipo) {
+    if (!tipo || tipo === 'qualquer')
+        return 'qualquer';
+    const tipoMinusculo = tipo.toLowerCase();
+    return mapaDeNormalizacao[tipoMinusculo] || tipoMinusculo;
+}
+function tiposCompativeisParaDespacho(tipoParametro, tipoArgumento) {
+    const paramNorm = normalizarTipo(tipoParametro);
+    const argNorm = normalizarTipo(tipoArgumento);
+    if (paramNorm === 'qualquer')
+        return 1;
+    if (paramNorm === argNorm)
+        return 3;
+    if (tiposNumericos.includes(paramNorm) && tiposNumericos.includes(argNorm))
+        return 2;
+    return -1;
+}
+/**
+ * Proxy que encapsula múltiplas sobrecargas de um mesmo método,
+ * resolvendo qual sobrecarga chamar em tempo de execução com base
+ * nos tipos dos argumentos fornecidos.
+ */
+class MetodoPolimorfico extends chamavel_1.Chamavel {
+    constructor(nome, sobrecargas, instancia) {
+        super();
+        this.nome = nome;
+        this.sobrecargas = sobrecargas;
+        this.instancia = instancia;
+    }
+    aridade() {
+        let maxAridade = 0;
+        for (const sobrecarga of this.sobrecargas) {
+            const a = sobrecarga.aridade();
+            if (a > maxAridade)
+                maxAridade = a;
+        }
+        return maxAridade;
+    }
+    contarParametrosObrigatorios(sobrecarga) {
+        const parametros = sobrecarga.declaracao?.parametros || [];
+        let obrigatorios = 0;
+        for (const p of parametros) {
+            if (p.abrangencia === 'multiplo')
+                break;
+            if (p.valorPadrao === undefined) {
+                obrigatorios++;
+            }
+        }
+        return obrigatorios;
+    }
+    temParametroEspalhado(sobrecarga) {
+        const parametros = sobrecarga.declaracao?.parametros || [];
+        return parametros.some((p) => p.abrangencia === 'multiplo');
+    }
+    resolverSobrecarga(argumentos) {
+        const numArgs = argumentos.length;
+        let melhorPontuacao = -1;
+        let melhorSobrecarga = undefined;
+        for (const sobrecarga of this.sobrecargas) {
+            const parametros = sobrecarga.declaracao?.parametros || [];
+            const aridade = sobrecarga.aridade();
+            const minParams = this.contarParametrosObrigatorios(sobrecarga);
+            const temEspalhado = this.temParametroEspalhado(sobrecarga);
+            // Verificar se a quantidade de argumentos é compatível
+            if (temEspalhado) {
+                if (numArgs < minParams)
+                    continue;
+            }
+            else {
+                if (numArgs < minParams || numArgs > aridade)
+                    continue;
+            }
+            let pontuacao = 0;
+            let compativel = true;
+            for (let i = 0; i < numArgs && i < parametros.length; i++) {
+                const parametro = parametros[i];
+                if (parametro.abrangencia === 'multiplo') {
+                    // Parâmetros espalhados aceitam qualquer coisa
+                    pontuacao += 1;
+                    break;
+                }
+                let valorArgumento = argumentos[i] && argumentos[i].hasOwnProperty('valor')
+                    ? argumentos[i].valor
+                    : argumentos[i];
+                // Se o valor é uma VariavelInterface, extrair o valor real
+                if (valorArgumento &&
+                    typeof valorArgumento === 'object' &&
+                    valorArgumento.hasOwnProperty('valor') &&
+                    valorArgumento.hasOwnProperty('tipo')) {
+                    valorArgumento = valorArgumento.valor;
+                }
+                const tipoArgumento = (0, inferenciador_1.inferirTipoVariavel)(valorArgumento);
+                const resultado = tiposCompativeisParaDespacho(parametro.tipoDado, tipoArgumento);
+                if (resultado < 0) {
+                    compativel = false;
+                    break;
+                }
+                pontuacao += resultado;
+            }
+            if (!compativel)
+                continue;
+            if (pontuacao > melhorPontuacao) {
+                melhorPontuacao = pontuacao;
+                melhorSobrecarga = sobrecarga;
+            }
+        }
+        if (!melhorSobrecarga) {
+            const tiposArgs = argumentos.map((a) => {
+                let val = a && a.hasOwnProperty('valor') ? a.valor : a;
+                if (val &&
+                    typeof val === 'object' &&
+                    val.hasOwnProperty('valor') &&
+                    val.hasOwnProperty('tipo')) {
+                    val = val.valor;
+                }
+                return normalizarTipo((0, inferenciador_1.inferirTipoVariavel)(val));
+            });
+            const assinaturas = this.sobrecargas.map((s) => {
+                const params = s.declaracao?.parametros || [];
+                const tipos = params.map((p) => p.tipoDado || 'qualquer');
+                return `${this.nome}(${tipos.join(', ')})`;
+            });
+            throw new excecoes_1.ErroEmTempoDeExecucao(this.instancia?.classe.simboloOriginal, `Nenhuma sobrecarga do método "${this.nome}" corresponde aos argumentos fornecidos (${tiposArgs.join(', ')}). ` +
+                `Sobrecargas disponíveis: ${assinaturas.join('; ')}.`);
+        }
+        return melhorSobrecarga;
+    }
+    async chamar(visitante, argumentos) {
+        const sobrecarga = this.resolverSobrecarga(argumentos);
+        // Completar os argumentos não preenchidos com valores indefinidos
+        // para a sobrecarga selecionada.
+        const aridadeSobrecarga = sobrecarga.aridade();
+        if (argumentos.length < aridadeSobrecarga) {
+            const diferenca = aridadeSobrecarga - argumentos.length;
+            for (let i = 0; i < diferenca; i++) {
+                argumentos.push({ nome: null, valor: null });
+            }
+        }
+        // Vincular a instância se existir
+        let funcaoParaChamar = sobrecarga;
+        if (this.instancia !== undefined) {
+            funcaoParaChamar = sobrecarga.funcaoPorMetodoDeClasse(this.instancia);
+        }
+        return await funcaoParaChamar.chamar(visitante, argumentos);
+    }
+    funcaoPorMetodoDeClasse(instancia) {
+        const sobrecargasVinculadas = this.sobrecargas.map((s) => s.funcaoPorMetodoDeClasse(instancia));
+        return new MetodoPolimorfico(this.nome, sobrecargasVinculadas, instancia);
+    }
+    paraTexto() {
+        const assinaturas = this.sobrecargas.map((s) => {
+            const params = s.declaracao?.parametros || [];
+            const tipos = params.map((p) => `${p.nome.lexema}: ${p.tipoDado || 'qualquer'}`);
+            return `${this.nome}(${tipos.join(', ')})`;
+        });
+        return `<método-polimórfico nome=${this.nome} sobrecargas=[${assinaturas.join('; ')}] />`;
+    }
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.MetodoPolimorfico = MetodoPolimorfico;
+
+},{"../../excecoes":107,"../../inferenciador":110,"./chamavel":113}],118:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DeleguaModulo = void 0;
+class DeleguaModulo {
+    constructor(nome) {
+        this.nome = nome || '';
+        this.componentes = {};
+    }
+    /**
+     * Método utilizado por Delégua para inspecionar este módulo em depuração.
+     * @returns {string} A representação da função como texto.
+     */
+    paraTexto() {
+        return this.nome ? `<módulo nome=${this.nome} />` : '<módulo />';
+    }
+    /**
+     * Método utilizado pelo VSCode para representar este módulo quando impressa.
+     * @returns {string} A representação do módulo como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.DeleguaModulo = DeleguaModulo;
+
+},{}],119:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ObjetoDeleguaClasse = void 0;
+const excecoes_1 = require("../../excecoes");
+/**
+ * A instância de uma classe em Delégua.
+ * Possui propriedades e métodos. Propriedades são definidas localmente.
+ * Métodos são extraídos do descritor da classe, uma `DeleguaClasse`.
+ */
+class ObjetoDeleguaClasse {
+    valorPadraoParaTipo(tipo) {
+        switch (tipo) {
+            case 'numero':
+                return 0;
+            case 'texto':
+                return '';
+            case 'logico':
+                return false;
+            default:
+                return undefined;
+        }
+    }
+    constructor(classe) {
+        this.classe = classe;
+        this.propriedades = {};
+        // Inicializar propriedades herdadas do OReM (do mais genérico ao mais específico)
+        // para que ancestrais mais próximos sobrescrevam os mais distantes.
+        const ancestrais = classe.orem.slice(1).reverse();
+        for (const ancestral of ancestrais) {
+            for (const propriedade of ancestral.propriedades) {
+                if (propriedade.estatico)
+                    continue;
+                if (propriedade.autoObter || propriedade.autoDefinir) {
+                    this.propriedades['_' + propriedade.nome.lexema] = this.valorPadraoParaTipo(propriedade.tipo);
+                }
+                else {
+                    this.propriedades[propriedade.nome.lexema] = this.valorPadraoParaTipo(propriedade.tipo);
+                }
+            }
+        }
+        // Propriedades da própria classe (têm prioridade máxima no valor padrão)
+        for (const propriedade of classe.propriedades) {
+            if (propriedade.estatico)
+                continue;
+            if (propriedade.autoObter || propriedade.autoDefinir) {
+                this.propriedades['_' + propriedade.nome.lexema] = this.valorPadraoParaTipo(propriedade.tipo);
+            }
+            else {
+                this.propriedades[propriedade.nome.lexema] = this.valorPadraoParaTipo(propriedade.tipo);
+            }
+        }
+    }
+    verificarAcessoLeitura(nome, simbolo, visitante) {
+        // Percorre o OReM para encontrar a classe que declarou o membro com um modificador de acesso.
+        let declaradorClasse = undefined;
+        let acesso = undefined;
+        for (const cls of this.classe.orem) {
+            const acessoCls = cls.acessoPropriedades?.[nome] ?? cls.acessoMetodos?.[nome];
+            if (acessoCls) {
+                acesso = acessoCls;
+                declaradorClasse = cls;
+                break;
+            }
+        }
+        if (!acesso || acesso === 'publico')
+            return;
+        const classeAtual = visitante?.classeAtualEmExecucao;
+        if (acesso === 'privado') {
+            if (classeAtual !== declaradorClasse) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Membro '${nome}' é privado e não pode ser acessado fora da classe '${declaradorClasse.simboloOriginal?.lexema}'.`);
+            }
+        }
+        else if (acesso === 'protegido') {
+            const eAcessivel = classeAtual?.orem?.includes(declaradorClasse) ?? false;
+            if (!eAcessivel) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Membro '${nome}' é protegido e não pode ser acessado fora da hierarquia da classe '${declaradorClasse.simboloOriginal?.lexema}'.`);
+            }
+        }
+    }
+    async obter(simbolo, visitante) {
+        const obtenedor = this.classe.encontrarObtenedor(simbolo.lexema);
+        if (obtenedor) {
+            if (!visitante) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Obtenedor '${simbolo.lexema}' requer contexto de execução.`);
+            }
+            const metodoObtenedor = obtenedor.funcaoPorMetodoDeClasse(this);
+            return await metodoObtenedor.chamar(visitante, []);
+        }
+        // Auto-property: acessa o campo de armazenamento interno '_nome'
+        const propAuto = this.classe.propriedades.find((p) => p.nome.lexema === simbolo.lexema);
+        if (propAuto?.autoObter) {
+            this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+            return this.propriedades['_' + simbolo.lexema];
+        }
+        if (propAuto && propAuto.autoDefinir && !propAuto.autoObter) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Propriedade '${simbolo.lexema}' é somente-escrita.`);
+        }
+        if (this.propriedades.hasOwnProperty(simbolo.lexema)) {
+            this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+            return this.propriedades[simbolo.lexema];
+        }
+        if (Object.prototype.hasOwnProperty.call(this.classe.membrosEstaticos, simbolo.lexema)) {
+            return await this.classe.obterEstatico(simbolo.lexema, visitante);
+        }
+        const metodo = this.classe.encontrarMetodo(simbolo.lexema);
+        if (metodo) {
+            this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+            return metodo.funcaoPorMetodoDeClasse(this);
+        }
+        throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Método ou propriedade "${simbolo.lexema}" não existe neste objeto.`);
+    }
+    obterMetodo(nomeMetodo) {
+        const metodo = this.classe.encontrarMetodo(nomeMetodo);
+        if (metodo)
+            return metodo.funcaoPorMetodoDeClasse(this);
+        throw new excecoes_1.ErroEmTempoDeExecucao(null, `Método "${nomeMetodo}" não existe neste objeto.`);
+    }
+    obterPropriedade(nomePropriedade) {
+        if (this.propriedades.hasOwnProperty(nomePropriedade)) {
+            return this.propriedades[nomePropriedade];
+        }
+        throw new excecoes_1.ErroEmTempoDeExecucao(null, `Propriedade "${nomePropriedade}" não existe neste objeto.`);
+    }
+    async definir(simbolo, valor, visitante) {
+        const definidor = this.classe.encontrarDefinidor(simbolo.lexema);
+        if (definidor) {
+            if (!visitante) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Definidor '${simbolo.lexema}' requer contexto de execução.`);
+            }
+            const metodoDefinidor = definidor.funcaoPorMetodoDeClasse(this);
+            await metodoDefinidor.chamar(visitante, [{ nome: null, valor }]);
+            return;
+        }
+        // Auto-property: armazena no campo interno '_nome'
+        const propAuto = this.classe.propriedades.find((p) => p.nome.lexema === simbolo.lexema);
+        if (propAuto?.autoDefinir) {
+            this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+            this.propriedades['_' + simbolo.lexema] = valor;
+            return;
+        }
+        if (propAuto && propAuto.autoObter && !propAuto.autoDefinir) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Propriedade '${simbolo.lexema}' é somente-leitura.`);
+        }
+        if (Object.prototype.hasOwnProperty.call(this.classe.membrosEstaticos, simbolo.lexema)) {
+            if (this.classe.sombrearPropriedadesDeClasse) {
+                this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+                this.propriedades[simbolo.lexema] = valor;
+            }
+            else {
+                await this.classe.definirEstatico(simbolo.lexema, valor, visitante);
+            }
+            return;
+        }
+        // Verificar acesso antes da atribuição.
+        this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
+        if (this.classe.dialetoRequerDeclaracaoPropriedades &&
+            !this.propriedades.hasOwnProperty(simbolo.lexema)) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Propriedade "${simbolo.lexema}" não foi definida na declaração da classe ${this.classe.simboloOriginal.lexema}.`);
+        }
+        this.propriedades[simbolo.lexema] = valor;
+    }
+    /**
+     * Método utilizado por Delégua para inspecionar este objeto em depuração.
+     * @returns {string} A representação do objeto como texto.
+     */
+    paraTexto() {
+        const nome = this.classe.simboloOriginal?.lexema ?? 'Objeto';
+        const nomesMetodos = Object.keys(this.classe.metodos).join(', ');
+        const nomesPropriedades = Object.keys(this.propriedades).join(', ');
+        return `<[ ${nome} métodos=[${nomesMetodos}] propriedades=[${nomesPropriedades}] ]>`;
+    }
+    /**
+     * Método utilizado pelo VSCode para representar este objeto quando impresso.
+     * @returns {string} A representação do objeto como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.ObjetoDeleguaClasse = ObjetoDeleguaClasse;
+
+},{"../../excecoes":107}],120:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ReferenciaMontao = void 0;
+class ReferenciaMontao {
+    constructor(endereco) {
+        this.endereco = endereco;
+    }
+    /**
+     * Método utilizado por Delégua para inspecionar este objeto em depuração.
+     * @returns {string} A representação da referência como texto.
+     */
+    paraTexto() {
+        return `<referência-montão endereço=${this.endereco} />`;
+    }
+    /**
+     * Método utilizado pelo VSCode para representar este objeto quando impresso.
+     * @returns {string} A representação da referência como texto.
+     */
+    toString() {
+        return this.paraTexto();
+    }
+}
+exports.ReferenciaMontao = ReferenciaMontao;
+
+},{}],121:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./lexador-calango"), exports);
+__exportStar(require("./lexador-egua-classico"), exports);
+__exportStar(require("./lexador-pitugues"), exports);
+__exportStar(require("./lexador-guarani"), exports);
+__exportStar(require("./lexador-portugol-ipt"), exports);
+__exportStar(require("./lexador-prisma"), exports);
+__exportStar(require("./lexador-tenda"), exports);
+
+},{"./lexador-calango":122,"./lexador-egua-classico":123,"./lexador-guarani":124,"./lexador-pitugues":125,"./lexador-portugol-ipt":126,"./lexador-prisma":127,"./lexador-tenda":128}],122:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorCalango = void 0;
+const simbolo_1 = require("../simbolo");
+const calango_1 = __importDefault(require("./palavras-reservadas/calango"));
+const calango_2 = __importDefault(require("../../tipos-de-simbolos/calango"));
+class LexadorCalango {
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    eFinalDoCodigo() {
+        if (this.linha > this.codigo.length - 1)
+            return true;
+        return (this.linha == this.codigo.length - 1 &&
+            this.codigo[this.codigo.length - 1].length <= this.atual);
+    }
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    eFinalDaLinha() {
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    avancar() {
+        this.atual += 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+            // this.logicaEmLinhaIniciada = false;
+        }
+    }
+    adicionarSimbolo(tipo, literal) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        const comprimento = Math.max(texto.length, 1);
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, texto, literal, this.linha, -1, colunaInicio, colunaFim));
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha())
+            return '\0';
+        if (this.linha > this.codigo.length - 1)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+    analisarTexto(delimitador) {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const textoCompleto = this.codigo[this.linha].substring(this.inicioSimbolo + 1, this.atual);
+        this.simbolos.push(new simbolo_1.Simbolo(calango_2.default.TEXTO, textoCompleto, textoCompleto, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarCaracter() {
+        const linhaPrimeiroCaracter = this.linha;
+        // Restringe leitura à linha atual (como analisarNumero), evitando
+        // que avancar() mude this.linha e corrompa o cálculo do substring.
+        while (this.simboloAtual() !== "'" &&
+            this.linha === linhaPrimeiroCaracter &&
+            !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.linha !== linhaPrimeiroCaracter || this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: linhaPrimeiroCaracter + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Caractere não finalizado.',
+            });
+            return;
+        }
+        const valorCaracter = this.codigo[linhaPrimeiroCaracter].substring(this.inicioSimbolo + 1, this.atual);
+        this.simbolos.push(new simbolo_1.Simbolo(calango_2.default.LITERAL_CARACTER, valorCaracter, valorCaracter, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarNumero() {
+        const linhaPrimeiroDigito = this.linha;
+        while (this.eDigito(this.simboloAtual()) && this.linha === linhaPrimeiroDigito) {
+            this.avancar();
+        }
+        if (this.simboloAtual() == '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        let numeroCompleto;
+        if (linhaPrimeiroDigito < this.linha) {
+            const linhaNumero = this.codigo[linhaPrimeiroDigito];
+            numeroCompleto = linhaNumero.substring(this.inicioSimbolo, linhaNumero.length);
+        }
+        else {
+            numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(calango_2.default.NUMERO, numeroCompleto, parseFloat(numeroCompleto), linhaPrimeiroDigito + 1, this.hashArquivo));
+    }
+    identificarPalavraChave() {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.eAlfabetoOuDigito(this.simboloAtual()) &&
+            this.linha === linhaPrimeiroCaracter) {
+            this.avancar();
+        }
+        let textoPalavraChave;
+        if (linhaPrimeiroCaracter < this.linha) {
+            const linhaPalavraChave = this.codigo[linhaPrimeiroCaracter];
+            textoPalavraChave = linhaPalavraChave.substring(this.inicioSimbolo, linhaPalavraChave.length);
+        }
+        else {
+            textoPalavraChave = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        const tipo = textoPalavraChave in calango_1.default
+            ? calango_1.default[textoPalavraChave]
+            : calango_2.default.IDENTIFICADOR;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, textoPalavraChave, null, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case ' ':
+            case '\t':
+            case '\0':
+                this.avancar();
+                break;
+            case '\r':
+            case '\n':
+                this.adicionarSimbolo(calango_2.default.QUEBRA_LINHA); // Quebra de linha adicionada para identificar o início do código
+                this.avancar();
+                break;
+            case ';': // Calango exige o ponto e vírgula para indicar final do código
+                this.adicionarSimbolo(calango_2.default.PONTO_E_VIRGULA);
+                this.avancar();
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                this.avancar();
+                break;
+            case "'":
+                this.avancar();
+                this.analisarCaracter();
+                this.avancar();
+                break;
+            case ':':
+                this.adicionarSimbolo(calango_2.default.DOIS_PONTOS);
+                this.avancar();
+                break;
+            case '[':
+                this.adicionarSimbolo(calango_2.default.COLCHETE_ESQUERDO);
+                this.avancar();
+                break;
+            case ']':
+                this.adicionarSimbolo(calango_2.default.COLCHETE_DIREITO);
+                this.avancar();
+                break;
+            case '(':
+                this.adicionarSimbolo(calango_2.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(calango_2.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case ',':
+                this.adicionarSimbolo(calango_2.default.VIRGULA);
+                this.avancar();
+                break;
+            case '+':
+                this.adicionarSimbolo(calango_2.default.ADICAO);
+                this.avancar();
+                break;
+            case '-':
+                this.adicionarSimbolo(calango_2.default.SUBTRACAO);
+                this.avancar();
+                break;
+            case '*':
+                this.adicionarSimbolo(calango_2.default.MULTIPLICACAO);
+                this.avancar();
+                break;
+            case '/':
+                if (this.proximoSimbolo() === '/') {
+                    // Comentário de linha: consumir até ao fim da linha sem emitir símbolo.
+                    // Guardamos o número da linha para parar quando avancar() mudar para a próxima.
+                    const linhaComentario = this.linha;
+                    while (this.linha === linhaComentario && !this.eFinalDoCodigo()) {
+                        this.avancar();
+                    }
+                }
+                else {
+                    this.adicionarSimbolo(calango_2.default.DIVISAO);
+                    this.avancar();
+                }
+                break;
+            case '=':
+                this.adicionarSimbolo(calango_2.default.IGUAL_ATRIBUICAO);
+                this.avancar();
+                break;
+            case '>':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(calango_2.default.MAIOR_IGUAL, '>=');
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(calango_2.default.MAIOR);
+                }
+                break;
+            case '<':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(calango_2.default.MENOR_IGUAL, '<=');
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(calango_2.default.DIFERENTE, '<>');
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(calango_2.default.MENOR);
+                }
+                break;
+            case '%':
+                this.adicionarSimbolo(calango_2.default.MODULO);
+                this.avancar();
+                break;
+            case '^':
+                this.adicionarSimbolo(calango_2.default.EXPONENCIACAO);
+                this.avancar();
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.LexadorCalango = LexadorCalango;
+
+},{"../../tipos-de-simbolos/calango":146,"../simbolo":142,"./palavras-reservadas/calango":129}],123:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorEguaClassico = void 0;
+const simbolo_1 = require("../simbolo");
+const egua_classico_1 = require("./palavras-reservadas/egua-classico");
+const egua_classico_2 = __importDefault(require("../../tipos-de-simbolos/egua-classico"));
+/**
+ * O Lexador é responsável por transformar o código em uma coleção de tokens de linguagem.
+ * Cada token de linguagem é representado por um tipo, um lexema e informações da linha de código em que foi expresso.
+ * Também é responsável por mapear as palavras reservadas da linguagem, que não podem ser usadas por outras
+ * estruturas, tais como nomes de variáveis, funções, literais, classes e assim por diante.
+ *
+ * Este Lexador implementa o mesmo mecanismo de lexação da linguagem Égua.
+ * https://github.com/eguatech/egua/blob/master/src/lexer.js
+ */
+class LexadorEguaClassico {
+    constructor(codigo) {
+        this.codigo = codigo;
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 1;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    eFinalDoCodigo() {
+        return this.atual >= this.codigo.length;
+    }
+    avancar() {
+        this.atual += 1;
+        return this.codigo[this.atual - 1];
+    }
+    adicionarSimbolo(tipo, literal = null) {
+        const texto = this.codigo.substring(this.inicioSimbolo, this.atual);
+        const comprimento = Math.max(texto.length, 1);
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, texto, literal, this.linha, -1, colunaInicio, colunaFim));
+    }
+    proximoIgualA(esperado) {
+        if (this.eFinalDoCodigo()) {
+            return false;
+        }
+        if (this.codigo[this.atual] !== esperado) {
+            return false;
+        }
+        this.atual += 1;
+        return true;
+    }
+    simboloAtual() {
+        if (this.eFinalDoCodigo())
+            return '\0';
+        return this.codigo.charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo.length)
+            return '\0';
+        return this.codigo.charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo.charAt(this.atual - 1);
+    }
+    analisarTexto(texto = '"') {
+        while (this.simboloAtual() !== texto && !this.eFinalDoCodigo()) {
+            if (this.simboloAtual() === '\n')
+                this.linha = +1;
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        this.avancar();
+        const valor = this.codigo.substring(this.inicioSimbolo + 1, this.atual - 1);
+        this.adicionarSimbolo(egua_classico_2.default.TEXTO, valor);
+    }
+    analisarNumero() {
+        while (this.eDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        if (this.simboloAtual() == '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        const numeroCompleto = this.codigo.substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(egua_classico_2.default.NUMERO, parseFloat(numeroCompleto));
+    }
+    identificarPalavraChave() {
+        while (this.eAlfabetoOuDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        const codigo = this.codigo.substring(this.inicioSimbolo, this.atual);
+        const tipo = codigo in egua_classico_1.palavrasReservadas
+            ? egua_classico_1.palavrasReservadas[codigo]
+            : egua_classico_2.default.IDENTIFICADOR;
+        this.adicionarSimbolo(tipo);
+    }
+    analisarToken() {
+        const caractere = this.avancar();
+        switch (caractere) {
+            case '[':
+                this.adicionarSimbolo(egua_classico_2.default.COLCHETE_ESQUERDO);
+                break;
+            case ']':
+                this.adicionarSimbolo(egua_classico_2.default.COLCHETE_DIREITO);
+                break;
+            case '(':
+                this.adicionarSimbolo(egua_classico_2.default.PARENTESE_ESQUERDO);
+                break;
+            case ')':
+                this.adicionarSimbolo(egua_classico_2.default.PARENTESE_DIREITO);
+                break;
+            case '{':
+                this.adicionarSimbolo(egua_classico_2.default.CHAVE_ESQUERDA);
+                break;
+            case '}':
+                this.adicionarSimbolo(egua_classico_2.default.CHAVE_DIREITA);
+                break;
+            case ',':
+                this.adicionarSimbolo(egua_classico_2.default.VIRGULA);
+                break;
+            case '.':
+                this.adicionarSimbolo(egua_classico_2.default.PONTO);
+                break;
+            case '-':
+                this.adicionarSimbolo(egua_classico_2.default.SUBTRACAO);
+                break;
+            case '+':
+                this.adicionarSimbolo(egua_classico_2.default.ADICAO);
+                break;
+            case ':':
+                this.adicionarSimbolo(egua_classico_2.default.DOIS_PONTOS);
+                break;
+            case ';':
+                this.adicionarSimbolo(egua_classico_2.default.PONTO_E_VIRGULA);
+                break;
+            case '%':
+                this.adicionarSimbolo(egua_classico_2.default.MODULO);
+                break;
+            case '*':
+                if (this.simboloAtual() === '*') {
+                    this.avancar();
+                    this.adicionarSimbolo(egua_classico_2.default.EXPONENCIACAO);
+                    break;
+                }
+                this.adicionarSimbolo(egua_classico_2.default.MULTIPLICACAO);
+                break;
+            case '!':
+                this.adicionarSimbolo(this.proximoIgualA('=') ? egua_classico_2.default.DIFERENTE : egua_classico_2.default.NEGACAO);
+                break;
+            case '=':
+                this.adicionarSimbolo(this.proximoIgualA('=') ? egua_classico_2.default.IGUAL_IGUAL : egua_classico_2.default.IGUAL);
+                break;
+            case '&':
+                this.adicionarSimbolo(egua_classico_2.default.BIT_AND);
+                break;
+            case '~':
+                this.adicionarSimbolo(egua_classico_2.default.BIT_NOT);
+                break;
+            case '|':
+                this.adicionarSimbolo(egua_classico_2.default.BIT_OR);
+                break;
+            case '^':
+                this.adicionarSimbolo(egua_classico_2.default.BIT_XOR);
+                break;
+            case '<':
+                if (this.proximoIgualA('=')) {
+                    this.adicionarSimbolo(egua_classico_2.default.MENOR_IGUAL);
+                }
+                else if (this.proximoIgualA('<')) {
+                    this.adicionarSimbolo(egua_classico_2.default.MENOR_MENOR);
+                }
+                else {
+                    this.adicionarSimbolo(egua_classico_2.default.MENOR);
+                }
+                break;
+            case '>':
+                if (this.proximoIgualA('=')) {
+                    this.adicionarSimbolo(egua_classico_2.default.MAIOR_IGUAL);
+                }
+                else if (this.proximoIgualA('>')) {
+                    this.adicionarSimbolo(egua_classico_2.default.MAIOR_MAIOR);
+                }
+                else {
+                    this.adicionarSimbolo(egua_classico_2.default.MAIOR);
+                }
+                break;
+            case '/':
+                if (this.proximoIgualA('/')) {
+                    while (this.simboloAtual() != '\n' && !this.eFinalDoCodigo())
+                        this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(egua_classico_2.default.DIVISAO);
+                }
+                break;
+            // Esta sessão ignora espaços em branco na tokenização
+            case ' ':
+            case '\0':
+            case '\r':
+            case '\t':
+                break;
+            // tentativa de pulhar linha com \n que ainda não funciona
+            case '\n':
+                this.linha += 1;
+                break;
+            case '"':
+                this.analisarTexto('"');
+                break;
+            case "'":
+                this.analisarTexto("'");
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else
+                    this.erros.push({
+                        linha: this.linha,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+        }
+    }
+    mapear(codigo) {
+        this.erros = [];
+        this.simbolos = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 1;
+        // Por enquanto, o Lexador de Égua Clássico vai ter uma linha só.
+        this.codigo = codigo.join('\n') || '';
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(egua_classico_2.default.EOF, '', null, this.linha, -1));
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.LexadorEguaClassico = LexadorEguaClassico;
+
+},{"../../tipos-de-simbolos/egua-classico":148,"../simbolo":142,"./palavras-reservadas/egua-classico":130}],124:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorGuarani = void 0;
+const lexador_base_1 = require("../lexador-base");
+const guarani_1 = __importDefault(require("../../tipos-de-simbolos/guarani"));
+const guarani_2 = require("./palavras-reservadas/guarani");
+class LexadorGuarani extends lexador_base_1.LexadorBase {
+    analisarTexto(delimitador) {
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: "Texto noñemohu'ãiva.",
+            });
+            return;
+        }
+        const valor = this.codigo[this.linha].substring(this.inicioSimbolo + 1, this.atual);
+        this.adicionarSimbolo(guarani_1.default.TEXTO, valor);
+    }
+    analisarNumero() {
+        while (this.eDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        if (this.simboloAtual() == '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        const numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(guarani_1.default.NUMERO, parseFloat(numeroCompleto));
+    }
+    identificarPalavraChave() {
+        while (this.eAlfabetoOuDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        const codigo = this.codigo[this.linha]
+            .substring(this.inicioSimbolo, this.atual)
+            .toLowerCase();
+        const tipo = codigo in guarani_2.palavrasReservadas
+            ? guarani_2.palavrasReservadas[codigo]
+            : guarani_1.default.IDENTIFICADOR;
+        this.adicionarSimbolo(tipo);
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case '(':
+                this.adicionarSimbolo(guarani_1.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(guarani_1.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                this.avancar();
+                break;
+            case "'":
+                this.avancar();
+                this.analisarTexto("'");
+                this.avancar();
+                break;
+            // Esta sessão ignora espaços em branco na tokenização.
+            // Ponto-e-vírgula é opcional em Delégua, então pode apenas ser ignorado.
+            case ' ':
+            case '\0':
+            case '\r':
+            case '\t':
+            case ';':
+                this.avancar();
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        this.erros = [];
+        this.simbolos = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        for (let iterador = 0; iterador < this.codigo.length; iterador++) {
+            this.codigo[iterador] += '\0';
+        }
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.LexadorGuarani = LexadorGuarani;
+
+},{"../../tipos-de-simbolos/guarani":149,"../lexador-base":138,"./palavras-reservadas/guarani":131}],125:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorPitugues = void 0;
+const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
+const simbolo_1 = require("../simbolo");
+const pitugues_1 = require("./palavras-reservadas/pitugues");
+const pitugues_2 = __importDefault(require("../../tipos-de-simbolos/pitugues"));
+/**
+ * O Lexador é responsável por transformar o código em uma coleção de tokens de linguagem.
+ * Cada token de linguagem é representado por um tipo, um lexema e informações da linha de código em que foi expresso.
+ * Também é responsável por mapear as palavras reservadas da linguagem, que não podem ser usadas por outras
+ * estruturas, tais como nomes de variáveis, funções, literais, classes e assim por diante.
+ *
+ * Este lexador é diferente dos demais, porque também produz uma estrutura de dados de pragmas, que explica,
+ * por exemplo quantos espaços há na frente de cada linha. Assim como a linguagem Python, os blocos de
+ * escopo são definidos pelo número de espaços à frente do código.
+ */
+class LexadorPitugues {
+    constructor(performance = false) {
+        this.performance = performance;
+        this.simbolos = [];
+        this.erros = [];
+        this.localizacoes = {};
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    /**
+     * Indica se o código está na última linha.
+     * @returns Verdadeiro se contador de linhas está na última linha.
+     *          Falso caso contrário.
+     */
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    eFinalDaLinha() {
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    eFinalDoCodigo() {
+        if (this.linha > this.codigo.length - 1)
+            return true;
+        return (this.linha == this.codigo.length - 1 &&
+            this.codigo[this.codigo.length - 1].length <= this.atual);
+    }
+    avancar() {
+        this.atual += 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+            this.analisarIndentacao();
+        }
+    }
+    adicionarSimbolo(tipo, literal = null, linha = null) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        const comprimento = Math.max(texto.length, 1);
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, texto, literal, linha || this.linha + 1, this.hashArquivo, colunaInicio, colunaFim));
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha())
+            return '\0';
+        if (this.linha > this.codigo.length - 1)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+    analisarTextoMultilinha(delimitador) {
+        const inicioLinha = this.linha;
+        let contagemDelimitadores = 0;
+        while (!this.eFinalDoCodigo() && contagemDelimitadores < 3) {
+            this.avancar();
+            if (this.simboloAtual() === delimitador) {
+                contagemDelimitadores++;
+            }
+            else {
+                contagemDelimitadores = 0;
+            }
+        }
+        if (contagemDelimitadores === 3) {
+            const linhas = this.codigo.slice(inicioLinha, this.linha + 1);
+            let conteudo = linhas.join('\n');
+            // Remove delimitadores inicial e final
+            const larguraDelimitadoresFim = delimitador.repeat(3);
+            conteudo = conteudo.substring(conteudo.indexOf(larguraDelimitadoresFim) + 3);
+            conteudo = conteudo.substring(0, conteudo.lastIndexOf(larguraDelimitadoresFim));
+            this.simbolos.push(new simbolo_1.Simbolo(pitugues_2.default.TEXTO_MULTILINHAS, conteudo, conteudo, inicioLinha + 1, this.hashArquivo));
+            return;
+        }
+        this.erros.push({
+            linha: this.linha + 1,
+            caractere: this.simboloAnterior(),
+            mensagem: 'Texto multilinha não finalizado.',
+        });
+    }
+    analisarTexto(delimitador = '"', ehFString = false) {
+        const linhaPrimeiroCaracter = this.linha;
+        let valor = '';
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            const caractereAtual = this.simboloAtual();
+            if (caractereAtual === '\\') {
+                this.avancar();
+                const proximoCaractere = this.simboloAtual();
+                switch (proximoCaractere) {
+                    case 'r':
+                        valor += '\r';
+                        break;
+                    case 'b':
+                        valor += '\b';
+                        break;
+                    case 'n':
+                        valor += '\n';
+                        break;
+                    case 't':
+                        valor += '\t';
+                        break;
+                    case "'":
+                        valor += "'";
+                        break;
+                    case '"':
+                        valor += '"';
+                        break;
+                    case '\\':
+                        valor += '\\';
+                        break;
+                    default:
+                        valor += '\\' + proximoCaractere;
+                        break;
+                }
+            }
+            else {
+                valor += caractereAtual;
+            }
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const deslocamento = ehFString ? 2 : 1;
+        const textoCompleto = this.codigo[this.linha].substring(this.inicioSimbolo + deslocamento, this.atual);
+        if (textoCompleto.length === 0 &&
+            !this.eFinalDoCodigo() &&
+            this.codigo[this.linha].charAt(this.atual + 1) === delimitador) {
+            this.avancar(); // Avança para o próximo delimitador
+            this.analisarTextoMultilinha(delimitador);
+            return;
+        }
+        const tipoSimbolo = ehFString ? pitugues_2.default.INTERPOLACAO : pitugues_2.default.TEXTO;
+        this.simbolos.push(new simbolo_1.Simbolo(tipoSimbolo, textoCompleto, valor, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarNumero() {
+        const linhaInicial = this.linha;
+        while (this.linha === linhaInicial && this.eDigito(this.simboloAtual()))
+            this.avancar();
+        const temPonto = this.simboloAtual() === '.';
+        const proximoEhDigito = this.eDigito(this.proximoSimbolo());
+        if (this.linha === linhaInicial && temPonto && proximoEhDigito) {
+            this.avancar();
+            while (this.linha === linhaInicial && this.eDigito(this.simboloAtual()))
+                this.avancar();
+        }
+        let numeroCompleto;
+        if (linhaInicial < this.linha) {
+            numeroCompleto = this.codigo[linhaInicial].substring(this.inicioSimbolo, this.codigo[linhaInicial].length);
+        }
+        else {
+            numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(pitugues_2.default.NUMERO, numeroCompleto, parseFloat(numeroCompleto), linhaInicial + 1, this.hashArquivo));
+    }
+    identificarPalavraChave() {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.eAlfabetoOuDigito(this.simboloAtual()) &&
+            this.linha === linhaPrimeiroCaracter) {
+            this.avancar();
+        }
+        let textoPalavraChave;
+        if (linhaPrimeiroCaracter < this.linha) {
+            const linhaPalavraChave = this.codigo[linhaPrimeiroCaracter];
+            textoPalavraChave = linhaPalavraChave.substring(this.inicioSimbolo, linhaPalavraChave.length);
+        }
+        else {
+            textoPalavraChave = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        const tipo = textoPalavraChave in pitugues_1.palavrasReservadasPitugues
+            ? pitugues_1.palavrasReservadasPitugues[textoPalavraChave]
+            : pitugues_2.default.IDENTIFICADOR;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, textoPalavraChave, null, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarIndentacao() {
+        let espacos = 0;
+        while (['\t', ' '].includes(this.simboloAtual()) && !this.eFinalDoCodigo()) {
+            espacos++;
+            this.avancar();
+        }
+        this.localizacoes[this.linha + 1] = {
+            linha: this.linha + 1,
+            espacosIndentacao: espacos,
+        };
+    }
+    comentarioUmaLinha() {
+        this.avancar();
+        const linhaAtual = this.linha;
+        let ultimoAtual = this.atual;
+        while (linhaAtual === this.linha && !this.eFinalDoCodigo()) {
+            ultimoAtual = this.atual;
+            this.avancar();
+        }
+        const conteudo = this.codigo[linhaAtual].substring(this.inicioSimbolo + 2, ultimoAtual + 1);
+        this.adicionarSimbolo(pitugues_2.default.COMENTARIO, conteudo.trim(), linhaAtual + 1);
+    }
+    avancarParaProximaLinha() {
+        this.linha++;
+        this.atual = 0;
+        this.analisarIndentacao();
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case ' ':
+            case '\t':
+            case '\r':
+            case '\n':
+            case '\0':
+                this.avancar();
+                break;
+            case ';':
+                this.adicionarSimbolo(pitugues_2.default.PONTO_E_VIRGULA);
+                this.avancar();
+                break;
+            case '@':
+                this.adicionarSimbolo(pitugues_2.default.ARROBA);
+                this.avancar();
+                break;
+            case '=':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.IGUAL_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.IGUAL);
+                }
+                break;
+            case '#':
+                this.comentarioUmaLinha();
+                break;
+            case '[':
+                this.adicionarSimbolo(pitugues_2.default.COLCHETE_ESQUERDO);
+                this.avancar();
+                break;
+            case ']':
+                this.adicionarSimbolo(pitugues_2.default.COLCHETE_DIREITO);
+                this.avancar();
+                break;
+            case '(':
+                this.adicionarSimbolo(pitugues_2.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(pitugues_2.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case '{':
+                this.adicionarSimbolo(pitugues_2.default.CHAVE_ESQUERDA);
+                this.avancar();
+                break;
+            case '}':
+                this.adicionarSimbolo(pitugues_2.default.CHAVE_DIREITA);
+                this.avancar();
+                break;
+            case ',':
+                this.adicionarSimbolo(pitugues_2.default.VIRGULA);
+                this.avancar();
+                break;
+            case '.':
+                if (this.eDigito(this.proximoSimbolo())) {
+                    this.analisarNumero();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.PONTO);
+                    this.avancar();
+                }
+                break;
+            case '-':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.MENOS_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(pitugues_2.default.SETA);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.SUBTRACAO);
+                }
+                break;
+            case '+':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.MAIS_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.ADICAO);
+                }
+                break;
+            case '/':
+                this.avancar();
+                switch (this.simboloAtual()) {
+                    case '/':
+                        this.adicionarSimbolo(pitugues_2.default.DIVISAO_INTEIRA);
+                        this.avancar();
+                        break;
+                    case '=':
+                        this.adicionarSimbolo(pitugues_2.default.DIVISAO_IGUAL);
+                        this.avancar();
+                        break;
+                    default:
+                        this.adicionarSimbolo(pitugues_2.default.DIVISAO);
+                        break;
+                }
+                break;
+            case ':':
+                if (this.proximoSimbolo() === '=') {
+                    this.avancar(); // consome ':'
+                    this.avancar(); // consome '='
+                    this.adicionarSimbolo(pitugues_2.default.MORSA);
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.DOIS_PONTOS);
+                    this.avancar();
+                }
+                break;
+            case '%':
+                this.adicionarSimbolo(pitugues_2.default.MODULO);
+                this.avancar();
+                break;
+            case '*':
+                this.inicioSimbolo = this.atual;
+                const terminaLinha = this.atual + 1 >= this.codigo[this.linha].length;
+                if (terminaLinha) {
+                    this.atual += 1;
+                    this.adicionarSimbolo(pitugues_2.default.MULTIPLICACAO);
+                    if (!this.eUltimaLinha()) {
+                        this.linha += 1;
+                        this.atual = 0;
+                        this.analisarIndentacao();
+                    }
+                    break;
+                }
+                this.avancar();
+                if (this.simboloAtual() === '*') {
+                    this.avancar();
+                    this.adicionarSimbolo(pitugues_2.default.EXPONENCIACAO);
+                }
+                else if (this.simboloAtual() === '=') {
+                    this.avancar();
+                    this.adicionarSimbolo(pitugues_2.default.MULTIPLICACAO_IGUAL);
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.MULTIPLICACAO);
+                }
+                break;
+            case '?':
+                this.adicionarSimbolo(pitugues_2.default.INTERROGACAO);
+                this.avancar();
+                break;
+            case '!':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.DIFERENTE, '!=');
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.NEGACAO);
+                }
+                break;
+            case '&':
+                this.adicionarSimbolo(pitugues_2.default.BIT_AND);
+                this.avancar();
+                break;
+            case '~':
+                if (this.proximoSimbolo() === '>') {
+                    this.avancar();
+                    this.avancar();
+                    this.adicionarSimbolo(pitugues_2.default.BOTE);
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.BIT_NOT);
+                    this.avancar();
+                }
+                break;
+            case '|':
+                this.adicionarSimbolo(pitugues_2.default.BIT_OR);
+                this.avancar();
+                break;
+            case '^':
+                this.adicionarSimbolo(pitugues_2.default.BIT_XOR);
+                this.avancar();
+                break;
+            case '<':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.MENOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '<') {
+                    this.adicionarSimbolo(pitugues_2.default.MENOR_MENOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.MENOR);
+                }
+                break;
+            case '>':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(pitugues_2.default.MAIOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(pitugues_2.default.MAIOR_MAIOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(pitugues_2.default.MAIOR);
+                }
+                break;
+            case 'f':
+            case 'F':
+                const proximoChar = this.proximoSimbolo();
+                if (proximoChar == '"' || proximoChar == "'") {
+                    this.avancar(); // consome o 'f'
+                    const delimitador = this.simboloAtual();
+                    this.avancar(); // consome a aspa inicial
+                    // avisa que é F-STRING
+                    this.analisarTexto(delimitador, true);
+                    this.avancar(); // Consome a aspa final
+                    break;
+                }
+                // Se não tiver aspa depois, é uma palavra comum (ex: "faca", "f")
+                this.identificarPalavraChave();
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                this.avancar();
+                break;
+            case "'":
+                this.avancar();
+                this.analisarTexto("'");
+                this.avancar();
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        const inicioMapeamento = (0, browser_process_hrtime_1.default)();
+        this.simbolos = [];
+        this.erros = [];
+        this.localizacoes = {};
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        // Análise de indentação da primeira linha.
+        this.analisarIndentacao();
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        if (this.performance) {
+            const deltaMapeamento = (0, browser_process_hrtime_1.default)(inicioMapeamento);
+            console.log(`[Lexador] Tempo para mapeamento: ${deltaMapeamento[0] * 1e9 + deltaMapeamento[1]}ns`);
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+            pragmas: this.localizacoes,
+        };
+    }
+}
+exports.LexadorPitugues = LexadorPitugues;
+
+},{"../../tipos-de-simbolos/pitugues":151,"../simbolo":142,"./palavras-reservadas/pitugues":132,"browser-process-hrtime":155}],126:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorPortugolIpt = void 0;
+const simbolo_1 = require("../simbolo");
+const portugol_ipt_1 = require("./palavras-reservadas/portugol-ipt");
+const portugol_ipt_2 = __importDefault(require("../../tipos-de-simbolos/portugol-ipt"));
+class LexadorPortugolIpt {
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    eFinalDoCodigo() {
+        if (this.linha > this.codigo.length - 1)
+            return true;
+        return (this.linha == this.codigo.length - 1 &&
+            this.codigo[this.codigo.length - 1].length <= this.atual);
+    }
+    /**
+     * Indica se o código está na última linha.
+     * @returns Verdadeiro se contador de linhas está na última linha.
+     *          Falso caso contrário.
+     */
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    avancar() {
+        this.atual += 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+        }
+    }
+    adicionarSimbolo(tipo, literal) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        // `lexema` deve sempre ser texto. Ver comentário equivalente em `LexadorBase.adicionarSimbolo`.
+        const lexema = (typeof literal === 'string' && literal.length > 0) ? literal : texto;
+        const comprimentoLexema = lexema.length;
+        const comprimento = Math.max(comprimentoLexema, texto.length) || 1;
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, lexema, literal, this.linha + 1, this.hashArquivo, colunaInicio, colunaFim));
+    }
+    eFinalDaLinha() {
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha())
+            return '\0';
+        if (this.linha > this.codigo.length - 1)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+    analisarTexto(delimitador) {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const textoCompleto = this.codigo[this.linha].substring(this.inicioSimbolo + 1, this.atual);
+        this.simbolos.push(new simbolo_1.Simbolo(portugol_ipt_2.default.TEXTO, textoCompleto, textoCompleto, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarNumero() {
+        const linhaPrimeiroDigito = this.linha;
+        while (this.eDigito(this.simboloAtual()) && this.linha === linhaPrimeiroDigito) {
+            this.avancar();
+        }
+        if (this.simboloAtual() == '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        let numeroCompleto;
+        if (linhaPrimeiroDigito < this.linha) {
+            const linhaNumero = this.codigo[linhaPrimeiroDigito];
+            numeroCompleto = linhaNumero.substring(this.inicioSimbolo, linhaNumero.length);
+        }
+        else {
+            numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(portugol_ipt_2.default.INTEIRO, numeroCompleto, parseFloat(numeroCompleto), linhaPrimeiroDigito + 1, this.hashArquivo));
+    }
+    identificarPalavraChave() {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.eAlfabetoOuDigito(this.simboloAtual()) &&
+            this.linha === linhaPrimeiroCaracter) {
+            this.avancar();
+        }
+        let textoPalavraChave;
+        if (linhaPrimeiroCaracter < this.linha) {
+            const linhaPalavraChave = this.codigo[linhaPrimeiroCaracter];
+            textoPalavraChave = linhaPalavraChave.substring(this.inicioSimbolo, linhaPalavraChave.length);
+        }
+        else {
+            textoPalavraChave = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        const palavrasReservadasNormalizadas = portugol_ipt_1.palavrasReservadas;
+        const palavraNormalizada = textoPalavraChave.toLowerCase();
+        let tipo = palavraNormalizada in palavrasReservadasNormalizadas
+            ? palavrasReservadasNormalizadas[palavraNormalizada]
+            : portugol_ipt_2.default.IDENTIFICADOR;
+        // 'enquanto' sem 'faz' no final da linha é o fechamento de um faz...enquanto.
+        if (tipo === portugol_ipt_2.default.ENQUANTO) {
+            const linhaAtual = this.codigo[linhaPrimeiroCaracter].trim().toUpperCase();
+            if (!linhaAtual.startsWith('FIM ') && !linhaAtual.endsWith('FAZ')) {
+                tipo = portugol_ipt_2.default.FAZENQUANTO;
+            }
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, textoPalavraChave, null, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case ';':
+                // Ponto-e-vírgula não é exatamente tolerado em Portugol IPT,
+                // mas toleramos para evitar erros desnecessários.
+                this.avancar();
+                break;
+            case ' ':
+            case '\t':
+            case '\0':
+                this.avancar();
+                break;
+            case '\r':
+            case '\n':
+                this.adicionarSimbolo(portugol_ipt_2.default.QUEBRA_LINHA);
+                this.avancar();
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                this.avancar();
+                break;
+            case '+':
+                this.adicionarSimbolo(portugol_ipt_2.default.ADICAO);
+                this.avancar();
+                break;
+            case '-':
+                this.adicionarSimbolo(portugol_ipt_2.default.SUBTRACAO);
+                this.avancar();
+                break;
+            case '*':
+                this.adicionarSimbolo(portugol_ipt_2.default.MULTIPLICACAO);
+                this.avancar();
+                break;
+            case '/':
+                this.adicionarSimbolo(portugol_ipt_2.default.DIVISAO);
+                this.avancar();
+                break;
+            case '%':
+                this.adicionarSimbolo(portugol_ipt_2.default.MODULO);
+                this.avancar();
+                break;
+            case '^':
+                this.adicionarSimbolo(portugol_ipt_2.default.EXPONENCIACAO);
+                this.avancar();
+                break;
+            case '=':
+                this.avancar();
+                // Operador de diferença: =/=
+                if (this.simboloAtual() === '/' && this.proximoSimbolo() === '=') {
+                    this.avancar(); // consome '/'
+                    this.avancar(); // consome '='
+                    this.adicionarSimbolo(portugol_ipt_2.default.DIFERENTE);
+                }
+                else {
+                    this.adicionarSimbolo(portugol_ipt_2.default.IGUAL);
+                }
+                break;
+            case '<':
+                this.avancar();
+                switch (this.simboloAtual()) {
+                    case '-':
+                        this.adicionarSimbolo(portugol_ipt_2.default.SETA_ATRIBUICAO);
+                        this.avancar();
+                        break;
+                    case '=':
+                        this.adicionarSimbolo(portugol_ipt_2.default.MENOR_IGUAL);
+                        this.avancar();
+                        break;
+                    default:
+                        this.adicionarSimbolo(portugol_ipt_2.default.MENOR);
+                        break;
+                }
+                break;
+            case '>':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(portugol_ipt_2.default.MAIOR_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(portugol_ipt_2.default.MAIOR);
+                }
+                break;
+            case '(':
+                this.adicionarSimbolo(portugol_ipt_2.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(portugol_ipt_2.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case '[':
+                this.adicionarSimbolo(portugol_ipt_2.default.COLCHETE_ESQUERDO);
+                this.avancar();
+                break;
+            case ']':
+                this.adicionarSimbolo(portugol_ipt_2.default.COLCHETE_DIREITO);
+                this.avancar();
+                break;
+            case ',':
+                this.adicionarSimbolo(portugol_ipt_2.default.VIRGULA);
+                this.avancar();
+                break;
+            case ':':
+                this.adicionarSimbolo(portugol_ipt_2.default.DOIS_PONTOS);
+                this.avancar();
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        for (let iterador = 0; iterador < this.codigo.length; iterador++) {
+            this.codigo[iterador] += '\n';
+        }
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.LexadorPortugolIpt = LexadorPortugolIpt;
+
+},{"../../tipos-de-simbolos/portugol-ipt":152,"../simbolo":142,"./palavras-reservadas/portugol-ipt":133}],127:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorPrisma = void 0;
+const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
+const simbolo_1 = require("../simbolo");
+const prisma_1 = require("./palavras-reservadas/prisma");
+const prisma_2 = __importDefault(require("../../tipos-de-simbolos/prisma"));
+/**
+ * O Lexador é responsável por transformar o código em uma coleção de tokens de linguagem.
+ * Cada token de linguagem é representado por um tipo, um lexema e informações da linha de código em que foi expresso.
+ * Também é responsável por mapear as palavras reservadas da linguagem, que não podem ser usadas por outras
+ * estruturas, tais como nomes de variáveis, funções, literais, classes e assim por diante.
+ *
+ * Este lexador é específico para o dialeto Prisma da linguagem Delégua.
+ */
+class LexadorPrisma {
+    constructor(performance = false) {
+        this.performance = performance;
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    /**
+     * Indica se o código está na última linha.
+     * @returns Verdadeiro se contador de linhas está na última linha.
+     *          Falso caso contrário.
+     */
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    eFinalDaLinha() {
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    eFinalDoCodigo() {
+        return this.eUltimaLinha() && this.eFinalDaLinha();
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha()) {
+            if (this.eUltimaLinha()) {
+                return '\0';
+            }
+            return '\n';
+        }
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\n';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        if (this.atual === 0)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+    avancar() {
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+        }
+        else {
+            this.atual++;
+        }
+    }
+    adicionarSimbolo(tipo, literal = null) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        const comprimento = Math.max(texto.length, 1);
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, texto, literal, this.linha + 1, this.hashArquivo, colunaInicio, colunaFim));
+    }
+    analisarTexto(delimitador = '"') {
+        const inicioTexto = this.linha;
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: inicioTexto + 1,
+                caractere: delimitador,
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const valor = this.codigo[this.linha].substring(this.inicioSimbolo + 1, this.atual);
+        this.adicionarSimbolo(prisma_2.default.TEXTO, valor);
+        this.avancar();
+    }
+    lerTexto() {
+        this.analisarTexto('"');
+    }
+    analisarNumero() {
+        while (this.eDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        if (this.simboloAtual() === '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        const numero = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(prisma_2.default.NUMERO, Number(numero));
+    }
+    lerNumero() {
+        this.analisarNumero();
+    }
+    identificarPalavraChave() {
+        while (this.eAlfabetoOuDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        const textoPalavraChave = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        const tipo = textoPalavraChave in prisma_1.palavrasReservadas
+            ? prisma_1.palavrasReservadas[textoPalavraChave]
+            : prisma_2.default.IDENTIFICADOR;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, textoPalavraChave, null, this.linha + 1, this.hashArquivo));
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case ' ':
+            case '\t':
+            case '\r':
+            case '\n':
+                this.avancar();
+                break;
+            case '(':
+                this.adicionarSimbolo(prisma_2.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(prisma_2.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case '{':
+                this.adicionarSimbolo(prisma_2.default.CHAVE_ESQUERDA);
+                this.avancar();
+                break;
+            case '}':
+                this.adicionarSimbolo(prisma_2.default.CHAVE_DIREITA);
+                this.avancar();
+                break;
+            case '[':
+                this.adicionarSimbolo(prisma_2.default.COLCHETE_ESQUERDO);
+                this.avancar();
+                break;
+            case ']':
+                this.adicionarSimbolo(prisma_2.default.COLCHETE_DIREITO);
+                this.avancar();
+                break;
+            case ',':
+                this.adicionarSimbolo(prisma_2.default.VIRGULA);
+                this.avancar();
+                break;
+            case '.':
+                this.avancar();
+                if (this.simboloAtual() === '.') {
+                    this.avancar();
+                    this.adicionarSimbolo(prisma_2.default.CONCATENACAO);
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.PONTO);
+                }
+                break;
+            case '#':
+                this.adicionarSimbolo(prisma_2.default.COMPRIMENTO);
+                this.avancar();
+                break;
+            case ';':
+                this.adicionarSimbolo(prisma_2.default.PONTO_E_VIRGULA);
+                this.avancar();
+                break;
+            case ':':
+                this.adicionarSimbolo(prisma_2.default.DOIS_PONTOS);
+                this.avancar();
+                break;
+            case '?':
+                this.adicionarSimbolo(prisma_2.default.INTERROGACAO);
+                this.avancar();
+                break;
+            case '=':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.IGUAL_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.IGUAL);
+                }
+                break;
+            case '!':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.DIFERENTE);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.NEGACAO);
+                }
+                break;
+            case '<':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.MENOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '<') {
+                    this.adicionarSimbolo(prisma_2.default.MENOR_MENOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.MENOR);
+                }
+                break;
+            case '>':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.MAIOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(prisma_2.default.MAIOR_MAIOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.MAIOR);
+                }
+                break;
+            case '+':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.MAIS_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.ADICAO);
+                }
+                break;
+            case '-':
+                this.avancar();
+                if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(prisma_2.default.SETA);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.SUBTRACAO);
+                }
+                break;
+            case '*':
+                this.avancar();
+                if (this.simboloAtual() === '*') {
+                    this.adicionarSimbolo(prisma_2.default.EXPONENCIACAO);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.MULTIPLICACAO);
+                }
+                break;
+            case '/':
+                this.avancar();
+                if (this.simboloAtual() === '/') {
+                    // Comentário de linha — ignorar até o final da linha
+                    this.atual = this.codigo[this.linha].length;
+                }
+                else if (this.simboloAtual() === '*') {
+                    // Comentário de bloco
+                    this.avancar();
+                    while (!this.eFinalDoCodigo()) {
+                        if (this.simboloAtual() === '*' && this.proximoSimbolo() === '/') {
+                            this.avancar();
+                            this.avancar();
+                            break;
+                        }
+                        this.avancar();
+                    }
+                }
+                else if (this.simboloAtual() === '.') {
+                    // Divisão inteira: `5 /. 2` resulta em 2.
+                    this.avancar();
+                    this.adicionarSimbolo(prisma_2.default.DIVISAO_INTEIRA);
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.DIVISAO);
+                }
+                break;
+            case '%':
+                this.adicionarSimbolo(prisma_2.default.MODULO);
+                this.avancar();
+                break;
+            case '&':
+                this.adicionarSimbolo(prisma_2.default.BIT_AND);
+                this.avancar();
+                break;
+            case '|':
+                this.adicionarSimbolo(prisma_2.default.BIT_OR);
+                this.avancar();
+                break;
+            case '^':
+                this.adicionarSimbolo(prisma_2.default.BIT_XOR);
+                this.avancar();
+                break;
+            case '~':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(prisma_2.default.DIFERENTE);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(prisma_2.default.BIT_XOR);
+                }
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                break;
+            case "'":
+                this.avancar();
+                this.analisarTexto("'");
+                break;
+            default:
+                if (this.eDigito(caractere)) {
+                    this.analisarNumero();
+                }
+                else if (this.eAlfabeto(caractere)) {
+                    this.identificarPalavraChave();
+                }
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+                break;
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        const inicioMapeamento = (0, browser_process_hrtime_1.default)();
+        this.erros = [];
+        this.simbolos = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        if (this.performance) {
+            const deltaMapeamento = (0, browser_process_hrtime_1.default)(inicioMapeamento);
+            console.log(`[Lexador] Tempo para mapeamento: ${deltaMapeamento[0] * 1e9 + deltaMapeamento[1]}ns`);
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.LexadorPrisma = LexadorPrisma;
+
+},{"../../tipos-de-simbolos/prisma":153,"../simbolo":142,"./palavras-reservadas/prisma":134,"browser-process-hrtime":155}],128:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorTenda = void 0;
+const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
+const simbolo_1 = require("../simbolo");
+const tenda_1 = require("./palavras-reservadas/tenda");
+const tenda_2 = __importDefault(require("../../tipos-de-simbolos/tenda"));
+/**
+ * O Lexador é responsável por transformar o código em uma coleção de tokens de linguagem.
+ * Cada token de linguagem é representado por um tipo, um lexema e informações da linha de código em que foi expresso.
+ * Também é responsável por mapear as palavras reservadas da linguagem, que não podem ser usadas por outras
+ * estruturas, tais como nomes de variáveis, funções, literais, classes e assim por diante.
+ *
+ * Este lexador é diferente dos demais, porque também produz uma estrutura de dados de pragmas, que explica,
+ * por exemplo quantos espaços há na frente de cada linha. Assim como a linguagem Python, os blocos de
+ * escopo são definidos pelo número de espaços à frente do código.
+ */
+class LexadorTenda {
+    constructor(performance = false) {
+        this.performance = performance;
+        this.simbolos = [];
+        this.erros = [];
+        this.pragmas = {};
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    /**
+     * Indica se o código está na última linha.
+     * @returns Verdadeiro se contador de linhas está na última linha.
+     *          Falso caso contrário.
+     */
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    eFinalDaLinha() {
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    eFinalDoCodigo() {
+        if (this.linha > this.codigo.length - 1)
+            return true;
+        return (this.linha == this.codigo.length - 1 &&
+            this.codigo[this.codigo.length - 1].length <= this.atual);
+    }
+    avancar() {
+        this.atual += 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+            // this.logicaEmLinhaIniciada = false;
+            this.analisarIndentacao();
+        }
+    }
+    adicionarSimbolo(tipo, literal = null) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        const comprimento = Math.max(texto.length, 1);
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, texto, literal, this.linha + 1, this.hashArquivo, colunaInicio, colunaFim));
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha())
+            return '\0';
+        if (this.linha > this.codigo.length - 1)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+    analisarTexto(delimitador = '"') {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.simboloAtual() !== delimitador && !this.eFinalDoCodigo()) {
+            this.avancar();
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const textoCompleto = this.codigo[this.linha].substring(this.inicioSimbolo + 1, this.atual);
+        this.simbolos.push(new simbolo_1.Simbolo(tenda_2.default.TEXTO, textoCompleto, textoCompleto, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarNumero() {
+        const linhaPrimeiroDigito = this.linha;
+        while (this.eDigito(this.simboloAtual()) && this.linha === linhaPrimeiroDigito) {
+            this.avancar();
+        }
+        if (this.simboloAtual() == '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        let numeroCompleto;
+        if (linhaPrimeiroDigito < this.linha) {
+            const linhaNumero = this.codigo[linhaPrimeiroDigito];
+            numeroCompleto = linhaNumero.substring(this.inicioSimbolo, linhaNumero.length);
+        }
+        else {
+            numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        this.simbolos.push(new simbolo_1.Simbolo(tenda_2.default.NUMERO, numeroCompleto, parseFloat(numeroCompleto), linhaPrimeiroDigito + 1, this.hashArquivo));
+    }
+    identificarPalavraChave() {
+        const linhaPrimeiroCaracter = this.linha;
+        while (this.eAlfabetoOuDigito(this.simboloAtual()) &&
+            this.linha === linhaPrimeiroCaracter) {
+            this.avancar();
+        }
+        let textoPalavraChave;
+        if (linhaPrimeiroCaracter < this.linha) {
+            const linhaPalavraChave = this.codigo[linhaPrimeiroCaracter];
+            textoPalavraChave = linhaPalavraChave.substring(this.inicioSimbolo, linhaPalavraChave.length);
+        }
+        else {
+            textoPalavraChave = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        }
+        const tipo = textoPalavraChave in tenda_1.palavrasReservadas
+            ? tenda_1.palavrasReservadas[textoPalavraChave]
+            : tenda_2.default.IDENTIFICADOR;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, textoPalavraChave, null, linhaPrimeiroCaracter + 1, this.hashArquivo));
+    }
+    analisarIndentacao() {
+        let espacos = 0;
+        while (['\t', ' '].includes(this.simboloAtual()) && !this.eFinalDoCodigo()) {
+            espacos++;
+            this.avancar();
+        }
+        this.pragmas[this.linha + 1] = {
+            linha: this.linha + 1,
+            espacosIndentacao: espacos,
+        };
+    }
+    avancarParaProximaLinha() {
+        this.linha++;
+        this.atual = 0;
+        this.analisarIndentacao();
+    }
+    analisarToken() {
+        const caractere = this.simboloAtual();
+        switch (caractere) {
+            case ' ':
+            case '\t':
+                this.avancar();
+                break;
+            case '\r':
+            case '\n':
+            case '\0':
+            case ';':
+                this.avancar();
+                break;
+            case '=':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(tenda_2.default.IGUAL_IGUAL);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(tenda_2.default.IGUAL);
+                }
+                break;
+            case '#':
+                this.avancarParaProximaLinha();
+                break;
+            case '[':
+                this.adicionarSimbolo(tenda_2.default.COLCHETE_ESQUERDO);
+                this.avancar();
+                break;
+            case ']':
+                this.adicionarSimbolo(tenda_2.default.COLCHETE_DIREITO);
+                this.avancar();
+                break;
+            case '(':
+                this.adicionarSimbolo(tenda_2.default.PARENTESE_ESQUERDO);
+                this.avancar();
+                break;
+            case ')':
+                this.adicionarSimbolo(tenda_2.default.PARENTESE_DIREITO);
+                this.avancar();
+                break;
+            case '{':
+                this.adicionarSimbolo(tenda_2.default.CHAVE_ESQUERDA);
+                this.avancar();
+                break;
+            case '}':
+                this.adicionarSimbolo(tenda_2.default.CHAVE_DIREITA);
+                this.avancar();
+                break;
+            case ',':
+                this.adicionarSimbolo(tenda_2.default.VIRGULA);
+                this.avancar();
+                break;
+            case '.':
+                this.adicionarSimbolo(tenda_2.default.PONTO);
+                this.avancar();
+                break;
+            case '-':
+                this.avancar();
+                this.adicionarSimbolo(tenda_2.default.SUBTRACAO);
+                break;
+            case '+':
+                this.avancar();
+                this.adicionarSimbolo(tenda_2.default.ADICAO);
+                break;
+            case '/':
+                this.avancar();
+                switch (this.simboloAtual()) {
+                    case '/':
+                        this.adicionarSimbolo(tenda_2.default.DIVISAO_INTEIRA);
+                        this.avancar();
+                        break;
+                    default:
+                        this.adicionarSimbolo(tenda_2.default.DIVISAO);
+                        break;
+                }
+                break;
+            case ':':
+                this.adicionarSimbolo(tenda_2.default.DOIS_PONTOS);
+                this.avancar();
+                break;
+            case '%':
+                this.adicionarSimbolo(tenda_2.default.MODULO);
+                this.avancar();
+                break;
+            case '*':
+                this.inicioSimbolo = this.atual;
+                this.avancar();
+                if (this.simboloAtual() === '*') {
+                    this.avancar();
+                    this.adicionarSimbolo(tenda_2.default.EXPONENCIACAO);
+                }
+                else {
+                    this.adicionarSimbolo(tenda_2.default.MULTIPLICACAO);
+                }
+                break;
+            case '!':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(tenda_2.default.DIFERENTE);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(tenda_2.default.NEGACAO);
+                }
+            case '&':
+                this.adicionarSimbolo(tenda_2.default.BIT_AND);
+                this.avancar();
+                break;
+            case '~':
+                this.adicionarSimbolo(tenda_2.default.BIT_NOT);
+                this.avancar();
+                break;
+            case '|':
+                this.adicionarSimbolo(tenda_2.default.BIT_OR);
+                this.avancar();
+                break;
+            case '^':
+                this.adicionarSimbolo(tenda_2.default.BIT_XOR);
+                this.avancar();
+                break;
+            case '<':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(tenda_2.default.MENOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '<') {
+                    this.adicionarSimbolo(tenda_2.default.MENOR_MENOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(tenda_2.default.MENOR);
+                }
+                break;
+            case '>':
+                this.avancar();
+                if (this.simboloAtual() === '=') {
+                    this.adicionarSimbolo(tenda_2.default.MAIOR_IGUAL);
+                    this.avancar();
+                }
+                else if (this.simboloAtual() === '>') {
+                    this.adicionarSimbolo(tenda_2.default.MAIOR_MAIOR);
+                    this.avancar();
+                }
+                else {
+                    this.adicionarSimbolo(tenda_2.default.MAIOR);
+                }
+                break;
+            case '"':
+                this.avancar();
+                this.analisarTexto('"');
+                this.avancar();
+                break;
+            case "'":
+                this.avancar();
+                this.analisarTexto("'");
+                this.avancar();
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        const inicioMapeamento = (0, browser_process_hrtime_1.default)();
+        this.simbolos = [];
+        this.erros = [];
+        this.pragmas = {};
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo || [''];
+        this.hashArquivo = hashArquivo;
+        // Análise de indentação da primeira linha.
+        this.analisarIndentacao();
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        if (this.performance) {
+            const deltaMapeamento = (0, browser_process_hrtime_1.default)(inicioMapeamento);
+            console.log(`[Lexador] Tempo para mapeamento: ${deltaMapeamento[0] * 1e9 + deltaMapeamento[1]}ns`);
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+            pragmas: this.pragmas,
+        };
+    }
+}
+exports.LexadorTenda = LexadorTenda;
+
+},{"../../tipos-de-simbolos/tenda":154,"../simbolo":142,"./palavras-reservadas/tenda":135,"browser-process-hrtime":155}],129:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+const calango_1 = __importDefault(require("../../../tipos-de-simbolos/calango"));
+exports.default = {
+    algoritmo: calango_1.default.ALGORITMO,
+    ate: calango_1.default.ATE,
+    caracter: calango_1.default.CARACTER,
+    caso: calango_1.default.CASO,
+    de: calango_1.default.DE,
+    div: calango_1.default.DIVISAO_INTEIRA,
+    escolha: calango_1.default.ESCOLHA,
+    enquanto: calango_1.default.ENQUANTO,
+    entao: calango_1.default.ENTAO,
+    escreva: calango_1.default.ESCREVA,
+    escreval: calango_1.default.ESCREVAL,
+    faca: calango_1.default.FACA,
+    falso: calango_1.default.FALSO,
+    fimEnquanto: calango_1.default.FIM_ENQUANTO,
+    fimEscolha: calango_1.default.FIM_ESCOLHA,
+    fimFuncao: calango_1.default.FIM_FUNCAO,
+    fimPara: calango_1.default.FIM_PARA,
+    fimProcedimento: calango_1.default.FIM_PROCEDIMENTO,
+    fimPrincipal: calango_1.default.FIM_PRINCIPAL,
+    fimSe: calango_1.default.FIM_SE,
+    outroCaso: calango_1.default.OUTRO_CASO,
+    procedimento: calango_1.default.PROCEDIMENTO,
+    inteiro: calango_1.default.INTEIRO,
+    funcao: calango_1.default.FUNCAO,
+    interrompa: calango_1.default.INTERROMPA,
+    leia: calango_1.default.LEIA,
+    logico: calango_1.default.LOGICO,
+    mod: calango_1.default.MODULO,
+    nao: calango_1.default.NEGACAO,
+    para: calango_1.default.PARA,
+    passo: calango_1.default.PASSO,
+    principal: calango_1.default.PRINCIPAL,
+    real: calango_1.default.REAL,
+    retorna: calango_1.default.RETORNA,
+    se: calango_1.default.SE,
+    senao: calango_1.default.SENAO,
+    texto: calango_1.default.TIPO_TEXTO,
+    verdadeiro: calango_1.default.VERDADEIRO,
+};
+
+},{"../../../tipos-de-simbolos/calango":146}],130:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadas = void 0;
+const egua_classico_1 = __importDefault(require("../../../tipos-de-simbolos/egua-classico"));
+exports.palavrasReservadas = {
+    e: egua_classico_1.default.E,
+    em: egua_classico_1.default.EM,
+    caso: egua_classico_1.default.CASO,
+    classe: egua_classico_1.default.CLASSE,
+    continua: egua_classico_1.default.CONTINUA,
+    enquanto: egua_classico_1.default.ENQUANTO,
+    escolha: egua_classico_1.default.ESCOLHA,
+    escreva: egua_classico_1.default.ESCREVA,
+    falso: egua_classico_1.default.FALSO,
+    fazer: egua_classico_1.default.FAZER,
+    finalmente: egua_classico_1.default.FINALMENTE,
+    função: egua_classico_1.default.FUNCAO,
+    herda: egua_classico_1.default.HERDA,
+    importar: egua_classico_1.default.IMPORTAR,
+    isto: egua_classico_1.default.ISTO,
+    leia: egua_classico_1.default.LEIA,
+    nulo: egua_classico_1.default.NULO,
+    ou: egua_classico_1.default.OU,
+    para: egua_classico_1.default.PARA,
+    padrão: egua_classico_1.default.PADRAO,
+    pausa: egua_classico_1.default.PAUSA,
+    pegue: egua_classico_1.default.PEGUE,
+    retorna: egua_classico_1.default.RETORNA,
+    se: egua_classico_1.default.SE,
+    senãose: egua_classico_1.default.SENÃOSE,
+    senão: egua_classico_1.default.SENÃO,
+    super: egua_classico_1.default.SUPER,
+    tente: egua_classico_1.default.TENTE,
+    var: egua_classico_1.default.VARIAVEL,
+    verdadeiro: egua_classico_1.default.VERDADEIRO,
+};
+
+},{"../../../tipos-de-simbolos/egua-classico":148}],131:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadas = void 0;
+const guarani_1 = __importDefault(require("../../../tipos-de-simbolos/guarani"));
+exports.palavrasReservadas = {
+    hai: guarani_1.default.HAI,
+};
+
+},{"../../../tipos-de-simbolos/guarani":149}],132:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadasMicroGramatica = exports.palavrasReservadasPitugues = void 0;
+const pitugues_1 = __importDefault(require("../../../tipos-de-simbolos/pitugues"));
+exports.palavrasReservadasPitugues = {
+    cada: pitugues_1.default.CADA,
+    caso: pitugues_1.default.CASO,
+    classe: pitugues_1.default.CLASSE,
+    como: pitugues_1.default.COMO,
+    construtor: pitugues_1.default.CONSTRUTOR,
+    continua: pitugues_1.default.CONTINUA,
+    de: pitugues_1.default.DE,
+    e: pitugues_1.default.E,
+    em: pitugues_1.default.EM,
+    enquanto: pitugues_1.default.ENQUANTO,
+    escolha: pitugues_1.default.ESCOLHA,
+    escreva: pitugues_1.default.ESCREVA,
+    falhar: pitugues_1.default.FALHAR,
+    falso: pitugues_1.default.FALSO,
+    fazer: pitugues_1.default.FAZER,
+    finalmente: pitugues_1.default.FINALMENTE,
+    funcao: pitugues_1.default.FUNCAO,
+    função: pitugues_1.default.FUNÇÃO,
+    importar: pitugues_1.default.IMPORTAR,
+    imprima: pitugues_1.default.IMPRIMA,
+    isto: pitugues_1.default.ISTO,
+    entrada: pitugues_1.default.LEIA,
+    leia: pitugues_1.default.LEIA,
+    nada: pitugues_1.default.NADA,
+    nao: pitugues_1.default.NAO,
+    não: pitugues_1.default.NAO,
+    nulo: pitugues_1.default.NULO,
+    ou: pitugues_1.default.OU,
+    padrao: pitugues_1.default.PADRAO,
+    padrão: pitugues_1.default.PADRAO,
+    para: pitugues_1.default.PARA,
+    pegue: pitugues_1.default.PEGUE,
+    quebrar: pitugues_1.default.QUEBRAR,
+    retorna: pitugues_1.default.RETORNA,
+    se: pitugues_1.default.SE,
+    senao: pitugues_1.default.SENAO,
+    senão: pitugues_1.default.SENAO,
+    super: pitugues_1.default.SUPER,
+    sustar: pitugues_1.default.SUSTAR,
+    tendo: pitugues_1.default.TENDO,
+    tente: pitugues_1.default.TENTE,
+    tipo: pitugues_1.default.TIPO,
+    verdadeiro: pitugues_1.default.VERDADEIRO,
+};
+exports.palavrasReservadasMicroGramatica = {
+    e: pitugues_1.default.E,
+    em: pitugues_1.default.EM,
+    falso: pitugues_1.default.FALSO,
+    nulo: pitugues_1.default.NULO,
+    ou: pitugues_1.default.OU,
+    verdadeiro: pitugues_1.default.VERDADEIRO,
+};
+
+},{"../../../tipos-de-simbolos/pitugues":151}],133:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadas = void 0;
+const portugol_ipt_1 = __importDefault(require("../../../tipos-de-simbolos/portugol-ipt"));
+exports.palavrasReservadas = {
+    // Estrutura do programa
+    inicio: portugol_ipt_1.default.INICIO,
+    fim: portugol_ipt_1.default.FIM,
+    // Entrada / saída
+    ler: portugol_ipt_1.default.LER,
+    escrever: portugol_ipt_1.default.ESCREVER,
+    // Condicional
+    se: portugol_ipt_1.default.SE,
+    entao: portugol_ipt_1.default.ENTAO,
+    então: portugol_ipt_1.default.ENTAO,
+    senao: portugol_ipt_1.default.SENAO,
+    senão: portugol_ipt_1.default.SENAO,
+    fimse: portugol_ipt_1.default.FIMSE,
+    // Laço enquanto
+    enquanto: portugol_ipt_1.default.ENQUANTO,
+    faz: portugol_ipt_1.default.FAZ,
+    fimenquanto: portugol_ipt_1.default.FIMENQUANTO,
+    // Laço para
+    para: portugol_ipt_1.default.PARA,
+    de: portugol_ipt_1.default.DE,
+    ate: portugol_ipt_1.default.ATE,
+    até: portugol_ipt_1.default.ATE,
+    passo: portugol_ipt_1.default.PASSO,
+    proximo: portugol_ipt_1.default.PROXIMO,
+    próximo: portugol_ipt_1.default.PROXIMO,
+    // Laço repete
+    repete: portugol_ipt_1.default.REPETE,
+    // Escolha
+    escolhe: portugol_ipt_1.default.ESCOLHE,
+    caso: portugol_ipt_1.default.CASO,
+    defeito: portugol_ipt_1.default.DEFEITO,
+    fimescolhe: portugol_ipt_1.default.FIMESCOLHE,
+    // Tipos de variáveis
+    inteiro: portugol_ipt_1.default.INTEIRO,
+    texto: portugol_ipt_1.default.TEXTO,
+    real: portugol_ipt_1.default.REAL,
+    logico: portugol_ipt_1.default.LOGICO,
+    lógico: portugol_ipt_1.default.LOGICO,
+    caracter: portugol_ipt_1.default.CARACTER,
+    // Modificadores de declaração
+    constante: portugol_ipt_1.default.CONSTANTE,
+    variavel: portugol_ipt_1.default.VARIAVEL,
+    variável: portugol_ipt_1.default.VARIAVEL,
+    // Operadores lógicos como palavras
+    e: portugol_ipt_1.default.E,
+    ou: portugol_ipt_1.default.OU,
+    xou: portugol_ipt_1.default.XOU,
+    nao: portugol_ipt_1.default.NAO,
+    não: portugol_ipt_1.default.NAO,
+};
+
+},{"../../../tipos-de-simbolos/portugol-ipt":152}],134:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadas = void 0;
+const prisma_1 = __importDefault(require("../../../tipos-de-simbolos/prisma"));
+exports.palavrasReservadas = {
+    caso: prisma_1.default.CASO,
+    classe: prisma_1.default.CLASSE,
+    construtor: prisma_1.default.CONSTRUTOR,
+    continua: prisma_1.default.CONTINUA,
+    e: prisma_1.default.E,
+    em: prisma_1.default.EM,
+    entao: prisma_1.default.ENTAO,
+    então: prisma_1.default.ENTAO,
+    enquanto: prisma_1.default.ENQUANTO,
+    escolha: prisma_1.default.ESCOLHA,
+    imprima: prisma_1.default.IMPRIMA,
+    falso: prisma_1.default.FALSO,
+    fazer: prisma_1.default.FAZER,
+    fim: prisma_1.default.FIM,
+    finalmente: prisma_1.default.FINALMENTE,
+    funcao: prisma_1.default.FUNCAO,
+    função: prisma_1.default.FUNÇÃO,
+    importar: prisma_1.default.IMPORTAR,
+    inicio: prisma_1.default.INICIO,
+    isto: prisma_1.default.ISTO,
+    leia: prisma_1.default.LEIA,
+    local: prisma_1.default.LOCAL,
+    nulo: prisma_1.default.NULO,
+    nao: prisma_1.default.NAO,
+    não: prisma_1.default.NAO,
+    ou: prisma_1.default.OU,
+    padrao: prisma_1.default.PADRAO,
+    padrão: prisma_1.default.PADRAO,
+    para: prisma_1.default.PARA,
+    cada: prisma_1.default.CADA,
+    pegue: prisma_1.default.PEGUE,
+    retorne: prisma_1.default.RETORNE,
+    se: prisma_1.default.SE,
+    senao: prisma_1.default.SENAO,
+    senão: prisma_1.default.SENÃO,
+    super: prisma_1.default.SUPER,
+    quebra: prisma_1.default.QUEBRE,
+    quebre: prisma_1.default.QUEBRE,
+    tente: prisma_1.default.TENTE,
+    verdadeiro: prisma_1.default.VERDADEIRO,
+};
+
+},{"../../../tipos-de-simbolos/prisma":153}],135:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadas = void 0;
+const tenda_1 = __importDefault(require("../../../tipos-de-simbolos/tenda"));
+exports.palavrasReservadas = {
+    até: tenda_1.default.ATÉ,
+    cada: tenda_1.default.CADA,
+    caso: tenda_1.default.CASO,
+    como: tenda_1.default.COMO,
+    construtor: tenda_1.default.CONSTRUTOR,
+    continua: tenda_1.default.CONTINUA,
+    e: tenda_1.default.E,
+    é: tenda_1.default.É,
+    em: tenda_1.default.EM,
+    então: tenda_1.default.ENTÃO,
+    entrada: tenda_1.default.ENTRADA,
+    enquanto: tenda_1.default.ENQUANTO,
+    escolha: tenda_1.default.ESCOLHA,
+    exiba: tenda_1.default.EXIBA,
+    falso: tenda_1.default.FALSO,
+    faça: tenda_1.default.FAÇA,
+    fim: tenda_1.default.FIM,
+    finalmente: tenda_1.default.FINALMENTE,
+    função: tenda_1.default.FUNÇÃO,
+    importar: tenda_1.default.IMPORTAR,
+    infinito: tenda_1.default.INFINITO,
+    isto: tenda_1.default.ISTO,
+    leia: tenda_1.default.LEIA,
+    não: tenda_1.default.NÃO,
+    nulo: tenda_1.default.NADA,
+    ou: tenda_1.default.OU,
+    padrao: tenda_1.default.PADRAO,
+    para: tenda_1.default.PARA,
+    pegue: tenda_1.default.PEGUE,
+    retorna: tenda_1.default.RETORNA,
+    se: tenda_1.default.SE,
+    seja: tenda_1.default.SEJA,
+    senão: tenda_1.default.SENÃO,
+    super: tenda_1.default.SUPER,
+    sustar: tenda_1.default.SUSTAR,
+    tem: tenda_1.default.TEM,
+    tendo: tenda_1.default.TENDO,
+    tente: tenda_1.default.TENTE,
+    tipo: tenda_1.default.TIPO,
+    verdadeiro: tenda_1.default.VERDADEIRO,
+    // Bibliotecas (precisa ser em maiúsculo)
+    Data: tenda_1.default.BIBLIOTECA_GLOBAL,
+    Lista: tenda_1.default.BIBLIOTECA_GLOBAL,
+    Matemática: tenda_1.default.BIBLIOTECA_GLOBAL,
+    NaN: tenda_1.default.NAN,
+    Saída: tenda_1.default.BIBLIOTECA_GLOBAL,
+    Texto: tenda_1.default.BIBLIOTECA_GLOBAL,
+};
+
+},{"../../../tipos-de-simbolos/tenda":154}],136:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./dialetos"), exports);
+__exportStar(require("./lexador"), exports);
+__exportStar(require("./lexador-base-linha-unica"), exports);
+__exportStar(require("./micro-lexador"), exports);
+__exportStar(require("./simbolo"), exports);
+
+},{"./dialetos":121,"./lexador":139,"./lexador-base-linha-unica":137,"./micro-lexador":140,"./simbolo":142}],137:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorBaseLinhaUnica = void 0;
+const simbolo_1 = require("./simbolo");
+class LexadorBaseLinhaUnica {
+    constructor() {
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    eFinalDoCodigo() {
+        return this.atual >= this.codigo.length;
+    }
+    eFinalDaLinha() {
+        if (this.codigo.length === this.linha) {
+            return true;
+        }
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    avancar() {
+        this.atual += 1;
+        return this.codigo[this.atual - 1];
+    }
+    adicionarSimbolo(tipo, literal) {
+        const texto = this.codigo.substring(this.inicioSimbolo, this.atual);
+        // `lexema` deve sempre ser texto. Ver comentário equivalente em `LexadorBase.adicionarSimbolo`.
+        const lexema = (typeof literal === 'string' && literal.length > 0) ? literal : texto;
+        const comprimentoLexema = lexema.length;
+        const comprimento = Math.max(comprimentoLexema, texto.length) || 1;
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, lexema, literal, this.linha + 1, this.hashArquivo, colunaInicio, colunaFim));
+    }
+    simboloAtual() {
+        if (this.eFinalDoCodigo())
+            return '\0';
+        return this.codigo.charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo.length)
+            return '\0';
+        return this.codigo.charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo.charAt(this.atual - 1);
+    }
+}
+exports.LexadorBaseLinhaUnica = LexadorBaseLinhaUnica;
+
+},{"./simbolo":142}],138:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LexadorBase = void 0;
+const simbolo_1 = require("./simbolo");
+/**
+ * Essa versão do Lexador Base é por padrão com comentários multilinha.
+ * Em outras palavras, se o dialeto da linguagem terá comentários multilinha,
+ * este Lexador Base deverá ser usado.
+ */
+class LexadorBase {
+    constructor() {
+        this.simbolos = [];
+        this.erros = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+    }
+    avancarParaProximaLinha() {
+        this.linha++;
+        this.atual = 0;
+    }
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    /**
+     * Verifica se o caractere é um dígito hexadecimal (0-9, a-f, A-F).
+     */
+    eHexDigito(caractere) {
+        return ((caractere >= '0' && caractere <= '9') ||
+            (caractere >= 'a' && caractere <= 'f') ||
+            (caractere >= 'A' && caractere <= 'F'));
+    }
+    /**
+     * Verifica se o caractere é um dígito binário (0 ou 1).
+     */
+    eBinarioDigito(caractere) {
+        return caractere === '0' || caractere === '1';
+    }
+    /**
+     * Verifica se o caractere é um dígito octal (0-7).
+     */
+    eOctalDigito(caractere) {
+        return caractere >= '0' && caractere <= '7';
+    }
+    /**
+     * Indica se o código está na última linha.
+     * @returns Verdadeiro se contador de linhas está na última linha.
+     *          Falso caso contrário.
+     */
+    eUltimaLinha() {
+        return this.linha >= this.codigo.length - 1;
+    }
+    eFinalDoCodigo() {
+        return this.eUltimaLinha() && this.codigo[this.codigo.length - 1].length <= this.atual;
+    }
+    eFinalDaLinha() {
+        if (this.codigo.length === this.linha) {
+            return true;
+        }
+        return this.atual >= this.codigo[this.linha].length;
+    }
+    encontrarFimComentarioAsterisco() {
+        while (!this.eFinalDoCodigo()) {
+            this.avancar();
+            if (this.simboloAtual() === '*' && this.proximoSimbolo() === '/') {
+                this.avancar();
+                this.avancar();
+                break;
+            }
+        }
+    }
+    avancar() {
+        this.atual += 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+        }
+    }
+    adicionarSimbolo(tipo, literal, ehNumeroReal) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        // `lexema` deve sempre ser texto (o token como aparece no código-fonte).
+        // Para símbolos de um só avanço (operadores compostos, por exemplo), `literal`
+        // é passado como string e usado como `lexema` porque `texto` ainda está vazio
+        // nesse ponto. Mas `literal` também pode ser um valor já convertido (número,
+        // BigInt) para tokens como NUMERO — nesse caso `texto` é que deve virar o lexema,
+        // nunca o valor bruto (ver `verificarDefinicaoTipoAtual`, que chama `.toLowerCase()`
+        // em `lexema` esperando sempre uma string).
+        const lexema = (typeof literal === 'string' && literal.length > 0) ? literal : texto;
+        const comprimentoLexema = lexema.length;
+        const comprimento = Math.max(comprimentoLexema, texto.length) || 1;
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, lexema, literal, this.linha + 1, this.hashArquivo, colunaInicio, colunaFim, undefined, ehNumeroReal));
+    }
+    simboloAtual() {
+        if (this.eFinalDoCodigo())
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual);
+    }
+    proximoSimbolo() {
+        if (this.atual + 1 >= this.codigo[this.linha].length)
+            return '\0';
+        return this.codigo[this.linha].charAt(this.atual + 1);
+    }
+    simboloAnterior() {
+        return this.codigo[this.linha].charAt(this.atual - 1);
+    }
+}
+exports.LexadorBase = LexadorBase;
+
+},{"./simbolo":142}],139:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Lexador = void 0;
+const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
+const simbolo_1 = require("./simbolo");
+const lexador_base_1 = require("./lexador-base");
+const palavras_reservadas_1 = require("./palavras-reservadas");
+const delegua_1 = __importDefault(require("../tipos-de-simbolos/delegua"));
+const tokensSimples = {
+    '@': delegua_1.default.ARROBA,
+    '[': delegua_1.default.COLCHETE_ESQUERDO,
+    ']': delegua_1.default.COLCHETE_DIREITO,
+    '(': delegua_1.default.PARENTESE_ESQUERDO,
+    ')': delegua_1.default.PARENTESE_DIREITO,
+    '{': delegua_1.default.CHAVE_ESQUERDA,
+    '}': delegua_1.default.CHAVE_DIREITA,
+    ',': delegua_1.default.VIRGULA,
+    ':': delegua_1.default.DOIS_PONTOS,
+    // Ponto-e-vírgula é opcional em Delégua, mas em alguns casos pode ser
+    // necessário. Por exemplo, declaração de `para` sem inicializador.
+    ';': delegua_1.default.PONTO_E_VIRGULA,
+    '^': delegua_1.default.CIRCUMFLEXO,
+    '~': delegua_1.default.BIT_NOT,
+    '&': delegua_1.default.BIT_AND
+};
+/*
+ * O Lexador é responsável por transformar o código em uma coleção de tokens de linguagem.
+ * Cada token de linguagem é representado por um tipo, um lexema e informações da linha de código em que foi expresso.
+ * Também é responsável por mapear as palavras reservadas da linguagem, que não podem ser usadas por outras
+ * estruturas, tais como nomes de variáveis, funções, literais, classes e assim por diante.
+ */
+class Lexador extends lexador_base_1.LexadorBase {
+    constructor(performance = false) {
+        super();
+        this.regexAlfabeto = /[a-zA-Z_áàâãéèêíïóôõöúçñÁÀÂÃÉÈÊÍÏÓÔÕÖÚÇÑ]/;
+        this.regexEmoji = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/u;
+        this.performance = performance;
+    }
+    eAlfabeto(c) {
+        return this.regexAlfabeto.test(c);
+    }
+    eEmoji(c) {
+        return this.regexEmoji.test(c);
+    }
+    avancar() {
+        const codePoint = this.codigo[this.linha].codePointAt(this.atual);
+        this.atual += codePoint && codePoint > 0xffff ? 2 : 1;
+        if (this.eFinalDaLinha() && !this.eUltimaLinha()) {
+            this.linha++;
+            this.atual = 0;
+        }
+    }
+    simboloAtual() {
+        if (this.eFinalDaLinha())
+            return '\0';
+        const codePoint = this.codigo[this.linha].codePointAt(this.atual);
+        return codePoint === undefined ? '\0' : String.fromCodePoint(codePoint);
+    }
+    proximoSimbolo() {
+        const atualStr = this.simboloAtual();
+        const codePoint = this.codigo[this.linha].codePointAt(this.atual + atualStr.length);
+        return codePoint === undefined ? '\0' : String.fromCodePoint(codePoint);
+    }
+    simboloAnterior() {
+        const linha = this.codigo[this.linha];
+        const indiceAnterior = this.atual - (linha.codePointAt(this.atual - 2) > 0xffff ? 2 : 1);
+        const codePoint = linha.codePointAt(indiceAnterior);
+        return codePoint === undefined ? '\0' : String.fromCodePoint(codePoint);
+    }
+    adicionarSimbolo(tipo, literal = null, ehNumeroReal) {
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        // `lexema` deve sempre ser texto. Ver comentário equivalente em `LexadorBase.adicionarSimbolo`.
+        const lexema = (typeof literal === 'string' && literal.length > 0) ? literal : texto;
+        const comprimento = Math.max(lexema.length, texto.length) || 1;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, lexema, literal, this.linha + 1, this.hashArquivo, this.inicioSimbolo + 1, this.inicioSimbolo + comprimento, undefined, ehNumeroReal));
+    }
+    verificarEAvancar(esperado) {
+        if (this.eFinalDaLinha() || this.simboloAtual() !== esperado)
+            return false;
+        this.avancar();
+        return true;
+    }
+    analisarBaseNumerica(validadorDigito, tipoErro) {
+        this.avancar(); // Pula '0'
+        this.avancar(); // Pula 'x', 'b' ou 'o'
+        while (validadorDigito.call(this, this.simboloAtual())) {
+            this.avancar();
+        }
+        const texto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        try {
+            this.adicionarSimbolo(delegua_1.default.NUMERO, BigInt(texto));
+        }
+        catch (e) {
+            this.erros.push({
+                linha: this.linha + 1,
+                caractere: this.simboloAnterior(),
+                mensagem: `Literal ${tipoErro} inválido: ${texto}`
+            });
+        }
+    }
+    analisarNumero() {
+        if (this.simboloAtual() === '0') {
+            const prox = this.proximoSimbolo().toLowerCase();
+            if (prox === 'x') {
+                return this.analisarBaseNumerica(this.eHexDigito, 'hexadecimal');
+            }
+            if (prox === 'b') {
+                return this.analisarBaseNumerica(this.eBinarioDigito, 'binário');
+            }
+            if (prox === 'o') {
+                return this.analisarBaseNumerica(this.eOctalDigito, 'octal');
+            }
+        }
+        while (this.eDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        if (this.simboloAtual() === '.' && this.eDigito(this.proximoSimbolo())) {
+            this.avancar();
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
+        const numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(delegua_1.default.NUMERO, parseFloat(numeroCompleto), numeroCompleto.includes('.'));
+    }
+    analisarTexto(delimitador = '"') {
+        let valor = '';
+        this.avancar();
+        while (!this.eFinalDoCodigo()) {
+            const c = this.simboloAtual();
+            if (c === delimitador) {
+                this.avancar();
+                this.adicionarSimbolo(delegua_1.default.TEXTO, valor);
+                this.simbolos[this.simbolos.length - 1].delimitadorTexto = delimitador;
+                return;
+            }
+            if (c === '\0' && this.eUltimaLinha())
+                break;
+            if (c === '\0') {
+                valor += '\n';
+                this.avancar();
+                continue;
+            }
+            if (c === '\\') {
+                this.avancar();
+                const prox = this.simboloAtual();
+                const escapes = {
+                    'n': '\n',
+                    't': '\t',
+                    'r': '\r',
+                    'b': '\b',
+                    "'": "'",
+                    '"': '"',
+                    '\\': '\\',
+                    'e': '\x1B'
+                };
+                if (escapes[prox]) {
+                    valor += escapes[prox];
+                }
+                else if (prox === 'x') {
+                    let hex = '';
+                    for (let i = 0; i < 2; i++) {
+                        const h = this.proximoSimbolo();
+                        if (/[0-9a-fA-F]/.test(h)) {
+                            this.avancar();
+                            hex += h;
+                        }
+                        else
+                            break;
+                    }
+                    valor += hex.length === 2
+                        ? String.fromCharCode(parseInt(hex, 16))
+                        : '\\x' + hex;
+                }
+                else if (prox !== '\0') {
+                    valor += '\\' + prox;
+                }
+            }
+            else {
+                valor += c;
+            }
+            this.avancar();
+        }
+        this.erros.push({
+            linha: this.linha + 1,
+            caractere: this.simboloAnterior(),
+            mensagem: 'Texto não finalizado.'
+        });
+    }
+    identificarPalavraChave() {
+        while (this.eAlfabetoOuDigito(this.simboloAtual())) {
+            this.avancar();
+        }
+        const codigo = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(codigo in palavras_reservadas_1.palavrasReservadasDelegua
+            ? palavras_reservadas_1.palavrasReservadasDelegua[codigo]
+            : delegua_1.default.IDENTIFICADOR);
+    }
+    analisarEmoji() {
+        this.erros.push({
+            linha: this.linha + 1,
+            caractere: this.simboloAtual(),
+            mensagem: 'Emojis devem estar envoltos por aspas.'
+        });
+        this.avancar();
+    }
+    comentarioUmaLinha() {
+        const linhaAtual = this.linha;
+        let ultimoAtual = this.atual;
+        while (linhaAtual === this.linha && !this.eFinalDoCodigo()) {
+            ultimoAtual = this.atual;
+            this.avancar();
+        }
+        const conteudo = this.codigo[linhaAtual].substring(this.inicioSimbolo + 2, ultimoAtual);
+        this.adicionarSimbolo(delegua_1.default.COMENTARIO, conteudo.trim());
+    }
+    comentarioMultilinha() {
+        let conteudo = '';
+        while (!this.eFinalDoCodigo()) {
+            if (this.simboloAtual() === '*' && this.proximoSimbolo() === '/') {
+                this.avancar(); // pula o '*'
+                this.avancar(); // pula o '/'
+                conteudo
+                    .split('\0')
+                    .forEach(l => this.adicionarSimbolo(delegua_1.default.LINHA_COMENTARIO, l.trim()));
+                break;
+            }
+            conteudo += this.simboloAtual();
+            this.avancar();
+        }
+    }
+    /**
+     * Lê um comentário documentário (iniciado com `/**`), agregando o conteúdo
+     * em um único token DOCUMENTARIO. Linhas com `*` inicial (convenção JSDoc)
+     * têm o asterisco removido.
+     */
+    comentarioDocumentario() {
+        let conteudo = '';
+        while (!this.eFinalDoCodigo()) {
+            if (this.simboloAtual() === '*' && this.proximoSimbolo() === '/') {
+                this.avancar(); // pula '*'
+                this.avancar(); // pula '/'
+                break;
+            }
+            conteudo += this.simboloAtual();
+            this.avancar();
+        }
+        const conteudoLimpo = conteudo
+            .split('\0')
+            .map(l => l.trim().startsWith('*')
+            ? l.trim().substring(1).trim()
+            : l.trim())
+            .filter(l => l.length > 0)
+            .join('\n');
+        this.adicionarSimbolo(delegua_1.default.DOCUMENTARIO, conteudoLimpo || '');
+    }
+    analisarToken() {
+        const c = this.simboloAtual();
+        if (tokensSimples[c]) {
+            this.adicionarSimbolo(tokensSimples[c], c);
+            this.avancar();
+            return;
+        }
+        if (c === ' ' || c === '\0' || c === '\r' || c === '\t') {
+            this.avancar();
+            return;
+        }
+        this.inicioSimbolo = this.atual;
+        if (c === '"' || c === "'") {
+            this.analisarTexto(c);
+            return;
+        }
+        switch (c) {
+            case '.':
+                this.avancar();
+                if (this.verificarEAvancar('.')) {
+                    if (this.verificarEAvancar('.')) {
+                        this.adicionarSimbolo(delegua_1.default.RETICENCIAS, '...');
+                    }
+                    else {
+                        this.erros.push({
+                            linha: this.linha + 1,
+                            caractere: this.simboloAtual(),
+                            mensagem: 'Esperado ou apenas um ponto, ou três pontos em sequência.'
+                        });
+                        this.adicionarSimbolo(delegua_1.default.PONTO, '.');
+                    }
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.PONTO, '.');
+                }
+                break;
+            case '-':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MENOS_IGUAL, '-=');
+                }
+                else if (this.verificarEAvancar('-')) {
+                    this.adicionarSimbolo(delegua_1.default.DECREMENTAR, '--');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.SUBTRACAO);
+                }
+                break;
+            case '+':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MAIS_IGUAL, '+=');
+                }
+                else if (this.verificarEAvancar('+')) {
+                    this.adicionarSimbolo(delegua_1.default.INCREMENTAR, '++');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.ADICAO);
+                }
+                break;
+            case '%':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MODULO_IGUAL, '%=');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MODULO);
+                }
+                break;
+            case '*':
+                this.avancar();
+                if (this.verificarEAvancar('*')) {
+                    this.adicionarSimbolo(delegua_1.default.EXPONENCIACAO, '**');
+                }
+                else if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MULTIPLICACAO_IGUAL, '*=');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MULTIPLICACAO);
+                }
+                break;
+            case '!':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.DIFERENTE, '!=');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.NEGACAO);
+                }
+                break;
+            case '=':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.IGUAL_IGUAL, '==');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.IGUAL);
+                }
+                break;
+            case '|':
+                this.avancar();
+                if (this.verificarEAvancar('|')) {
+                    this.adicionarSimbolo(delegua_1.default.EXPRESSAO_REGULAR, '||');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.BIT_OR);
+                }
+                break;
+            case '<':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MENOR_IGUAL, '<=');
+                }
+                else if (this.verificarEAvancar('<')) {
+                    this.adicionarSimbolo(delegua_1.default.MENOR_MENOR, '<<');
+                }
+                else if (this.verificarEAvancar('-')) {
+                    this.adicionarSimbolo(delegua_1.default.SETA_ESQUERDA, '<-');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MENOR);
+                }
+                break;
+            case '>':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.MAIOR_IGUAL, '>=');
+                }
+                else if (this.verificarEAvancar('>')) {
+                    this.adicionarSimbolo(delegua_1.default.MAIOR_MAIOR, '>>');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MAIOR);
+                }
+                break;
+            case '/':
+                this.avancar();
+                if (this.verificarEAvancar('/')) {
+                    this.comentarioUmaLinha();
+                }
+                else if (this.verificarEAvancar('*')) {
+                    if (this.verificarEAvancar('*')) {
+                        this.comentarioDocumentario();
+                    }
+                    else {
+                        this.comentarioMultilinha();
+                    }
+                }
+                else if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.DIVISAO_IGUAL, '/=');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.DIVISAO);
+                }
+                break;
+            case '\\':
+                this.avancar();
+                if (this.verificarEAvancar('=')) {
+                    this.adicionarSimbolo(delegua_1.default.DIVISAO_INTEIRA_IGUAL, '\\=');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.DIVISAO_INTEIRA);
+                }
+                break;
+            case '?':
+                this.avancar();
+                if (this.verificarEAvancar(':')) {
+                    this.adicionarSimbolo(delegua_1.default.ELVIS, '?:');
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.INTERROGACAO);
+                }
+                break;
+            default:
+                if (this.eDigito(c)) {
+                    this.analisarNumero();
+                }
+                else if (this.eEmoji(c)) {
+                    this.analisarEmoji();
+                }
+                else if (this.eAlfabeto(c)) {
+                    this.identificarPalavraChave();
+                }
+                else {
+                    this.erros.push({
+                        linha: this.linha + 1,
+                        caractere: c,
+                        mensagem: 'Caractere inesperado.'
+                    });
+                    this.avancar();
+                }
+        }
+    }
+    mapear(codigo, hashArquivo) {
+        const inicioMapeamento = (0, browser_process_hrtime_1.default)();
+        this.erros = [];
+        this.simbolos = [];
+        this.inicioSimbolo = 0;
+        this.atual = 0;
+        this.linha = 0;
+        this.codigo = codigo && codigo.length > 0 ? codigo : [''];
+        this.hashArquivo = hashArquivo;
+        for (let iterador = 0; iterador < this.codigo.length; iterador++) {
+            this.codigo[iterador] += '\0';
+        }
+        while (!this.eFinalDoCodigo()) {
+            this.analisarToken();
+        }
+        if (this.performance) {
+            const deltaMapeamento = (0, browser_process_hrtime_1.default)(inicioMapeamento);
+            console.log(`[Lexador] Tempo para mapeamento: ${deltaMapeamento[0] * 1e9 + deltaMapeamento[1]}ns`);
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros
+        };
+    }
+}
+exports.Lexador = Lexador;
+
+},{"../tipos-de-simbolos/delegua":147,"./lexador-base":138,"./palavras-reservadas":141,"./simbolo":142,"browser-process-hrtime":155}],140:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.MicroLexador = void 0;
+const palavras_reservadas_1 = require("./palavras-reservadas");
+const simbolo_1 = require("./simbolo");
+const delegua_1 = __importDefault(require("../tipos-de-simbolos/microgramaticas/delegua"));
+/**
+ * O MicroLexador funciona apenas dentro de interpolações de texto.
+ * Portanto, seus tipos de símbolos e palavras reservadas são
+ * bastante reduzidos em relação ao lexador normal.
+ */
+class MicroLexador {
+    eDigito(caractere) {
+        return caractere >= '0' && caractere <= '9';
+    }
+    eAlfabeto(caractere) {
+        const acentuacoes = [
+            'á',
+            'Á',
+            'ã',
+            'Ã',
+            'â',
+            'Â',
+            'à',
+            'À',
+            'é',
+            'É',
+            'ê',
+            'Ê',
+            'í',
+            'Í',
+            'ó',
+            'Ó',
+            'õ',
+            'Õ',
+            'ô',
+            'Ô',
+            'ú',
+            'Ú',
+            'ç',
+            'Ç',
+            '_',
+        ];
+        return ((caractere >= 'a' && caractere <= 'z') ||
+            (caractere >= 'A' && caractere <= 'Z') ||
+            acentuacoes.includes(caractere));
+    }
+    eAlfabetoOuDigito(caractere) {
+        return this.eDigito(caractere) || this.eAlfabeto(caractere);
+    }
+    eFinalDoCodigo() {
+        return this.codigo.length <= this.atual;
+    }
+    adicionarSimbolo(tipo, literal = null) {
+        const texto = this.codigo.substring(this.inicioSimbolo, this.atual);
+        // `lexema` deve sempre ser texto. Ver comentário equivalente em `LexadorBase.adicionarSimbolo`.
+        const lexema = (typeof literal === 'string' && literal.length > 0) ? literal : texto;
+        const comprimentoLexema = lexema.length;
+        const comprimento = Math.max(comprimentoLexema, texto.length) || 1;
+        const colunaInicio = this.inicioSimbolo + 1;
+        const colunaFim = this.inicioSimbolo + comprimento;
+        this.simbolos.push(new simbolo_1.Simbolo(tipo, lexema, literal, 1, -1, colunaInicio, colunaFim));
+    }
+    analisarTexto(delimitador = '"') {
+        while (this.codigo[this.atual] !== delimitador && !this.eFinalDoCodigo()) {
+            this.atual++;
+        }
+        if (this.eFinalDoCodigo()) {
+            this.erros.push({
+                linha: 1,
+                caractere: this.codigo[this.atual - 1],
+                mensagem: 'Texto não finalizado.',
+            });
+            return;
+        }
+        const valor = this.codigo.substring(this.inicioSimbolo + 1, this.atual);
+        this.adicionarSimbolo(delegua_1.default.TEXTO, valor);
+    }
+    analisarNumero() {
+        while (this.eDigito(this.codigo[this.atual])) {
+            this.atual++;
+        }
+        if (this.codigo[this.atual] == '.' && this.eDigito(this.codigo[this.atual + 1])) {
+            this.atual++;
+            while (this.eDigito(this.codigo[this.atual])) {
+                this.atual++;
+            }
+        }
+        const numeroCompleto = this.codigo.substring(this.inicioSimbolo, this.atual);
+        this.adicionarSimbolo(delegua_1.default.NUMERO, parseFloat(numeroCompleto));
+    }
+    identificarPalavraChave() {
+        while (this.eAlfabetoOuDigito(this.codigo[this.atual])) {
+            this.atual++;
+        }
+        const codigo = this.codigo.substring(this.inicioSimbolo, this.atual);
+        const tipo = codigo in palavras_reservadas_1.palavrasReservadasMicroGramatica
+            ? palavras_reservadas_1.palavrasReservadasMicroGramatica[codigo]
+            : delegua_1.default.IDENTIFICADOR;
+        this.adicionarSimbolo(tipo);
+    }
+    analisarToken() {
+        const caractere = this.codigo[this.atual];
+        switch (caractere) {
+            case '(':
+                this.adicionarSimbolo(delegua_1.default.PARENTESE_ESQUERDO);
+                this.atual++;
+                break;
+            case ')':
+                this.adicionarSimbolo(delegua_1.default.PARENTESE_DIREITO);
+                this.atual++;
+                break;
+            case '[':
+                this.adicionarSimbolo(delegua_1.default.COLCHETE_ESQUERDO);
+                this.atual++;
+                break;
+            case ']':
+                this.adicionarSimbolo(delegua_1.default.COLCHETE_DIREITO);
+                this.atual++;
+                break;
+            case ',':
+                this.adicionarSimbolo(delegua_1.default.VIRGULA);
+                this.atual++;
+                break;
+            case '+':
+                this.atual++;
+                if (this.codigo[this.atual] === '+') {
+                    this.adicionarSimbolo(delegua_1.default.INCREMENTAR);
+                    this.atual++;
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.ADICAO);
+                }
+                break;
+            case '-':
+                this.atual++;
+                if (this.codigo[this.atual] === '-') {
+                    this.adicionarSimbolo(delegua_1.default.DECREMENTAR);
+                    this.atual++;
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.SUBTRACAO);
+                }
+                break;
+            case '*':
+                this.atual++;
+                switch (this.codigo[this.atual]) {
+                    case '*':
+                        this.atual++;
+                        this.adicionarSimbolo(delegua_1.default.EXPONENCIACAO);
+                        break;
+                    default:
+                        this.adicionarSimbolo(delegua_1.default.MULTIPLICACAO);
+                        break;
+                }
+                break;
+            case '/':
+                this.atual++;
+                this.adicionarSimbolo(delegua_1.default.DIVISAO);
+                break;
+            case '%':
+                this.atual++;
+                this.adicionarSimbolo(delegua_1.default.MODULO);
+                break;
+            case '\\':
+                this.atual++;
+                this.adicionarSimbolo(delegua_1.default.DIVISAO_INTEIRA);
+                break;
+            case '?':
+                this.atual++;
+                if (this.codigo[this.atual] === ':') {
+                    this.adicionarSimbolo(delegua_1.default.ELVIS, '?:');
+                    this.atual++;
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.INTERROGACAO);
+                }
+                break;
+            case '{':
+                this.adicionarSimbolo(delegua_1.default.CHAVE_ESQUERDA);
+                this.atual++;
+                break;
+            case '}':
+                this.adicionarSimbolo(delegua_1.default.CHAVE_DIREITA);
+                this.atual++;
+                break;
+            case ':':
+                this.adicionarSimbolo(delegua_1.default.DOIS_PONTOS);
+                this.atual++;
+                break;
+            case '&':
+                this.adicionarSimbolo(delegua_1.default.BIT_AND);
+                this.atual++;
+                break;
+            case '|':
+                this.adicionarSimbolo(delegua_1.default.BIT_OR);
+                this.atual++;
+                break;
+            case '^':
+                this.adicionarSimbolo(delegua_1.default.BIT_XOR);
+                this.atual++;
+                break;
+            case '~':
+                this.adicionarSimbolo(delegua_1.default.BIT_NOT);
+                this.atual++;
+                break;
+            case '=':
+                this.atual++;
+                if (this.codigo[this.atual] === '=') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.IGUAL_IGUAL);
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.IGUAL);
+                }
+                break;
+            case '!':
+                this.atual++;
+                if (this.codigo[this.atual] === '=') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.DIFERENTE);
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.NEGACAO);
+                }
+                break;
+            case '<':
+                this.atual++;
+                if (this.codigo[this.atual] === '=') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.MENOR_IGUAL);
+                }
+                else if (this.codigo[this.atual] === '<') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.MENOR_MENOR);
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MENOR);
+                }
+                break;
+            case '>':
+                this.atual++;
+                if (this.codigo[this.atual] === '=') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.MAIOR_IGUAL);
+                }
+                else if (this.codigo[this.atual] === '>') {
+                    this.atual++;
+                    this.adicionarSimbolo(delegua_1.default.MAIOR_MAIOR);
+                }
+                else {
+                    this.adicionarSimbolo(delegua_1.default.MAIOR);
+                }
+                break;
+            case ' ':
+            case '\0':
+            case '\r':
+            case '\t':
+                this.atual++;
+                break;
+            case '"':
+                this.atual++;
+                this.analisarTexto('"');
+                this.atual++;
+                break;
+            case "'":
+                this.atual++;
+                this.analisarTexto("'");
+                this.atual++;
+                break;
+            case '.':
+                this.atual++;
+                this.adicionarSimbolo(delegua_1.default.PONTO);
+                break;
+            default:
+                if (this.eDigito(caractere))
+                    this.analisarNumero();
+                else if (this.eAlfabeto(caractere))
+                    this.identificarPalavraChave();
+                else {
+                    this.erros.push({
+                        linha: 1,
+                        caractere: caractere,
+                        mensagem: 'Caractere inesperado.',
+                    });
+                    this.atual++;
+                }
+        }
+    }
+    /**
+     * Lê apenas uma linha de código e a transforma em símbolos.
+     * @param codigo O código
+     */
+    mapear(codigo) {
+        this.codigo = codigo;
+        this.erros = [];
+        this.simbolos = [];
+        this.atual = 0;
+        this.inicioSimbolo = 0;
+        while (!this.eFinalDoCodigo()) {
+            this.inicioSimbolo = this.atual;
+            this.analisarToken();
+        }
+        return {
+            simbolos: this.simbolos,
+            erros: this.erros,
+        };
+    }
+}
+exports.MicroLexador = MicroLexador;
+
+},{"../tipos-de-simbolos/microgramaticas/delegua":150,"./palavras-reservadas":141,"./simbolo":142}],141:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.palavrasReservadasMicroGramatica = exports.palavrasReservadasDelegua = void 0;
+const delegua_1 = __importDefault(require("../tipos-de-simbolos/delegua"));
+exports.palavrasReservadasDelegua = {
+    abstrata: delegua_1.default.ABSTRATO,
+    abstrato: delegua_1.default.ABSTRATO,
+    assercao: delegua_1.default.ASSERCAO,
+    asserção: delegua_1.default.ASSERCAO,
+    ajuda: delegua_1.default.AJUDA,
+    cada: delegua_1.default.CADA,
+    caso: delegua_1.default.CASO,
+    classe: delegua_1.default.CLASSE,
+    como: delegua_1.default.COMO,
+    construtor: delegua_1.default.CONSTRUTOR,
+    constante: delegua_1.default.CONSTANTE,
+    const: delegua_1.default.CONSTANTE,
+    contem: delegua_1.default.CONTEM,
+    contém: delegua_1.default.CONTEM,
+    continua: delegua_1.default.CONTINUA,
+    continuar: delegua_1.default.CONTINUA,
+    de: delegua_1.default.DE,
+    e: delegua_1.default.E,
+    em: delegua_1.default.EM,
+    enquanto: delegua_1.default.ENQUANTO,
+    extensao: delegua_1.default.EXTENSAO,
+    extensão: delegua_1.default.EXTENSAO,
+    estrangeira: delegua_1.default.ESTRANGEIRA,
+    estatica: delegua_1.default.ESTATICO,
+    estática: delegua_1.default.ESTATICO,
+    estatico: delegua_1.default.ESTATICO,
+    estático: delegua_1.default.ESTATICO,
+    escolha: delegua_1.default.ESCOLHA,
+    escolher: delegua_1.default.ESCOLHA,
+    escreva: delegua_1.default.ESCREVA,
+    escrever: delegua_1.default.ESCREVA,
+    falhar: delegua_1.default.FALHAR,
+    falso: delegua_1.default.FALSO,
+    faca: delegua_1.default.FAZER,
+    fazer: delegua_1.default.FAZER,
+    faça: delegua_1.default.FAZER,
+    finalmente: delegua_1.default.FINALMENTE,
+    fixo: delegua_1.default.CONSTANTE,
+    funcao: delegua_1.default.FUNCAO,
+    função: delegua_1.default.FUNÇÃO,
+    herda: delegua_1.default.HERDA,
+    implementa: delegua_1.default.IMPLEMENTA,
+    mescla: delegua_1.default.MESCLA,
+    importar: delegua_1.default.IMPORTAR,
+    importe: delegua_1.default.IMPORTAR,
+    interface: delegua_1.default.INTERFACE,
+    isto: delegua_1.default.ISTO,
+    leia: delegua_1.default.LEIA,
+    ler: delegua_1.default.LEIA,
+    nao: delegua_1.default.NAO,
+    operador: delegua_1.default.OPERADOR,
+    não: delegua_1.default.NAO,
+    nulo: delegua_1.default.NULO,
+    ou: delegua_1.default.OU,
+    padrao: delegua_1.default.PADRAO,
+    padrão: delegua_1.default.PADRAO,
+    para: delegua_1.default.PARA,
+    pegar: delegua_1.default.PEGUE,
+    pegue: delegua_1.default.PEGUE,
+    privado: delegua_1.default.PRIVADO,
+    protegido: delegua_1.default.PROTEGIDO,
+    publico: delegua_1.default.PUBLICO,
+    público: delegua_1.default.PUBLICO,
+    quebrar: delegua_1.default.QUEBRAR,
+    quebre: delegua_1.default.QUEBRAR,
+    retorna: delegua_1.default.RETORNA,
+    retorne: delegua_1.default.RETORNA,
+    retornar: delegua_1.default.RETORNA,
+    se: delegua_1.default.SE,
+    senao: delegua_1.default.SENAO,
+    senão: delegua_1.default.SENÃO,
+    super: delegua_1.default.SUPER,
+    sustar: delegua_1.default.SUSTAR,
+    tendo: delegua_1.default.TENDO,
+    tentar: delegua_1.default.TENTE,
+    tente: delegua_1.default.TENTE,
+    tipo: delegua_1.default.TIPO,
+    tudo: delegua_1.default.TUDO,
+    var: delegua_1.default.VARIAVEL,
+    variavel: delegua_1.default.VARIAVEL,
+    variável: delegua_1.default.VARIAVEL,
+    verdadeiro: delegua_1.default.VERDADEIRO,
+};
+exports.palavrasReservadasMicroGramatica = {
+    e: delegua_1.default.E,
+    em: delegua_1.default.EM,
+    falso: delegua_1.default.FALSO,
+    nulo: delegua_1.default.NULO,
+    ou: delegua_1.default.OU,
+    verdadeiro: delegua_1.default.VERDADEIRO,
+};
+
+},{"../tipos-de-simbolos/delegua":147}],142:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Simbolo = void 0;
+class Simbolo {
+    constructor(tipo, lexema, literal, linha, hashArquivo, colunaInicio = 0, colunaFim = 0, delimitadorTexto, ehNumeroReal) {
+        this.tipo = tipo;
+        this.lexema = lexema;
+        this.literal = literal;
+        this.linha = linha;
+        this.hashArquivo = hashArquivo;
+        this.colunaInicio = colunaInicio;
+        this.colunaFim = colunaFim;
+        this.delimitadorTexto = delimitadorTexto;
+        this.ehNumeroReal = ehNumeroReal;
+    }
+    paraTexto() {
+        return this.tipo + ' ' + this.lexema + ' ' + this.literal;
+    }
+}
+exports.Simbolo = Simbolo;
+
+},{}],143:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ContinuarQuebra = exports.SustarQuebra = exports.RetornoQuebra = exports.Quebra = void 0;
+exports.obterQuebra = obterQuebra;
+class Quebra {
+    constructor() {
+        this.preservarEscopo = false;
+    }
+}
+exports.Quebra = Quebra;
+class RetornoQuebra extends Quebra {
+    constructor(valor, tipo = 'qualquer') {
+        super();
+        this.valor = valor;
+        this.tipo = tipo;
+    }
+}
+exports.RetornoQuebra = RetornoQuebra;
+class SustarQuebra extends Quebra {
+}
+exports.SustarQuebra = SustarQuebra;
+class ContinuarQuebra extends Quebra {
+}
+exports.ContinuarQuebra = ContinuarQuebra;
+/**
+ * Obtém a quebra (`retorna`, `sustar` ou `continua`) do resultado da execução de um bloco, se houver.
+ * @param resultado O resultado, que pode ser a própria quebra ou um resultado parcial que a contém.
+ * @returns A quebra, ou indefinido.
+ */
+function obterQuebra(resultado) {
+    if (resultado instanceof Quebra)
+        return resultado;
+    if (resultado?.valorRetornado instanceof Quebra)
+        return resultado.valorRetornado;
+    return undefined;
+}
+
+},{}],144:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -3752,7 +9801,7 @@ exports.default = {
     VETOR_TEXTO: 'texto[]',
 };
 
-},{}],79:[function(require,module,exports){
+},{}],145:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -3771,7 +9820,79 @@ exports.default = {
     TEXTO: 'string',
 };
 
-},{}],80:[function(require,module,exports){
+},{}],146:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    ADICAO: 'ADICAO',
+    ALGORITMO: 'ALGORITMO',
+    CARACTER: 'CARACTER',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    E: 'E',
+    ENQUANTO: 'ENQUANTO',
+    ENTAO: 'ENTAO',
+    ESCREVA: 'ESCREVA',
+    ESCREVAL: 'ESCREVAL',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    FACA: 'FACA',
+    FALSO: 'FALSO',
+    ATE: 'ATE',
+    CASO: 'CASO',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    DE: 'DE',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    ESCOLHA: 'ESCOLHA',
+    FIM_ESCOLHA: 'FIM_ESCOLHA',
+    FIM_FUNCAO: 'FIM_FUNCAO',
+    FIM_PROCEDIMENTO: 'FIM_PROCEDIMENTO',
+    FUNCAO: 'FUNCAO',
+    FIM_ENQUANTO: 'FIM_ENQUANTO',
+    FIM_PARA: 'FIM_PARA',
+    FIM_PRINCIPAL: 'FIM_PRINCIPAL',
+    FIM_SE: 'FIM_SE',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IGUAL: 'IGUAL',
+    IGUAL_ATRIBUICAO: 'IGUAL_ATRIBUICAO',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    INTEIRO: 'INTEIRO',
+    INTERROMPA: 'INTERROMPA',
+    LEIA: 'LEIA',
+    LITERAL_CARACTER: 'LITERAL_CARACTER',
+    LOGICO: 'LOGICO',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MENOR: 'MENOR',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MODULO: 'MODULO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    NEGACAO: 'NEGACAO',
+    NUMERO: 'NUMERO',
+    OU: 'OU',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PRINCIPAL: 'PRINCIPAL',
+    OUTRO_CASO: 'OUTRO_CASO',
+    PARA: 'PARA',
+    PROCEDIMENTO: 'PROCEDIMENTO',
+    PASSO: 'PASSO',
+    PONTO: 'PONTO',
+    PONTO_E_VIRGULA: 'PONTO_E_VIRGULA',
+    QUEBRA_LINHA: 'QUEBRA_LINHA',
+    REAL: 'REAL',
+    RETORNA: 'RETORNA',
+    SE: 'SE',
+    SENAO: 'SENAO',
+    SUBTRACAO: 'SUBTRACAO',
+    TEXTO: 'TEXTO',
+    TIPO_TEXTO: 'TIPO_TEXTO',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],147:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -3886,6 +10007,724 @@ exports.default = {
     VERDADEIRO: 'VERDADEIRO',
     VIRGULA: 'VIRGULA',
 };
+
+},{}],148:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    ADICAO: 'ADICAO',
+    BIT_AND: 'BIT_AND',
+    BIT_OR: 'BIT_OR',
+    BIT_XOR: 'BIT_XOR',
+    BIT_NOT: 'BIT_NOT',
+    CASO: 'CASO',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    CLASSE: 'CLASSE',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    CONTINUA: 'CONTINUA',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_IGUAL: 'DIVISAO_IGUAL',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    E: 'E',
+    EM: 'EM',
+    ENQUANTO: 'ENQUANTO',
+    EOF: 'EOF',
+    ESCOLHA: 'ESCOLHA',
+    ESCREVA: 'ESCREVA',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    IGUAL: 'IGUAL',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    FALSO: 'FALSO',
+    FAZER: 'FAZER',
+    FINALMENTE: 'FINALMENTE',
+    FUNCAO: 'FUNCAO',
+    HERDA: 'HERDA',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IMPORTAR: 'IMPORTAR',
+    ISTO: 'ISTO',
+    LEIA: 'LEIA',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MAIOR_MAIOR: 'MAIOR_MAIOR',
+    MAIS_IGUAL: 'MAIS_IGUAL',
+    MENOR: 'MENOR',
+    MENOS_IGUAL: 'MENOS_IGUAL',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MENOR_MENOR: 'MENOR_MENOR',
+    MODULO: 'MODULO',
+    MODULO_IGUAL: 'MODULO_IGUAL',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    MULTIPLICACAO_IGUAL: 'MULTIPLICACAO_IGUAL',
+    NEGACAO: 'NEGACAO',
+    NULO: 'NULO',
+    NUMERO: 'NUMERO',
+    OU: 'OU',
+    PADRAO: 'PADRAO',
+    PARA: 'PARA',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PAUSA: 'PAUSA',
+    PEGUE: 'PEGUE',
+    PONTO: 'PONTO',
+    PONTO_E_VIRGULA: 'PONTO_E_VIRGULA',
+    RETORNA: 'RETORNA',
+    SUBTRACAO: 'SUBTRACAO',
+    SE: 'SE',
+    SENAO: 'SENAO',
+    SENÃO: 'SENÃO',
+    SENAOSE: 'SENAOSE',
+    SENÃOSE: 'SENÃOSE',
+    SUPER: 'SUPER',
+    SUSTAR: 'SUSTAR',
+    TENTE: 'TENTE',
+    TEXTO: 'TEXTO',
+    VARIAVEL: 'VARIAVEL',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],149:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    OI: 'OI', // E,
+    PE: 'PE', // Em
+    HAI: 'HAI', // Escreva
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    NUMERO: 'NUMERO',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    TEXTO: 'TEXTO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],150:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    ADICAO: 'ADICAO',
+    BIT_AND: 'BIT_AND',
+    BIT_OR: 'BIT_OR',
+    BIT_XOR: 'BIT_XOR',
+    BIT_NOT: 'BIT_NOT',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    CONTEM: 'CONTEM',
+    DECREMENTAR: 'DECREMENTAR',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    E: 'E',
+    ELVIS: 'ELVIS',
+    EM: 'EM',
+    EOF: 'EOF',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    FALSO: 'FALSO',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IGUAL: 'IGUAL',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    INCREMENTAR: 'INCREMENTAR',
+    INTERROGACAO: 'INTERROGACAO',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MAIOR_MAIOR: 'MAIOR_MAIOR',
+    MENOR: 'MENOR',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MENOR_MENOR: 'MENOR_MENOR',
+    MODULO: 'MODULO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    NAO: 'NAO',
+    NEGACAO: 'NEGACAO',
+    NULO: 'NULO',
+    NUMERO: 'NUMERO',
+    OU: 'OU',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PONTO: 'PONTO',
+    SUBTRACAO: 'SUBTRACAO',
+    TEXTO: 'TEXTO',
+    VARIAVEL: 'VARIAVEL',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],151:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    ADICAO: 'ADICAO',
+    ARROBA: 'ARROBA',
+    BIT_AND: 'BIT_AND',
+    BIT_OR: 'BIT_OR',
+    BIT_XOR: 'BIT_XOR',
+    BIT_NOT: 'BIT_NOT',
+    BOTE: 'BOTE',
+    CADA: 'CADA',
+    CASO: 'CASO',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    CLASSE: 'CLASSE',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    COMENTARIO: 'COMENTARIO',
+    COMO: 'COMO',
+    CONSTRUTOR: 'CONSTRUTOR',
+    CONTEM: 'CONTEM',
+    CONTINUA: 'CONTINUA',
+    DE: 'DE',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_IGUAL: 'DIVISAO_IGUAL',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    E: 'E',
+    EM: 'EM',
+    ENQUANTO: 'ENQUANTO',
+    EOF: 'EOF',
+    ESCOLHA: 'ESCOLHA',
+    ESCREVA: 'ESCREVA',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    FALHAR: 'FALHAR',
+    IGUAL: 'IGUAL',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    IMPRIMA: 'IMPRIMA',
+    INTERROGACAO: 'INTERROGACAO',
+    FALSO: 'FALSO',
+    FAZER: 'FAZER',
+    FINALMENTE: 'FINALMENTE',
+    FUNCAO: 'FUNCAO',
+    FUNÇÃO: 'FUNÇÃO',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IMPORTAR: 'IMPORTAR',
+    INTERPOLACAO: 'INTERPOLACAO',
+    ISTO: 'ISTO',
+    LEIA: 'LEIA',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MAIOR_MAIOR: 'MAIOR_MAIOR',
+    MAIS_IGUAL: 'MAIS_IGUAL',
+    MORSA: 'MORSA',
+    MENOR: 'MENOR',
+    MENOS_IGUAL: 'MENOS_IGUAL',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MENOR_MENOR: 'MENOR_MENOR',
+    MODULO: 'MODULO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    MULTIPLICACAO_IGUAL: 'MULTIPLICACAO_IGUAL',
+    NADA: 'NADA',
+    NAO: 'NAO',
+    NEGACAO: 'NEGACAO',
+    NULO: 'NULO',
+    NUMERO: 'NUMERO',
+    OU: 'OU',
+    PADRAO: 'PADRAO',
+    PARA: 'PARA',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PEGUE: 'PEGUE',
+    PONTO: 'PONTO',
+    PONTO_E_VIRGULA: 'PONTO_E_VIRGULA',
+    QUEBRAR: 'QUEBRAR',
+    RETORNA: 'RETORNA',
+    SUBTRACAO: 'SUBTRACAO',
+    SE: 'SE',
+    SENAO: 'SENAO',
+    SENÃO: 'SENÃO',
+    SETA: 'SETA',
+    SUPER: 'SUPER',
+    SUSTAR: 'SUSTAR',
+    TENDO: 'TENDO',
+    TENTE: 'TENTE',
+    TEXTO: 'TEXTO',
+    TEXTO_MULTILINHAS: 'TEXTO_MULTILINHAS',
+    TIPO: 'TIPO',
+    VARIAVEL: 'VARIAVEL',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],152:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    // Operadores aritméticos
+    ADICAO: 'ADICAO',
+    SUBTRACAO: 'SUBTRACAO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    MODULO: 'MODULO',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    // Operadores relacionais
+    IGUAL: 'IGUAL',
+    DIFERENTE: 'DIFERENTE',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MENOR: 'MENOR',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    // Operadores lógicos
+    E: 'E',
+    OU: 'OU',
+    XOU: 'XOU',
+    NAO: 'NAO',
+    NEGACAO: 'NEGACAO',
+    // Atribuição
+    SETA_ATRIBUICAO: 'SETA_ATRIBUICAO',
+    // Pontuação
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    VIRGULA: 'VIRGULA',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    QUEBRA_LINHA: 'QUEBRA_LINHA',
+    // Literais
+    NUMERO: 'NUMERO',
+    TEXTO: 'TEXTO',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    // Estrutura do programa
+    INICIO: 'INICIO',
+    FIM: 'FIM',
+    // Entrada / saída
+    LER: 'LER',
+    ESCREVER: 'ESCREVER',
+    // Condicional
+    SE: 'SE',
+    ENTAO: 'ENTAO',
+    SENAO: 'SENAO',
+    FIMSE: 'FIMSE',
+    // Laço enquanto
+    ENQUANTO: 'ENQUANTO',
+    FAZ: 'FAZ',
+    FIMENQUANTO: 'FIMENQUANTO',
+    // Token especial: 'enquanto' sem 'faz' no final da linha = fechamento do faz...enquanto
+    FAZENQUANTO: 'FAZENQUANTO',
+    // Laço para
+    PARA: 'PARA',
+    DE: 'DE',
+    ATE: 'ATE',
+    PASSO: 'PASSO',
+    PROXIMO: 'PROXIMO',
+    // Laço repete
+    REPETE: 'REPETE',
+    // Escolha
+    ESCOLHE: 'ESCOLHE',
+    CASO: 'CASO',
+    DEFEITO: 'DEFEITO',
+    FIMESCOLHE: 'FIMESCOLHE',
+    // Tipos de variáveis
+    INTEIRO: 'INTEIRO',
+    REAL: 'REAL',
+    LOGICO: 'LOGICO',
+    CARACTER: 'CARACTER',
+    // Modificadores de declaração
+    CONSTANTE: 'CONSTANTE',
+    VARIAVEL: 'VARIAVEL',
+};
+
+},{}],153:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.default = {
+    ADICAO: 'ADICAO',
+    ATRIBUICAO: 'ATRIBUICAO',
+    BIT_AND: 'BIT_AND',
+    BIT_OR: 'BIT_OR',
+    BIT_XOR: 'BIT_XOR',
+    BIT_NOT: 'BIT_NOT',
+    CADA: 'CADA',
+    CASO: 'CASO',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    CLASSE: 'CLASSE',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    CONTINUA: 'CONTINUA',
+    CONSTRUTOR: 'CONSTRUTOR',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    E: 'E',
+    EM: 'EM',
+    ENQUANTO: 'ENQUANTO',
+    ENTAO: 'ENTAO',
+    EOF: 'EOF',
+    ESCOLHA: 'ESCOLHA',
+    FIM: 'FIM',
+    IMPRIMA: 'IMPRIMA',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    FALSO: 'FALSO',
+    FAZER: 'FAZER',
+    FINALMENTE: 'FINALMENTE',
+    FUNCAO: 'FUNCAO',
+    FUNÇÃO: 'FUNÇÃO',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IGUAL: 'IGUAL',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    IMPORTAR: 'IMPORTAR',
+    INICIO: 'INICIO',
+    INTERROGACAO: 'INTERROGACAO',
+    ISTO: 'ISTO',
+    LEIA: 'LEIA',
+    LOCAL: 'LOCAL',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MAIOR_MAIOR: 'MAIOR_MAIOR',
+    MAIS_IGUAL: 'MAIS_IGUAL',
+    MENOR: 'MENOR',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MENOR_MENOR: 'MENOR_MENOR',
+    MODULO: 'MODULO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    NAO: 'NAO',
+    NEGACAO: 'NEGACAO',
+    NULO: 'NULO',
+    NUMERO: 'NUMERO',
+    OU: 'OU',
+    PADRAO: 'PADRAO',
+    PARA: 'PARA',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PEGUE: 'PEGUE',
+    PONTO: 'PONTO',
+    PONTO_E_VIRGULA: 'PONTO_E_VIRGULA',
+    COMPRIMENTO: 'COMPRIMENTO',
+    CONCATENACAO: 'CONCATENACAO',
+    QUEBRA_LINHA: 'QUEBRA_LINHA',
+    RETORNE: 'RETORNE',
+    SE: 'SE',
+    SENAO: 'SENAO',
+    SENÃO: 'SENÃO',
+    SETA: 'SETA',
+    SUBTRACAO: 'SUBTRACAO',
+    SUPER: 'SUPER',
+    QUEBRE: 'QUEBRE',
+    TENTE: 'TENTE',
+    TEXTO: 'TEXTO',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],154:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+// Em Tenda, isto é implementado em https://github.com/gabrielbrunop/tenda/blob/main/crates/scanner/src/token.rs#L42.
+exports.default = {
+    ADICAO: 'ADICAO',
+    ATÉ: 'ATÉ',
+    BIBLIOTECA_GLOBAL: 'BIBLIOTECA_GLOBAL',
+    BIT_AND: 'BIT_AND',
+    BIT_OR: 'BIT_OR',
+    BIT_XOR: 'BIT_XOR',
+    BIT_NOT: 'BIT_NOT',
+    CADA: 'CADA',
+    CASO: 'CASO',
+    CHAVE_DIREITA: 'CHAVE_DIREITA',
+    CHAVE_ESQUERDA: 'CHAVE_ESQUERDA',
+    COLCHETE_DIREITO: 'COLCHETE_DIREITO',
+    COLCHETE_ESQUERDO: 'COLCHETE_ESQUERDO',
+    COMENTARIO: 'COMENTARIO',
+    COMO: 'COMO',
+    CONSTRUTOR: 'CONSTRUTOR',
+    CONTINUA: 'CONTINUA',
+    DECREMENTAR: 'DECREMENTAR',
+    DIFERENTE: 'DIFERENTE',
+    DIVISAO: 'DIVISAO',
+    DIVISAO_INTEIRA: 'DIVISAO_INTEIRA',
+    DOIS_PONTOS: 'DOIS_PONTOS',
+    E: 'E',
+    É: 'É',
+    EM: 'EM',
+    ENQUANTO: 'ENQUANTO',
+    ENTÃO: 'ENTÃO',
+    ENTRADA: 'ENTRADA',
+    EOF: 'EOF',
+    ESCOLHA: 'ESCOLHA',
+    EXIBA: 'EXIBA',
+    EXPONENCIACAO: 'EXPONENCIACAO',
+    EXPRESSAO_REGULAR: 'EXPRESSAO_REGULAR',
+    FALSO: 'FALSO',
+    FAÇA: 'FAÇA',
+    FIM: 'FIM',
+    FINALMENTE: 'FINALMENTE',
+    FUNÇÃO: 'FUNÇÃO',
+    IDENTIFICADOR: 'IDENTIFICADOR',
+    IGUAL: 'IGUAL',
+    IGUAL_IGUAL: 'IGUAL_IGUAL',
+    IMPORTAR: 'IMPORTAR',
+    INCREMENTAR: 'INCREMENTAR',
+    INFINITO: 'INFINITO',
+    ISTO: 'ISTO',
+    LEIA: 'LEIA',
+    LISTA: 'LISTA',
+    MAIOR: 'MAIOR',
+    MAIOR_IGUAL: 'MAIOR_IGUAL',
+    MAIOR_MAIOR: 'MAIOR_MAIOR',
+    MATEMÁTICA: 'MATEMÁTICA',
+    MENOR: 'MENOR',
+    MENOR_IGUAL: 'MENOR_IGUAL',
+    MENOR_MENOR: 'MENOR_MENOR',
+    MODULO: 'MODULO',
+    MULTIPLICACAO: 'MULTIPLICACAO',
+    NADA: 'NADA',
+    NAN: 'NAN',
+    NÃO: 'NÃO',
+    NEGACAO: 'NEGACAO',
+    NUMERO: 'NUMERO',
+    NÚMERO: 'NÚMERO',
+    OU: 'OU',
+    PADRAO: 'PADRAO',
+    PADRÃO: 'PADRÃO',
+    PARA: 'PARA',
+    PARENTESE_DIREITO: 'PARENTESE_DIREITO',
+    PARENTESE_ESQUERDO: 'PARENTESE_ESQUERDO',
+    PAUSA: 'PAUSA',
+    PEGUE: 'PEGUE',
+    PONTO: 'PONTO',
+    PONTO_E_VIRGULA: 'PONTO_E_VIRGULA',
+    RETORNA: 'RETORNA',
+    SUBTRACAO: 'SUBTRACAO',
+    SE: 'SE',
+    SEJA: 'SEJA',
+    SENAO: 'SENAO',
+    SENÃO: 'SENÃO',
+    SUPER: 'SUPER',
+    SUSTAR: 'SUSTAR',
+    TEM: 'TEM',
+    TENDO: 'TENDO',
+    TENTE: 'TENTE',
+    TEXTO: 'TEXTO',
+    TIPO: 'TIPO',
+    VARIAVEL: 'VARIAVEL',
+    VERDADEIRO: 'VERDADEIRO',
+    VIRGULA: 'VIRGULA',
+};
+
+},{}],155:[function(require,module,exports){
+(function (process,global){(function (){
+module.exports = process.hrtime || hrtime
+
+// polyfil for window.performance.now
+var performance = global.performance || {}
+var performanceNow =
+  performance.now        ||
+  performance.mozNow     ||
+  performance.msNow      ||
+  performance.oNow       ||
+  performance.webkitNow  ||
+  function(){ return (new Date()).getTime() }
+
+// generate timestamp or delta
+// see http://nodejs.org/api/process.html#process_process_hrtime
+function hrtime(previousTimestamp){
+  var clocktime = performanceNow.call(performance)*1e-3
+  var seconds = Math.floor(clocktime)
+  var nanoseconds = Math.floor((clocktime%1)*1e9)
+  if (previousTimestamp) {
+    seconds = seconds - previousTimestamp[0]
+    nanoseconds = nanoseconds - previousTimestamp[1]
+    if (nanoseconds<0) {
+      seconds--
+      nanoseconds += 1e9
+    }
+  }
+  return [seconds,nanoseconds]
+}
+}).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
+},{"_process":156}],156:[function(require,module,exports){
+// shim for using process in browser
+var process = module.exports = {};
+
+// cached from whatever global is present so that test runners that stub it
+// don't break things.  But we need to wrap it in a try catch in case it is
+// wrapped in strict mode code which doesn't define any globals.  It's inside a
+// function because try/catches deoptimize in certain engines.
+
+var cachedSetTimeout;
+var cachedClearTimeout;
+
+function defaultSetTimout() {
+    throw new Error('setTimeout has not been defined');
+}
+function defaultClearTimeout () {
+    throw new Error('clearTimeout has not been defined');
+}
+(function () {
+    try {
+        if (typeof setTimeout === 'function') {
+            cachedSetTimeout = setTimeout;
+        } else {
+            cachedSetTimeout = defaultSetTimout;
+        }
+    } catch (e) {
+        cachedSetTimeout = defaultSetTimout;
+    }
+    try {
+        if (typeof clearTimeout === 'function') {
+            cachedClearTimeout = clearTimeout;
+        } else {
+            cachedClearTimeout = defaultClearTimeout;
+        }
+    } catch (e) {
+        cachedClearTimeout = defaultClearTimeout;
+    }
+} ())
+function runTimeout(fun) {
+    if (cachedSetTimeout === setTimeout) {
+        //normal enviroments in sane situations
+        return setTimeout(fun, 0);
+    }
+    // if setTimeout wasn't available but was latter defined
+    if ((cachedSetTimeout === defaultSetTimout || !cachedSetTimeout) && setTimeout) {
+        cachedSetTimeout = setTimeout;
+        return setTimeout(fun, 0);
+    }
+    try {
+        // when when somebody has screwed with setTimeout but no I.E. maddness
+        return cachedSetTimeout(fun, 0);
+    } catch(e){
+        try {
+            // When we are in I.E. but the script has been evaled so I.E. doesn't trust the global object when called normally
+            return cachedSetTimeout.call(null, fun, 0);
+        } catch(e){
+            // same as above but when it's a version of I.E. that must have the global object for 'this', hopfully our context correct otherwise it will throw a global error
+            return cachedSetTimeout.call(this, fun, 0);
+        }
+    }
+
+
+}
+function runClearTimeout(marker) {
+    if (cachedClearTimeout === clearTimeout) {
+        //normal enviroments in sane situations
+        return clearTimeout(marker);
+    }
+    // if clearTimeout wasn't available but was latter defined
+    if ((cachedClearTimeout === defaultClearTimeout || !cachedClearTimeout) && clearTimeout) {
+        cachedClearTimeout = clearTimeout;
+        return clearTimeout(marker);
+    }
+    try {
+        // when when somebody has screwed with setTimeout but no I.E. maddness
+        return cachedClearTimeout(marker);
+    } catch (e){
+        try {
+            // When we are in I.E. but the script has been evaled so I.E. doesn't  trust the global object when called normally
+            return cachedClearTimeout.call(null, marker);
+        } catch (e){
+            // same as above but when it's a version of I.E. that must have the global object for 'this', hopfully our context correct otherwise it will throw a global error.
+            // Some versions of I.E. have different rules for clearTimeout vs setTimeout
+            return cachedClearTimeout.call(this, marker);
+        }
+    }
+
+
+
+}
+var queue = [];
+var draining = false;
+var currentQueue;
+var queueIndex = -1;
+
+function cleanUpNextTick() {
+    if (!draining || !currentQueue) {
+        return;
+    }
+    draining = false;
+    if (currentQueue.length) {
+        queue = currentQueue.concat(queue);
+    } else {
+        queueIndex = -1;
+    }
+    if (queue.length) {
+        drainQueue();
+    }
+}
+
+function drainQueue() {
+    if (draining) {
+        return;
+    }
+    var timeout = runTimeout(cleanUpNextTick);
+    draining = true;
+
+    var len = queue.length;
+    while(len) {
+        currentQueue = queue;
+        queue = [];
+        while (++queueIndex < len) {
+            if (currentQueue) {
+                currentQueue[queueIndex].run();
+            }
+        }
+        queueIndex = -1;
+        len = queue.length;
+    }
+    currentQueue = null;
+    draining = false;
+    runClearTimeout(timeout);
+}
+
+process.nextTick = function (fun) {
+    var args = new Array(arguments.length - 1);
+    if (arguments.length > 1) {
+        for (var i = 1; i < arguments.length; i++) {
+            args[i - 1] = arguments[i];
+        }
+    }
+    queue.push(new Item(fun, args));
+    if (queue.length === 1 && !draining) {
+        runTimeout(drainQueue);
+    }
+};
+
+// v8 likes predictible objects
+function Item(fun, array) {
+    this.fun = fun;
+    this.array = array;
+}
+Item.prototype.run = function () {
+    this.fun.apply(null, this.array);
+};
+process.title = 'browser';
+process.browser = true;
+process.env = {};
+process.argv = [];
+process.version = ''; // empty string to avoid regexp issues
+process.versions = {};
+
+function noop() {}
+
+process.on = noop;
+process.addListener = noop;
+process.once = noop;
+process.off = noop;
+process.removeListener = noop;
+process.removeAllListeners = noop;
+process.emit = noop;
+process.prependListener = noop;
+process.prependOnceListener = noop;
+
+process.listeners = function (name) { return [] }
+
+process.binding = function (name) {
+    throw new Error('process.binding is not supported');
+};
+
+process.cwd = function () { return '/' };
+process.chdir = function (dir) {
+    throw new Error('process.chdir is not supported');
+};
+process.umask = function() { return 0; };
 
 },{}]},{},[1])(1)
 });
