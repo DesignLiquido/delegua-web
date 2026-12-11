@@ -209,6 +209,12 @@ textarea {
     border-top: 1px solid variaveis.$borda;
 }
 
+#tempoExecucao:not(:empty) {
+    padding: 8px 10px;
+    border-bottom: 1px solid variaveis.$borda;
+    font-size: 13px;
+}
+
 #resultadosTestes {
     flex: 0 1 auto;
     max-height: 45%;
