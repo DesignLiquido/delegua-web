@@ -5,6 +5,7 @@ import type { DocumentarioAnalisadoInterface } from '@designliquido/delegua/inte
 import { MetodoArgumento, MetodoDocumentacao, SugestaoMetodo } from "./interfaces";
 
 const resultadoEditorDiv: HTMLElement = document.getElementById("resultadoEditor") as HTMLElement;
+const tempoExecucaoDiv = document.getElementById("tempoExecucao") as HTMLElement;
 const resultadosTestesDiv: HTMLElement = document.getElementById("resultadosTestes") as HTMLElement;
 const visualizacaoArvoreBinariaDiv: HTMLElement = document.getElementById("visualizacaoArvoreBinaria") as HTMLElement;
 const botaoTraduzir = document.getElementById("botaoTraduzir");
@@ -306,8 +307,12 @@ const mostrarResultadosTestes = function (resultados: ResultadoTeste[]) {
 
 const deleguaWeb = new Delegua.DeleguaWeb("", mostrarResultadoExecutar);
 
+let versaoResultado = 0;
+
 const limparResultadoEditor = function () {
+    versaoResultado++;
     resultadoEditorDiv.innerHTML = "";
+    tempoExecucaoDiv.textContent = "";
     limparResultadosTestes();
     limparVisualizacaoArvoreBinaria();
 };
@@ -393,6 +398,7 @@ const executarTradutor = async function () {
 }
 
 const executarCodigo = async function () {
+    const versaoExecucao = versaoResultado;
     try {
         const editor = Monaco?.editor.getEditors()[0];
         const modelo = Monaco.editor.getModels()[0];
@@ -413,7 +419,16 @@ const executarCodigo = async function () {
             mapearAvisos(errosAnaliseSemantica);
         }
 
-        const respostaInterpretador = await deleguaWeb.executar({ retornoLexador, retornoAvaliadorSintatico });
+        const inicioExecucao = performance.now();
+        let respostaInterpretador;
+        try {
+            respostaInterpretador = await deleguaWeb.executar({ retornoLexador, retornoAvaliadorSintatico });
+        } finally {
+            const tempoMs = performance.now() - inicioExecucao;
+            if (versaoExecucao === versaoResultado && retornoLexador.erros.length === 0) {
+                tempoExecucaoDiv.textContent = `Tempo de execução: ${tempoMs.toFixed(2)} ms`;
+            }
+        }
         mostrarResultadosTestes(deleguaWeb.obterResultadosTestes());
         mostrarVisualizacaoArvoreBinaria();
         const errosInterpretacao = respostaInterpretador.erros;
