@@ -289,44 +289,49 @@
   dependencies:
     "@brazilian-utils/brazilian-utils" "^2.3.0"
 
-"@designliquido/delegua-criptografia@^0.3.3":
-  version "0.3.3"
-  resolved "https://registry.npmjs.org/@designliquido/delegua-criptografia/-/delegua-criptografia-0.3.3.tgz"
-  integrity sha512-eIOZT+/MRJFDWru/yJHmxXyjNfMQ2tff6ioapb5YR/LmYdoa5ELtueVhFzpXEgPLksCLLjrntNPFFhXe5g2KXQ==
+"@designliquido/delegua-criptografia@^0.4.0":
+  version "0.4.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-criptografia/-/delegua-criptografia-0.4.0.tgz#10969dfc631eccc64ea9948aa8b6fb327525c3af"
+  integrity sha512-+OZw/vmXwdytLn3p93zjoHgdcY4zp1N/BcmFu0HeqIEbE2dOHzlP+PWFPAb+RQdNn1vUkCdmkdfIditPHXwXBA==
 
-"@designliquido/delegua-estatistica@^0.1.0":
-  version "0.1.0"
-  resolved "https://registry.npmjs.org/@designliquido/delegua-estatistica/-/delegua-estatistica-0.1.0.tgz"
-  integrity sha512-49xbDV9PQFFkiQOGhMGC2n4iNZG/qeCfMsN+HC+RFOnrZhzvthKVnhRFKs2SNg1f8lyRDI0eXLk5az+UigNMcw==
+"@designliquido/delegua-estatistica@^0.1.2":
+  version "0.1.2"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-estatistica/-/delegua-estatistica-0.1.2.tgz#9a32bca11127c434ade71cb4f9bdffbc62fab3b4"
+  integrity sha512-otMH+2B6nsaN2iOIuGR23tmsnhxJe6AGtA0S5pAOdAVxOuDP3Z77lX0pm4xOdpWT5bmvm9PgwazuC9AkkJDGFg==
   dependencies:
-    "@designliquido/delegua-matematica" "^0.3.0"
+    "@designliquido/delegua-matematica" "^0.4.0"
 
-"@designliquido/delegua-fisica@^0.1.0":
-  version "0.1.0"
-  resolved "https://registry.npmjs.org/@designliquido/delegua-fisica/-/delegua-fisica-0.1.0.tgz"
-  integrity sha512-7wMUG2JK/V0SQz7Vo3dYxohH30vPwOJXA+NoN9tYU5ECdjv2mIJc72ELjcI+OJtwczHOXyfhTmHIFOgDJ9DZGw==
+"@designliquido/delegua-fisica@^0.1.1":
+  version "0.1.1"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-fisica/-/delegua-fisica-0.1.1.tgz#13a71ecb7154e66a9b43c0ed24e3b76b08897d9d"
+  integrity sha512-9k87B13cM2QXAHznPn1xopAoOvSe03Ju0X5vgM2nryk5YWLAKfA1LivJozLrVUQmnJehL+Nmfh4zXBBAJgXDLg==
 
-"@designliquido/delegua-json@^0.2.1":
-  version "0.2.1"
-  resolved "https://registry.yarnpkg.com/@designliquido/delegua-json/-/delegua-json-0.2.1.tgz#57c2e9dc45525ebdf1b4ee6038b11b6a18d3181c"
-  integrity sha512-Ym+Tw98Pll84TNSrEnQrFZC0PcKos66qnrEqwUDDxP/6cdnbu2bvTW05wVLXWBZPVUutCld8Qt1RhzJWLr1kVQ==
+"@designliquido/delegua-json@^0.4.0":
+  version "0.4.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-json/-/delegua-json-0.4.0.tgz#e68b31f6f2ec8a75bd11bf1fc3f28801c8ffc195"
+  integrity sha512-c1HwTJ46fQhbqnRPjZQ+e2g8wGkY5uQbK1x0AUtdFjVGnKfzEy0KgFZAtbqgiPdcnW5Xd2xFIQNp2LsrpeXIUA==
 
-"@designliquido/delegua-matematica@^0.3.0":
-  version "0.3.0"
-  resolved "https://registry.npmjs.org/@designliquido/delegua-matematica/-/delegua-matematica-0.3.0.tgz"
-  integrity sha512-UD276/tKuWuqky0FfwuI+QJ5M+nUpnGq9QWjqmqPJikXfhUjePpTR5bBz/Ni+6WfBtgW9FShJ4T9GH96jKYuGw==
+"@designliquido/delegua-matematica@^0.4.0":
+  version "0.4.1"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-matematica/-/delegua-matematica-0.4.1.tgz#08d7d8b32b1b94ae262c8f39f838802227969cb8"
+  integrity sha512-b2ZsV6xc0/LuS1ZgW+UbQyO6AQKC9CB7CHnTvLlZazDww0eBXkByZSmn+KYrGEJYs+q9KdOH9RkkFwHiE9JOaw==
 
-"@designliquido/delegua-tempo@^1.0.1":
-  version "1.1.0"
-  resolved "https://registry.npmjs.org/@designliquido/delegua-tempo/-/delegua-tempo-1.1.0.tgz"
-  integrity sha512-oEVYE1DpSD6lbEXwGhkPSgsqoOhayMx7WmFnr8armWlOvOjbEixqGWAN9ZISJp2MP3/HrMCrYQclnI08t55lDg==
+"@designliquido/delegua-matematica@^0.5.0":
+  version "0.5.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-matematica/-/delegua-matematica-0.5.0.tgz#5c80f9576c49abcfce742f81db4725c9e6041ee9"
+  integrity sha512-g6Q1rzVdKThaZjy2HPrAW36VC/EHglnW4yVzB0H8k/l1PjRDOm5GYjfT2tpJ4GahFZx1zDI+Ae+uN2n/dKXJzg==
+
+"@designliquido/delegua-tempo@^1.3.0":
+  version "1.3.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua-tempo/-/delegua-tempo-1.3.0.tgz#55bd7d255c1f433c43c4a0be07fbb86305bba0d6"
+  integrity sha512-+RB9KIKDPmNXDbCKJs1GnFyzXIG/QiXeYXmcRhkeMSMCNMhTQcLhqhsJjTwXMm0iqyXHrnsddP6rBYTT36TbkQ==
   dependencies:
     dayjs "^1.11.13"
 
-"@designliquido/delegua@^1.29.1":
-  version "1.29.1"
-  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.29.1.tgz#81bb45a3f40fdd53df07f06b1e45a7b4d8d90bfe"
-  integrity sha512-swMaxOqQs2qZGJ82rfzph7MK2ad9OwQBamlsL+YfZN5tZNdBqxK2R+z4dwWHjr/xQ5riHUZ5EEZCxYCQJwTI7w==
+"@designliquido/delegua@^1.30.0":
+  version "1.30.0"
+  resolved "https://registry.yarnpkg.com/@designliquido/delegua/-/delegua-1.30.0.tgz#856fd044b0af10c3cd3004d9e8d41cb6aa4c5efb"
+  integrity sha512-quim6xyY17oxTS2Rl4GznIaxzkPaok/c++aAq+bmMMplhbSucc1d36VdZCUOWz1pOMc2072H0wniMsG/GKypvg==
   dependencies:
     antlr4ts "^0.5.0-alpha.4"
     browser-process-hrtime "^1.0.0"
