@@ -10,6 +10,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const resultadoEditorDiv = document.getElementById("resultadoEditor");
+const tempoExecucaoDiv = document.getElementById("tempoExecucao");
 const resultadosTestesDiv = document.getElementById("resultadosTestes");
 const visualizacaoArvoreBinariaDiv = document.getElementById("visualizacaoArvoreBinaria");
 const botaoTraduzir = document.getElementById("botaoTraduzir");
@@ -256,8 +257,11 @@ const mostrarResultadosTestes = function (resultados) {
     resultadosTestesDiv.hidden = false;
 };
 const deleguaWeb = new Delegua.DeleguaWeb("", mostrarResultadoExecutar);
+let versaoResultado = 0;
 const limparResultadoEditor = function () {
+    versaoResultado++;
     resultadoEditorDiv.innerHTML = "";
+    tempoExecucaoDiv.textContent = "";
     limparResultadosTestes();
     limparVisualizacaoArvoreBinaria();
 };
@@ -332,6 +336,7 @@ const executarTradutor = function () {
 };
 const executarCodigo = function () {
     return __awaiter(this, void 0, void 0, function* () {
+        const versaoExecucao = versaoResultado;
         try {
             const editor = Monaco === null || Monaco === void 0 ? void 0 : Monaco.editor.getEditors()[0];
             const modelo = Monaco.editor.getModels()[0];
@@ -347,7 +352,17 @@ const executarCodigo = function () {
             if (errosAnaliseSemantica === null || errosAnaliseSemantica === void 0 ? void 0 : errosAnaliseSemantica.length) {
                 mapearAvisos(errosAnaliseSemantica);
             }
-            const respostaInterpretador = yield deleguaWeb.executar({ retornoLexador, retornoAvaliadorSintatico });
+            const inicioExecucao = performance.now();
+            let respostaInterpretador;
+            try {
+                respostaInterpretador = yield deleguaWeb.executar({ retornoLexador, retornoAvaliadorSintatico });
+            }
+            finally {
+                const tempoMs = performance.now() - inicioExecucao;
+                if (versaoExecucao === versaoResultado && retornoLexador.erros.length === 0) {
+                    tempoExecucaoDiv.textContent = `Tempo de execução: ${tempoMs.toFixed(2)} ms`;
+                }
+            }
             mostrarResultadosTestes(deleguaWeb.obterResultadosTestes());
             mostrarVisualizacaoArvoreBinaria();
             const errosInterpretacao = respostaInterpretador.erros;

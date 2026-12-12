@@ -68,7 +68,7 @@ class AnalisadorSemanticoWeb extends analisador_semantico_1.AnalisadorSemantico 
 }
 exports.AnalisadorSemanticoWeb = AnalisadorSemanticoWeb;
 
-},{"@designliquido/delegua/analisador-semantico":47}],2:[function(require,module,exports){
+},{"@designliquido/delegua/analisador-semantico":61}],2:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DocumentacaoModuloGrupo = exports.DocumentacaoModuloTeste = exports.DocumentacaoModuloAfirmar = void 0;
@@ -573,7 +573,7 @@ class DeleguaWeb {
 }
 exports.DeleguaWeb = DeleguaWeb;
 
-},{"./analisador-semantico-web":1,"./documentacao-testes":2,"./interpretador-web":4,"./resultados-testes":5,"./visualizacao-arvore-binaria":6,"@designliquido/delegua-brasil":8,"@designliquido/delegua-brasil/delegua-modulo":7,"@designliquido/delegua-criptografia":16,"@designliquido/delegua-criptografia/delegua-modulo":13,"@designliquido/delegua-estatistica":23,"@designliquido/delegua-fisica":25,"@designliquido/delegua-json":26,"@designliquido/delegua-matematica":34,"@designliquido/delegua-tempo":39,"@designliquido/delegua-tempo/objeto-data":40,"@designliquido/delegua/avaliador-sintatico":63,"@designliquido/delegua/bibliotecas/testes/registro-testes":79,"@designliquido/delegua/estilizador/estilizador-delegua":173,"@designliquido/delegua/estilizador/quebrador-linha":175,"@designliquido/delegua/estilizador/regras/regra-convencao-nomenclatura":177,"@designliquido/delegua/estilizador/regras/regra-fortalecer-tipos":179,"@designliquido/delegua/estilizador/regras/regra-paradigma-consistente":180,"@designliquido/delegua/formatadores/formatador-delegua":188,"@designliquido/delegua/informacao-elemento-sintatico":194,"@designliquido/delegua/interpretador/estruturas":259,"@designliquido/delegua/lexador":288,"@designliquido/delegua/tipos-de-simbolos/delegua":303,"@designliquido/delegua/tradutores":311}],4:[function(require,module,exports){
+},{"./analisador-semantico-web":1,"./documentacao-testes":2,"./interpretador-web":4,"./resultados-testes":5,"./visualizacao-arvore-binaria":6,"@designliquido/delegua-brasil":8,"@designliquido/delegua-brasil/delegua-modulo":7,"@designliquido/delegua-criptografia":16,"@designliquido/delegua-criptografia/delegua-modulo":13,"@designliquido/delegua-estatistica":23,"@designliquido/delegua-fisica":37,"@designliquido/delegua-json":39,"@designliquido/delegua-matematica":47,"@designliquido/delegua-tempo":53,"@designliquido/delegua-tempo/objeto-data":54,"@designliquido/delegua/avaliador-sintatico":77,"@designliquido/delegua/bibliotecas/testes/registro-testes":93,"@designliquido/delegua/estilizador/estilizador-delegua":188,"@designliquido/delegua/estilizador/quebrador-linha":190,"@designliquido/delegua/estilizador/regras/regra-convencao-nomenclatura":192,"@designliquido/delegua/estilizador/regras/regra-fortalecer-tipos":194,"@designliquido/delegua/estilizador/regras/regra-paradigma-consistente":195,"@designliquido/delegua/formatadores/formatador-delegua":203,"@designliquido/delegua/informacao-elemento-sintatico":209,"@designliquido/delegua/interpretador/estruturas":277,"@designliquido/delegua/lexador":312,"@designliquido/delegua/tipos-de-simbolos/delegua":327,"@designliquido/delegua/tradutores":335}],4:[function(require,module,exports){
 "use strict";
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
@@ -652,7 +652,7 @@ class InterpretadorWeb extends delegua_1.Interpretador {
 }
 exports.InterpretadorWeb = InterpretadorWeb;
 
-},{"@designliquido/delegua":192,"@designliquido/delegua/excecoes":183}],5:[function(require,module,exports){
+},{"@designliquido/delegua":207,"@designliquido/delegua/excecoes":198}],5:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.resumirResultadosTestes = resumirResultadosTestes;
@@ -6912,82 +6912,145 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.criptografarAes256 = criptografarAes256;
 exports.descriptografarAes256 = descriptografarAes256;
 const comum_1 = require("./comum");
-/**
- * Criptografa um texto usando AES-256-GCM (mais seguro que CBC).
- * @param texto Texto a ser criptografado
- * @param chave Chave de criptografia (deve ter 32 caracteres para AES-256)
- * @param vetorInicializacao Vetor de inicialização (IV) com 12 bytes. Se não fornecido, será gerado automaticamente.
- * @returns Objeto contendo o texto criptografado em Base64 e o IV usado
+/*
+ * AES-256-GCM com a interface da realização llvm: `criptografarAes256(texto, chave, iv)` retorna
+ * texto em hexadecimal (dados cifrados seguidos da etiqueta de autenticação de 16 bytes). A chave
+ * AES é o SHA-256 de `chave`, e o nonce de 12 bytes, os primeiros 12 bytes do MD5 de `iv` (zeros
+ * se `iv` for vazio). Assim, o que uma realização cifra, a outra decifra.
+ *
+ * A forma anterior do node continua aceita: `criptografarAes256(texto, chave)` (sem `iv`) retorna
+ * `{ textoCriptografado, iv }`, com dados em Base64 e IV aleatório em hexadecimal, e
+ * `descriptografarAes256` também decifra esse formato.
  */
-async function criptografarAes256(interpretador, texto, chave, vetorInicializacao) {
+function hexParaBytes(hex) {
+    if (hex.length % 2 !== 0 || !/^[0-9a-fA-F]*$/.test(hex))
+        return null;
+    return new Uint8Array((hex.match(/.{2}/g) || []).map((byte) => parseInt(byte, 16)));
+}
+/** Chave e nonce da realização llvm (SHA-256 da chave; 12 primeiros bytes do MD5 do `iv`). */
+function chaveENonceLlvm(chave, iv) {
+    const nonce = iv ? comum_1.nodeCrypto.createHash('md5').update(iv, 'utf8').digest().subarray(0, 12) : Buffer.alloc(12);
+    return { chave: comum_1.nodeCrypto.createHash('sha256').update(chave, 'utf8').digest(), nonce };
+}
+function cifrarLlvm(texto, chave, iv) {
+    const { chave: chaveAes, nonce } = chaveENonceLlvm(chave, iv);
+    const cifra = comum_1.nodeCrypto.createCipheriv('aes-256-gcm', chaveAes, nonce);
+    const dados = Buffer.concat([cifra.update(texto, 'utf8'), cifra.final()]);
+    return Buffer.concat([dados, cifra.getAuthTag()]).toString('hex');
+}
+function decifrarLlvm(textoCriptografado, chave, iv) {
+    const bytes = hexParaBytes(textoCriptografado);
+    if (!bytes || bytes.length < 16)
+        return null;
+    try {
+        const { chave: chaveAes, nonce } = chaveENonceLlvm(chave, iv);
+        const decifra = comum_1.nodeCrypto.createDecipheriv('aes-256-gcm', chaveAes, nonce);
+        decifra.setAuthTag(Buffer.from(bytes.subarray(bytes.length - 16)));
+        return decifra.update(Buffer.from(bytes.subarray(0, bytes.length - 16)), undefined, 'utf8') + decifra.final('utf8');
+    }
+    catch {
+        return null;
+    }
+}
+/** Formato anterior do node: chave com até 32 caracteres, completada com zeros; IV em hexadecimal; dados em Base64. */
+function decifrarFormatoAnterior(textoCriptografado, chave, ivHex) {
+    try {
+        const chaveBuffer = Buffer.alloc(32);
+        chaveBuffer.write(chave.slice(0, 32));
+        const combinado = Buffer.from(textoCriptografado, 'base64');
+        const decifra = comum_1.nodeCrypto.createDecipheriv('aes-256-gcm', chaveBuffer, Buffer.from(ivHex, 'hex'));
+        decifra.setAuthTag(combinado.subarray(combinado.length - 16));
+        return decifra.update(combinado.subarray(0, combinado.length - 16), undefined, 'utf8') + decifra.final('utf8');
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * Criptografa um texto usando AES-256-GCM.
+ * @param texto Texto a ser criptografado.
+ * @param chave Texto do qual a chave AES é derivada.
+ * @param iv Texto do qual o vetor de inicialização é derivado. Sem ele (chamada com dois
+ *           argumentos), vale a forma anterior do node, com IV aleatório.
+ * @returns Texto em hexadecimal; na forma anterior, `{ textoCriptografado, iv }`.
+ */
+async function criptografarAes256(interpretador, texto, chave, iv) {
+    if (iv === undefined || iv instanceof Uint8Array) {
+        return criptografarAes256FormatoAnterior(texto, chave, iv);
+    }
+    if (comum_1.noNode && comum_1.nodeCrypto) {
+        return cifrarLlvm(texto, chave, iv);
+    }
+    if (comum_1.noNavegador && crypto.subtle) {
+        const chaveAes = await crypto.subtle.digest('SHA-256', (0, comum_1.stringToBuffer)(chave));
+        const nonce = iv ? await md5Navegador(iv) : new Uint8Array(12);
+        const chaveCripto = await crypto.subtle.importKey('raw', chaveAes, { name: 'AES-GCM' }, false, ['encrypt']);
+        const cifrado = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, chaveCripto, (0, comum_1.stringToBuffer)(texto));
+        return (0, comum_1.bufferToHex)(cifrado);
+    }
+    throw new Error('Criptografia AES-256 não disponível neste ambiente');
+}
+/** A Web Crypto não tem MD5: sem ela, o `iv` não pode ser derivado como na realização llvm. */
+async function md5Navegador(_iv) {
+    throw new Error('Criptografia AES-256 com vetor de inicialização (MD5) não disponível neste ambiente');
+}
+async function criptografarAes256FormatoAnterior(texto, chave, vetorInicializacao) {
     if (comum_1.noNode && comum_1.nodeCrypto) {
         const chaveBuffer = Buffer.alloc(32);
         chaveBuffer.write(chave.slice(0, 32));
         const iv = vetorInicializacao || comum_1.nodeCrypto.randomBytes(12);
-        const cipher = comum_1.nodeCrypto.createCipheriv('aes-256-gcm', chaveBuffer, iv);
-        let encrypted = cipher.update(texto, 'utf8');
-        encrypted = Buffer.concat([encrypted, cipher.final()]);
-        const authTag = cipher.getAuthTag();
-        // Combina dados criptografados + authTag (igual aos navegadores)
-        const combined = Buffer.concat([encrypted, authTag]);
+        const cifra = comum_1.nodeCrypto.createCipheriv('aes-256-gcm', chaveBuffer, iv);
+        const dados = Buffer.concat([cifra.update(texto, 'utf8'), cifra.final()]);
         return {
-            textoCriptografado: combined.toString('base64'),
-            iv: Buffer.from(iv).toString('hex')
+            textoCriptografado: Buffer.concat([dados, cifra.getAuthTag()]).toString('base64'),
+            iv: Buffer.from(iv).toString('hex'),
         };
     }
     if (comum_1.noNavegador && crypto.subtle) {
         const chaveBuffer = (0, comum_1.stringToBuffer)(chave.slice(0, 32).padEnd(32, '0'));
-        const cryptoKey = await crypto.subtle.importKey('raw', chaveBuffer, { name: 'AES-GCM' }, false, ['encrypt']);
+        const chaveCripto = await crypto.subtle.importKey('raw', chaveBuffer, { name: 'AES-GCM' }, false, ['encrypt']);
         const iv = vetorInicializacao || crypto.getRandomValues(new Uint8Array(12));
-        const textoBuffer = (0, comum_1.stringToBuffer)(texto);
-        const criptografado = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, cryptoKey, textoBuffer);
-        const criptografadoBase64 = btoa(String.fromCharCode(...new Uint8Array(criptografado)));
+        const cifrado = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, chaveCripto, (0, comum_1.stringToBuffer)(texto));
         return {
-            textoCriptografado: criptografadoBase64,
-            iv: (0, comum_1.bufferToHex)(iv)
+            textoCriptografado: btoa(String.fromCharCode(...new Uint8Array(cifrado))),
+            iv: (0, comum_1.bufferToHex)(iv),
         };
     }
     throw new Error('Criptografia AES-256 não disponível neste ambiente');
 }
 /**
- * Descriptografa um texto usando AES-256-GCM.
- * @param textoCriptografado Texto criptografado em Base64
- * @param chave Chave de descriptografia (deve ter 32 caracteres)
- * @param iv Vetor de inicialização em formato hexadecimal
- * @returns Texto descriptografado
+ * Descriptografa um texto criptografado com AES-256-GCM: o resultado hexadecimal de
+ * `criptografarAes256(texto, chave, iv)`, como na realização llvm, ou o `textoCriptografado`
+ * (Base64) da forma anterior, com o `iv` (hexadecimal) que ela retornou.
+ * @returns O texto, ou `nulo` se não puder ser decifrado com a chave e o `iv` informados.
  */
 async function descriptografarAes256(interpretador, textoCriptografado, chave, iv) {
-    const textoCriptografadoResolvido = interpretador.resolverValor(textoCriptografado);
-    const chaveResolvida = interpretador.resolverValor(chave);
-    const ivResolvido = interpretador.resolverValor(iv);
+    const resolver = (valor) => (interpretador?.resolverValor ? interpretador.resolverValor(valor) : valor);
+    const textoResolvido = resolver(textoCriptografado);
+    const chaveResolvida = resolver(chave);
+    const ivResolvido = resolver(iv) ?? null;
     if (comum_1.noNode && comum_1.nodeCrypto) {
-        const chaveBuffer = Buffer.alloc(32);
-        chaveBuffer.write(chaveResolvida.slice(0, 32));
-        const ivBuffer = Buffer.from(ivResolvido, 'hex');
-        // O textoCriptografado contém: dados + authTag (últimos 16 bytes)
-        const combined = Buffer.from(textoCriptografadoResolvido, 'base64');
-        const authTagLength = 16;
-        const dados = combined.slice(0, combined.length - authTagLength);
-        const authTag = combined.slice(combined.length - authTagLength);
-        const decipher = comum_1.nodeCrypto.createDecipheriv('aes-256-gcm', chaveBuffer, ivBuffer);
-        decipher.setAuthTag(authTag);
-        let descriptografado = decipher.update(dados, undefined, 'utf8');
-        descriptografado += decipher.final('utf8');
-        return descriptografado;
+        // O GCM autentica os dados: decifrar no formato errado falha, e o outro é tentado.
+        return (decifrarLlvm(textoResolvido, chaveResolvida, ivResolvido) ??
+            (ivResolvido ? decifrarFormatoAnterior(textoResolvido, chaveResolvida, ivResolvido) : null));
     }
     if (comum_1.noNavegador && crypto.subtle) {
-        const chaveBuffer = (0, comum_1.stringToBuffer)(chaveResolvida.slice(0, 32).padEnd(32, '0'));
-        const cryptoKey = await crypto.subtle.importKey('raw', chaveBuffer, { name: 'AES-GCM' }, false, ['decrypt']);
-        const ivBuffer = new Uint8Array(ivResolvido.match(/.{2}/g).map(byte => parseInt(byte, 16)));
-        const criptografadoBuffer = Uint8Array.from(atob(textoCriptografadoResolvido), c => c.charCodeAt(0));
-        const descriptografado = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBuffer }, cryptoKey, criptografadoBuffer.buffer);
-        return (0, comum_1.bufferToString)(descriptografado);
+        try {
+            const chaveBuffer = (0, comum_1.stringToBuffer)(chaveResolvida.slice(0, 32).padEnd(32, '0'));
+            const chaveCripto = await crypto.subtle.importKey('raw', chaveBuffer, { name: 'AES-GCM' }, false, ['decrypt']);
+            const ivBuffer = hexParaBytes(ivResolvido ?? '') ?? new Uint8Array(12);
+            const cifrado = Uint8Array.from(atob(textoResolvido), (c) => c.charCodeAt(0));
+            return (0, comum_1.bufferToString)(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: ivBuffer }, chaveCripto, cifrado.buffer));
+        }
+        catch {
+            return null;
+        }
     }
     throw new Error('Descriptografia AES-256 não disponível neste ambiente');
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"./comum":12,"buffer":542}],10:[function(require,module,exports){
+},{"./comum":12,"buffer":565}],10:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.gerarBytesAleatorios = gerarBytesAleatorios;
@@ -6995,11 +7058,20 @@ exports.gerarTextoAleatorio = gerarTextoAleatorio;
 exports.gerarUuid = gerarUuid;
 const comum_1 = require("./comum");
 /**
- * Gera bytes aleatórios criptograficamente seguros.
- * @param tamanho Número de bytes a serem gerados
- * @returns Array de bytes aleatórios
+ * Gera bytes aleatórios criptograficamente seguros, em texto hexadecimal, como na realização llvm.
+ * @param tamanho Número de bytes a serem gerados (o resultado terá o dobro de caracteres)
+ * @returns Texto hexadecimal aleatório
  */
 function gerarBytesAleatorios(interpretador, tamanho) {
+    return bytesParaHex(bytesAleatorios(tamanho));
+}
+function bytesParaHex(bytes) {
+    return Array.from(bytes)
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+}
+/** Bytes aleatórios criptograficamente seguros. */
+function bytesAleatorios(tamanho) {
     if (comum_1.noNode && comum_1.nodeCrypto) {
         return new Uint8Array(comum_1.nodeCrypto.randomBytes(tamanho));
     }
@@ -7016,10 +7088,7 @@ function gerarBytesAleatorios(interpretador, tamanho) {
  * @returns String hexadecimal aleatória
  */
 function gerarTextoAleatorio(interpretador, tamanho) {
-    const bytes = gerarBytesAleatorios(interpretador, tamanho);
-    return Array.from(bytes)
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
+    return bytesParaHex(bytesAleatorios(tamanho));
 }
 /**
  * Gera um UUID (Universally Unique Identifier) versão 4.
@@ -7033,7 +7102,7 @@ function gerarUuid() {
         return crypto.randomUUID();
     }
     // Fallback: gera UUID v4 manualmente
-    const bytes = gerarBytesAleatorios(null, 16);
+    const bytes = bytesAleatorios(16);
     bytes[6] = (bytes[6] & 0x0f) | 0x40; // Versão 4
     bytes[8] = (bytes[8] & 0x3f) | 0x80; // Variante RFC4122
     const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -7077,7 +7146,7 @@ function decodificarBase64(interpretador, textoBase64) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"./comum":12,"buffer":542}],12:[function(require,module,exports){
+},{"./comum":12,"buffer":565}],12:[function(require,module,exports){
 (function (process){(function (){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -7121,7 +7190,7 @@ function bufferToString(buffer) {
 }
 
 }).call(this)}).call(this,require('_process'))
-},{"_process":677,"crypto":558}],13:[function(require,module,exports){
+},{"_process":699,"crypto":581}],13:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DeleguaModuloCriptografia = void 0;
@@ -7227,23 +7296,23 @@ exports.DeleguaModuloCriptografia = {
         exemploCodigo: 'criptografia.hmacSha512("mensagem", "chave-secreta")'
     },
     gerarBytesAleatorios: {
-        tipoRetorno: 'bytes',
+        tipoRetorno: 'texto',
         funcao: aleatorios_1.gerarBytesAleatorios,
-        argumentos: [{ nome: 'tamanho', tipo: 'numero' }],
+        argumentos: [{ nome: 'tamanho', tipo: 'inteiro' }],
         documentacao: `# \`criptografia.gerarBytesAleatorios(tamanho)\`\n\n` +
-            'Gera bytes aleatórios criptograficamente seguros.\n' +
+            'Gera bytes aleatórios criptograficamente seguros, em texto hexadecimal (o dobro de caracteres).\n' +
             '\n\n ## Exemplo de Código\n' +
             '\n\n```delegua\n' +
             'var criptografia = importar("criptografia")\n' +
             'var bytes = criptografia.gerarBytesAleatorios(16)\n' +
-            `escreva(bytes) // Gera 16 bytes aleatórios\n` +
+            `escreva(bytes) // 16 bytes aleatórios, em 32 caracteres hexadecimais\n` +
             '```\n',
         exemploCodigo: 'criptografia.gerarBytesAleatorios(16)'
     },
     gerarTextoAleatorio: {
         tipoRetorno: 'texto',
         funcao: aleatorios_1.gerarTextoAleatorio,
-        argumentos: [{ nome: 'tamanho', tipo: 'numero' }],
+        argumentos: [{ nome: 'tamanho', tipo: 'inteiro' }],
         documentacao: `# \`criptografia.gerarTextoAleatorio(tamanho)\`\n\n` +
             'Gera uma string aleatória em formato hexadecimal.\n' +
             '\n\n ## Exemplo de Código\n' +
@@ -7298,25 +7367,31 @@ exports.DeleguaModuloCriptografia = {
         exemploCodigo: 'criptografia.decodificarBase64("VGV4dG8gY29kaWZpY2Fkbw==")'
     },
     criptografarAes256: {
-        tipoRetorno: 'dicionário',
+        // Chamada com dois argumentos: forma anterior do node, que retorna um dicionário.
+        tipoRetorno: 'qualquer',
+        tipoRetornoPublicado: 'texto',
         funcao: aes_1.criptografarAes256,
         argumentos: [
             { nome: 'texto', tipo: 'texto' },
             { nome: 'chave', tipo: 'texto' }
         ],
-        documentacao: `# \`criptografia.criptografarAes256(texto, chave)\`\n\n` +
-            'Criptografa um texto usando AES-256-GCM (modo autenticado).\n' + // Changed: CBC → GCM
-            'O authTag é automaticamente incluído no resultado para garantir segurança em ambos os ambientes.\n\n' + // Added
+        argumentosPublicados: [
+            { nome: 'texto', tipo: 'texto' },
+            { nome: 'chave', tipo: 'texto' },
+            { nome: 'iv', tipo: 'texto' }
+        ],
+        documentacao: `# \`criptografia.criptografarAes256(texto, chave, iv)\`\n\n` +
+            'Criptografa um texto usando AES-256-GCM (modo autenticado), como na realização llvm.\n' +
+            'A chave AES é o SHA-256 de `chave`, e o vetor de inicialização, os 12 primeiros bytes do MD5 de `iv`.\n' +
+            'Retorna os dados cifrados seguidos da etiqueta de autenticação, em hexadecimal.\n\n' +
+            'Sem `iv`, vale a forma anterior do node: o resultado é um dicionário com `textoCriptografado` (Base64) e `iv` (hexadecimal, aleatório).\n' +
             '\n\n ## Exemplo de Código\n' +
             '\n\n```delegua\n' +
             'var criptografia = importar("criptografia")\n' +
-            'var texto = "Mensagem secreta"\n' +
-            'var chave = "minha-chave-super-secreta-aqui!" // 32 caracteres\n' +
-            `var resultado = criptografia.criptografarAes256(texto, chave)\n` +
-            `escreva(resultado.textoCriptografado) // Texto criptografado (com authTag embutido)\n` + // Changed
-            `escreva(resultado.iv) // Vetor de inicialização\n` +
+            'var cifrado = criptografia.criptografarAes256("Mensagem secreta", "minha-chave", "meu-iv")\n' +
+            `escreva(cifrado) // Texto hexadecimal\n` +
             '```\n',
-        exemploCodigo: 'criptografia.criptografarAes256("Mensagem secreta", "chave-de-32-caracteres-exatos!")'
+        exemploCodigo: 'criptografia.criptografarAes256("Mensagem secreta", "minha-chave", "meu-iv")'
     },
     descriptografarAes256: {
         tipoRetorno: 'texto',
@@ -7327,21 +7402,14 @@ exports.DeleguaModuloCriptografia = {
             { nome: 'iv', tipo: 'texto' }
         ],
         documentacao: `# \`criptografia.descriptografarAes256(textoCriptografado, chave, iv)\`\n\n` +
-            'Descriptografa um texto criptografado com AES-256-GCM.\n' + // Changed: CBC → GCM
-            'O authTag é automaticamente extraído do texto criptografado - não é necessário passá-lo separadamente.\n' + // Added
-            'API unificada: funciona identicamente em Node.js e navegadores.\n\n' + // Added
+            'Descriptografa um texto criptografado com AES-256-GCM por `criptografarAes256(texto, chave, iv)`,\n' +
+            'com a mesma chave e o mesmo `iv`. Retorna `nulo` se o texto não puder ser decifrado.\n' +
+            'Também decifra a forma anterior do node: `textoCriptografado` e `iv` do dicionário que ela retornava.\n\n' +
             '\n\n ## Exemplo de Código\n' +
             '\n\n```delegua\n' +
             'var criptografia = importar("criptografia")\n' +
-            'var chave = "minha-chave-super-secreta-aqui!"\n' +
-            'var resultado = criptografia.criptografarAes256("Mensagem secreta", chave)\n' +
-            '\n' + // Added line break for clarity
-            '// Descriptografar - mesma API em Node.js e navegador!\n' + // Added
-            `var descriptografado = criptografia.descriptografarAes256(\n` + // Changed: multiline
-            `    resultado.textoCriptografado,\n` +
-            `    chave,\n` +
-            `    resultado.iv\n` +
-            `)\n` +
+            'var cifrado = criptografia.criptografarAes256("Mensagem secreta", "minha-chave", "meu-iv")\n' +
+            `var descriptografado = criptografia.descriptografarAes256(cifrado, "minha-chave", "meu-iv")\n` +
             `escreva(descriptografado) // "Mensagem secreta"\n` +
             '```\n',
         exemploCodigo: 'criptografia.descriptografarAes256(textoCriptografado, chave, iv)'
@@ -7349,7 +7417,7 @@ exports.DeleguaModuloCriptografia = {
     gerarParChavesRsa: {
         tipoRetorno: 'dicionário',
         funcao: rsa_1.gerarParChavesRsa,
-        argumentos: [{ nome: 'tamanhoChave', tipo: 'numero' }],
+        argumentos: [{ nome: 'tamanhoChave', tipo: 'inteiro' }],
         documentacao: `# \`criptografia.gerarParChavesRsa(tamanhoChave)\`\n\n` +
             'Gera um par de chaves RSA (pública e privada).\n' +
             '\n\n ## Exemplo de Código\n' +
@@ -7364,7 +7432,7 @@ exports.DeleguaModuloCriptografia = {
     gerarParChavesRsaAssinatura: {
         tipoRetorno: 'dicionário',
         funcao: rsa_1.gerarParChavesRsaAssinatura,
-        argumentos: [{ nome: 'tamanhoModulo', tipo: 'numero' }],
+        argumentos: [{ nome: 'tamanhoModulo', tipo: 'inteiro' }],
         documentacao: `# \`criptografia.gerarParChavesRsaAssinatura(tamanhoModulo)\`\n\n` +
             'Gera um par de chaves RSA (pública e privada) para assinatura digital.\n' +
             '\n\n ## Exemplo de Código\n' +
@@ -7376,6 +7444,39 @@ exports.DeleguaModuloCriptografia = {
             `escreva(valida) // verdadeiro\n` +
             '```\n',
         exemploCodigo: 'criptografia.gerarParChavesRsa(2048)'
+    },
+    gerarChavePrivadaRsa: {
+        tipoRetorno: 'texto',
+        funcao: rsa_1.gerarChavePrivadaRsa,
+        argumentos: [{ nome: 'bits', tipo: 'inteiro' }],
+        documentacao: `# \`criptografia.gerarChavePrivadaRsa(bits)\`\n\n` +
+            'Gera uma chave privada RSA com o número de bits informado, em formato PEM.\n' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\n' +
+            'var criptografia = importar("criptografia")\n' +
+            'var privada = criptografia.gerarChavePrivadaRsa(2048)\n' +
+            'var publica = criptografia.derivarChavePublicaRsa(privada)\n' +
+            '```\n',
+        exemploCodigo: 'criptografia.gerarChavePrivadaRsa(2048)'
+    },
+    derivarChavePublicaRsa: {
+        tipoRetorno: 'texto',
+        funcao: rsa_1.derivarChavePublicaRsa,
+        argumentos: [{ nome: 'chavePrivada', tipo: 'texto' }],
+        documentacao: `# \`criptografia.derivarChavePublicaRsa(chavePrivada)\`\n\n` +
+            'Chave pública RSA (PEM) correspondente à chave privada.\n',
+        exemploCodigo: 'criptografia.derivarChavePublicaRsa(chavePrivada)'
+    },
+    descriptografarRsa: {
+        tipoRetorno: 'texto',
+        funcao: rsa_1.descriptografarRsa,
+        argumentos: [
+            { nome: 'textoCriptografado', tipo: 'texto' },
+            { nome: 'chavePrivada', tipo: 'texto' }
+        ],
+        documentacao: `# \`criptografia.descriptografarRsa(textoCriptografado, chavePrivada)\`\n\n` +
+            'Decifra, com a chave privada RSA, o texto produzido por `criptografarRsa`.\n',
+        exemploCodigo: 'criptografia.descriptografarRsa(criptografado, chavePrivada)'
     },
     criptografarRsa: {
         tipoRetorno: 'texto',
@@ -7392,7 +7493,7 @@ exports.DeleguaModuloCriptografia = {
             'var par = criptografia.gerarParChavesRsa(2048)\n' +
             'var texto = "Mensagem confidencial"\n' +
             `var criptografado = criptografia.criptografarRsa(texto, par.chavePublica)\n` +
-            `escreva(criptografado) // Texto criptografado em Base64\n` +
+            `escreva(criptografado) // RSA-OAEP com SHA-256, em hexadecimal\n` +
             '```\n',
         exemploCodigo: 'criptografia.criptografarRsa("Mensagem confidencial", chavePublica)'
     },
@@ -7411,7 +7512,7 @@ exports.DeleguaModuloCriptografia = {
             'var par = criptografia.gerarParChavesRsa(2048)\n' +
             'var texto = "Documento importante"\n' +
             `var assinatura = criptografia.assinarRsa(texto, par.chavePrivada)\n` +
-            `escreva(assinatura) // Assinatura em Base64\n` +
+            `escreva(assinatura) // Assinatura (SHA-256), em hexadecimal\n` +
             '```\n',
         exemploCodigo: 'criptografia.assinarRsa("Documento importante", chavePrivada)'
     },
@@ -7442,8 +7543,8 @@ exports.DeleguaModuloCriptografia = {
         argumentos: [
             { nome: 'senha', tipo: 'texto' },
             { nome: 'sal', tipo: 'texto' },
-            { nome: 'iteracoes', tipo: 'número', opcional: true, valorPadrao: 100000 },
-            { nome: 'tamanhoChave', tipo: 'número', opcional: true, valorPadrao: 32 }
+            { nome: 'iteracoes', tipo: 'inteiro', opcional: true, valorPadrao: 100000 },
+            { nome: 'tamanhoChave', tipo: 'inteiro', opcional: true, valorPadrao: 32 }
         ],
         documentacao: `# \`criptografia.derivarChavePbkdf2(senha, sal, iteracoes?, tamanhoChave?)\`\n\n` +
             'Deriva uma chave a partir de uma senha usando PBKDF2 (Password-Based Key Derivation Function 2, ou Função de Derivação de Chave Baseada em Senha versão 2).\n' +
@@ -7461,7 +7562,7 @@ exports.DeleguaModuloCriptografia = {
         tipoRetorno: 'texto',
         funcao: salt_1.gerarSalt,
         argumentos: [
-            { nome: 'tamanho', tipo: 'numero', opcional: true, valorPadrao: 16 }
+            { nome: 'tamanho', tipo: 'inteiro', opcional: true, valorPadrao: 16 }
         ],
         documentacao: `# \`criptografia.gerarSalt(tamanho?)\`\n\n` +
             'Gera um salt (valor aleatório) para uso em derivação de chaves.\n' +
@@ -7546,7 +7647,7 @@ exports.DeleguaModuloCriptografia = {
         funcao: educacionais_1.rotN,
         argumentos: [
             { nome: 'texto', tipo: 'texto' },
-            { nome: 'deslocamento', tipo: 'numero' }
+            { nome: 'deslocamento', tipo: 'inteiro' }
         ],
         documentacao: `# \`criptografia.rotN(texto, deslocamento)\`\n\n` +
             'Cifra de César - desloca letras por N posições no alfabeto.\n' +
@@ -7569,7 +7670,7 @@ exports.DeleguaModuloCriptografia = {
         funcao: educacionais_1.decifrarRotN,
         argumentos: [
             { nome: 'texto', tipo: 'texto' },
-            { nome: 'deslocamento', tipo: 'numero' }
+            { nome: 'deslocamento', tipo: 'inteiro' }
         ],
         documentacao: `# \`criptografia.decifrarRotN(texto, deslocamento)\`\n\n` +
             'Decifra um texto cifrado com ROT-N (Cifra de César).\n' +
@@ -7590,6 +7691,8 @@ exports.DeleguaModuloCriptografia = {
             { nome: 'texto', tipo: 'texto' },
             { nome: 'opcoes', tipo: 'dicionário', opcional: true }
         ],
+        // A realização llvm tem só o tema rúnico, sem opções.
+        argumentosPublicados: [{ nome: 'texto', tipo: 'texto' }],
         documentacao: `# \`criptografia.criptografarEmMeninoDoAcre(texto)\`\n\n` +
             'Criptografa texto latino (a–z, A–Z) em símbolos do tema escolhido (rúnico ou alquímico).' +
             '\n\n ## Exemplo de Código\n' +
@@ -7605,10 +7708,12 @@ exports.DeleguaModuloCriptografia = {
         tipoRetorno: 'texto',
         funcao: menino_do_acre_1.descriptografarDeMeninoDoAcre,
         argumentos: [
-            { nome: 'textoCifrado', tipo: 'texto' },
+            { nome: 'texto', tipo: 'texto' },
             { nome: 'opcoes', tipo: 'dicionário', opcional: true }
         ],
-        documentacao: `# \`criptografia.descriptografarDeMeninoDoAcre(textoCifrado)\`\n\n` +
+        // A realização llvm tem só o tema rúnico, sem opções.
+        argumentosPublicados: [{ nome: 'texto', tipo: 'texto' }],
+        documentacao: `# \`criptografia.descriptografarDeMeninoDoAcre(texto)\`\n\n` +
             'Descriptografa texto cifrado em símbolos do tema escolhido (rúnico ou alquímico) de volta para texto latino.' +
             '\n\n ## Exemplo de Código\n' +
             '\n\n```delegua\n' +
@@ -7617,7 +7722,7 @@ exports.DeleguaModuloCriptografia = {
             `var original = criptografia.descriptografarDeMeninoDoAcre(cifrado, {"tema": "alquimico"})\n` +
             `escreva(original) // "Busquem conhecimento"\n` +
             '```\n',
-        exemploCodigo: 'criptografia.descriptografarDeMeninoDoAcre(textoCifrado)'
+        exemploCodigo: 'criptografia.descriptografarDeMeninoDoAcre(texto)'
     }
 };
 
@@ -7991,12 +8096,8 @@ exports.descriptografarDeMeninoDoAcre = descriptografarDeMeninoDoAcre;
 // --- Mapas ---
 const vogais = ['a', 'e', 'i', 'o', 'u'];
 // --- Mapeamento Rúnico ---
-const mapaRunico = {
-    a: "ᚠ", b: "ᚢ", c: "ᚦ", d: "ᚨ", e: "ᚱ", f: "ᚲ", g: "ᚷ",
-    h: "ᚹ", i: "ᚺ", j: "ᚾ", k: "ᛁ", l: "ᛃ", m: "ᛇ", n: "ᛈ",
-    o: "ᛉ", p: "ᛋ", q: "ᛏ", r: "ᛒ", s: "ᛖ", t: "ᛗ", u: "ᛚ",
-    v: "ᛜ", w: "ᛞ", x: "ᛟ", y: "ᚤ", z: "ᚣ",
-};
+// Como na realização llvm: a–z → U+16A0–U+16B9, na ordem do alfabeto.
+const mapaRunico = Object.fromEntries([..."abcdefghijklmnopqrstuvwxyz"].map((letra, indice) => [letra, String.fromCodePoint(0x16a0 + indice)]));
 // --- Mapeamento Alquímico ---
 const mapaAlquimico = {
     a: "🜁", b: "🜂", c: "🜃", d: "🜄", e: "🜅", f: "🜆", g: "🜇",
@@ -8112,6 +8213,8 @@ exports.criptografarRsa = criptografarRsa;
 exports.descriptografarRsa = descriptografarRsa;
 exports.assinarRsa = assinarRsa;
 exports.verificarAssinaturaRsa = verificarAssinaturaRsa;
+exports.gerarChavePrivadaRsa = gerarChavePrivadaRsa;
+exports.derivarChavePublicaRsa = derivarChavePublicaRsa;
 const comum_1 = require("./comum");
 /**
  * Gera um par de chaves RSA (pública e privada).
@@ -8167,68 +8270,120 @@ async function gerarParChavesRsaAssinatura(interpretador, tamanhoModulo = 2048) 
     }
     throw new Error('Geração de chaves RSA para assinatura não disponível neste ambiente');
 }
+/*
+ * Como na realização llvm: criptografia RSA-OAEP com SHA-256 e assinatura PKCS#1 v1.5 com SHA-256,
+ * com resultados em hexadecimal. Para que dados gravados antes continuem legíveis, a
+ * descriptografia e a verificação também aceitam Base64 e, na descriptografia, OAEP com SHA-1
+ * (o padrão anterior do node).
+ */
+/** Interpretações possíveis de um texto codificado: hexadecimal e Base64, nesta ordem. */
+function decodificacoesPossiveis(texto) {
+    const resultado = [];
+    if (typeof texto !== 'string' || texto.length === 0)
+        return resultado;
+    if (texto.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(texto))
+        resultado.push(Buffer.from(texto, 'hex'));
+    if (/^[A-Za-z0-9+/]+={0,2}$/.test(texto))
+        resultado.push(Buffer.from(texto, 'base64'));
+    return resultado;
+}
+/** Bytes de um texto hexadecimal ou Base64, para a Web Crypto. */
+function bytesNavegador(texto) {
+    if (texto.length % 2 === 0 && /^[0-9a-fA-F]+$/.test(texto)) {
+        return new Uint8Array((texto.match(/.{2}/g) || []).map((byte) => parseInt(byte, 16)));
+    }
+    return Uint8Array.from(atob(texto), (c) => c.charCodeAt(0));
+}
 /**
- * Criptografa um texto usando uma chave pública RSA.
+ * Criptografa um texto usando uma chave pública RSA (OAEP com SHA-256).
  * @param texto Texto a ser criptografado
  * @param chavePublica Chave pública RSA em formato PEM (Node.js) ou CryptoKey (Browser)
- * @returns Texto criptografado em Base64
+ * @returns Texto criptografado em hexadecimal, ou `nulo` em caso de falha
  */
 async function criptografarRsa(interpretador, texto, chavePublica) {
     if (comum_1.noNode && comum_1.nodeCrypto && typeof chavePublica === 'string') {
-        const buffer = Buffer.from(texto, 'utf8');
-        const criptografado = comum_1.nodeCrypto.publicEncrypt(chavePublica, buffer);
-        return criptografado.toString('base64');
+        try {
+            return comum_1.nodeCrypto
+                .publicEncrypt({ key: chavePublica, oaepHash: 'sha256' }, Buffer.from(texto, 'utf8'))
+                .toString('hex');
+        }
+        catch {
+            return null;
+        }
     }
     if (comum_1.noNavegador && crypto.subtle) {
-        const textoBuffer = (0, comum_1.stringToBuffer)(texto);
-        const criptografado = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, chavePublica, textoBuffer);
-        return btoa(String.fromCharCode(...new Uint8Array(criptografado)));
+        try {
+            const criptografado = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, chavePublica, (0, comum_1.stringToBuffer)(texto));
+            return (0, comum_1.bufferToHex)(criptografado);
+        }
+        catch {
+            return null;
+        }
     }
     throw new Error('Criptografia RSA não disponível neste ambiente');
 }
 /**
  * Descriptografa um texto usando uma chave privada RSA.
- * @param textoCriptografado Texto criptografado em Base64
+ * @param textoCriptografado Texto criptografado em hexadecimal (ou em Base64, formato anterior)
  * @param chavePrivada Chave privada RSA em formato PEM (Node.js) ou CryptoKey (Browser)
- * @returns Texto descriptografado
+ * @returns Texto descriptografado, ou `nulo` em caso de falha
  */
 async function descriptografarRsa(interpretador, textoCriptografado, chavePrivada) {
-    const chavePrivadaResolvida = interpretador.resolverValor(chavePrivada);
-    const textoCriptografadoResolvido = interpretador.resolverValor(textoCriptografado);
+    const resolver = (valor) => (interpretador?.resolverValor ? interpretador.resolverValor(valor) : valor);
+    const chavePrivadaResolvida = resolver(chavePrivada);
+    const textoCriptografadoResolvido = resolver(textoCriptografado);
     if (comum_1.noNode && comum_1.nodeCrypto) {
-        const buffer = Buffer.from(textoCriptografadoResolvido, 'base64');
-        const descriptografado = comum_1.nodeCrypto.privateDecrypt(chavePrivadaResolvida, buffer);
-        return descriptografado.toString('utf8');
+        for (const dados of decodificacoesPossiveis(textoCriptografadoResolvido)) {
+            for (const oaepHash of ['sha256', 'sha1']) {
+                try {
+                    return comum_1.nodeCrypto
+                        .privateDecrypt({ key: chavePrivadaResolvida, oaepHash }, dados)
+                        .toString('utf8');
+                }
+                catch {
+                    // Tenta a próxima combinação de codificação e de função de hash.
+                }
+            }
+        }
+        return null;
     }
     if (comum_1.noNavegador && crypto.subtle) {
-        const criptografadoBuffer = Uint8Array.from(atob(textoCriptografadoResolvido), c => c.charCodeAt(0));
-        const descriptografado = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, chavePrivadaResolvida, criptografadoBuffer.buffer);
-        return (0, comum_1.bufferToString)(descriptografado);
+        try {
+            const descriptografado = await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, chavePrivadaResolvida, bytesNavegador(textoCriptografadoResolvido));
+            return (0, comum_1.bufferToString)(descriptografado);
+        }
+        catch {
+            return null;
+        }
     }
     throw new Error('Descriptografia RSA não disponível neste ambiente');
 }
 /**
- * Assina digitalmente um texto usando uma chave privada RSA.
+ * Assina digitalmente um texto usando uma chave privada RSA (SHA-256).
  * IMPORTANTE: Para navegadores, use chaves geradas com gerarParChavesRsaAssinatura()
  * @param texto Texto a ser assinado
  * @param chavePrivada Chave privada RSA em formato PEM (Node.js) ou CryptoKey (Browser)
- * @returns Assinatura digital em Base64
+ * @returns Assinatura digital em hexadecimal, ou `nulo` em caso de falha
  */
 async function assinarRsa(interpretador, texto, chavePrivada) {
     if (comum_1.noNode && comum_1.nodeCrypto && typeof chavePrivada === 'string') {
-        const sign = comum_1.nodeCrypto.createSign('SHA256');
-        sign.update(texto);
-        sign.end();
-        return sign.sign(chavePrivada, 'base64');
+        try {
+            const assinador = comum_1.nodeCrypto.createSign('SHA256');
+            assinador.update(texto);
+            assinador.end();
+            return assinador.sign(chavePrivada, 'hex');
+        }
+        catch {
+            return null;
+        }
     }
     if (comum_1.noNavegador && crypto.subtle) {
         // Verifica se a chave é do tipo correto (RSA-PSS)
         if (chavePrivada.algorithm && chavePrivada.algorithm.name !== 'RSA-PSS') {
             throw new Error('Para assinatura em navegadores, use chaves geradas com gerarParChavesRsaAssinatura()');
         }
-        const textoBuffer = (0, comum_1.stringToBuffer)(texto);
-        const assinatura = await crypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, chavePrivada, textoBuffer);
-        return btoa(String.fromCharCode(...new Uint8Array(assinatura)));
+        const assinatura = await crypto.subtle.sign({ name: 'RSA-PSS', saltLength: 32 }, chavePrivada, (0, comum_1.stringToBuffer)(texto));
+        return (0, comum_1.bufferToHex)(assinatura);
     }
     throw new Error('Assinatura RSA não disponível neste ambiente');
 }
@@ -8236,26 +8391,33 @@ async function assinarRsa(interpretador, texto, chavePrivada) {
  * Verifica uma assinatura digital usando uma chave pública RSA.
  * IMPORTANTE: Para navegadores, use chaves geradas com gerarParChavesRsaAssinatura()
  * @param texto Texto original
- * @param assinatura Assinatura digital em Base64
+ * @param assinatura Assinatura digital em hexadecimal (ou em Base64, formato anterior)
  * @param chavePublica Chave pública RSA em formato PEM (Node.js) ou CryptoKey (Browser)
  * @returns true se a assinatura for válida, false caso contrário
  */
 async function verificarAssinaturaRsa(interpretador, texto, assinatura, chavePublica) {
     if (comum_1.noNode && comum_1.nodeCrypto && typeof chavePublica === 'string') {
-        const verify = comum_1.nodeCrypto.createVerify('SHA256');
-        verify.update(texto);
-        verify.end();
-        return verify.verify(chavePublica, assinatura, 'base64');
+        for (const dados of decodificacoesPossiveis(assinatura)) {
+            try {
+                const verificador = comum_1.nodeCrypto.createVerify('SHA256');
+                verificador.update(texto);
+                verificador.end();
+                if (verificador.verify(chavePublica, dados))
+                    return true;
+            }
+            catch {
+                // Tenta a próxima codificação.
+            }
+        }
+        return false;
     }
     if (comum_1.noNavegador && crypto.subtle) {
         // Verifica se a chave é do tipo correto (RSA-PSS)
         if (chavePublica.algorithm && chavePublica.algorithm.name !== 'RSA-PSS') {
             throw new Error('Para verificação em navegadores, use chaves geradas com gerarParChavesRsaAssinatura()');
         }
-        const textoBuffer = (0, comum_1.stringToBuffer)(texto);
-        const assinaturaBuffer = Uint8Array.from(atob(assinatura), c => c.charCodeAt(0));
         try {
-            return await crypto.subtle.verify({ name: 'RSA-PSS', saltLength: 32 }, chavePublica, assinaturaBuffer.buffer, textoBuffer);
+            return await crypto.subtle.verify({ name: 'RSA-PSS', saltLength: 32 }, chavePublica, bytesNavegador(assinatura), (0, comum_1.stringToBuffer)(texto));
         }
         catch {
             return false;
@@ -8263,9 +8425,58 @@ async function verificarAssinaturaRsa(interpretador, texto, assinatura, chavePub
     }
     throw new Error('Verificação de assinatura RSA não disponível neste ambiente');
 }
+/** Codifica bytes DER em PEM, com linhas de 64 caracteres. */
+function derParaPem(der, rotulo) {
+    const base64 = btoa(String.fromCharCode(...new Uint8Array(der)));
+    const linhas = base64.match(/.{1,64}/g) || [];
+    return `-----BEGIN ${rotulo}-----\n${linhas.join('\n')}\n-----END ${rotulo}-----\n`;
+}
+/** Bytes DER de um texto PEM. */
+function pemParaDer(pem) {
+    const base64 = pem.replace(/-----(BEGIN|END) [^-]+-----/g, '').replace(/\s+/g, '');
+    return Uint8Array.from(atob(base64), c => c.charCodeAt(0)).buffer;
+}
+/**
+ * Gera uma chave privada RSA, em formato PEM (PKCS#8), como na realização llvm.
+ * @param bits Tamanho do módulo, em bits.
+ * @returns A chave privada em PEM.
+ */
+async function gerarChavePrivadaRsa(interpretador, bits) {
+    if (comum_1.noNode && comum_1.nodeCrypto) {
+        const { privateKey } = comum_1.nodeCrypto.generateKeyPairSync('rsa', {
+            modulusLength: bits,
+            privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+            publicKeyEncoding: { type: 'spki', format: 'pem' },
+        });
+        return privateKey;
+    }
+    if (comum_1.noNavegador && crypto.subtle) {
+        const par = await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+        return derParaPem(await crypto.subtle.exportKey('pkcs8', par.privateKey), 'PRIVATE KEY');
+    }
+    throw new Error('Geração de chaves RSA não disponível neste ambiente');
+}
+/**
+ * Chave pública RSA, em formato PEM (SPKI), correspondente a uma chave privada em PEM.
+ * @param chavePrivada Chave privada RSA em PEM (PKCS#8 ou PKCS#1).
+ * @returns A chave pública em PEM.
+ */
+async function derivarChavePublicaRsa(interpretador, chavePrivada) {
+    if (comum_1.noNode && comum_1.nodeCrypto) {
+        return comum_1.nodeCrypto.createPublicKey(chavePrivada).export({ type: 'spki', format: 'pem' });
+    }
+    if (comum_1.noNavegador && crypto.subtle) {
+        // A Web Crypto não deriva a chave pública: ela é montada a partir do módulo e do expoente.
+        const privada = await crypto.subtle.importKey('pkcs8', pemParaDer(chavePrivada), { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['decrypt']);
+        const { kty, n, e } = await crypto.subtle.exportKey('jwk', privada);
+        const publica = await crypto.subtle.importKey('jwk', { kty, n, e, ext: true }, { name: 'RSA-OAEP', hash: 'SHA-256' }, true, ['encrypt']);
+        return derParaPem(await crypto.subtle.exportKey('spki', publica), 'PUBLIC KEY');
+    }
+    throw new Error('Derivação de chave pública RSA não disponível neste ambiente');
+}
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"./comum":12,"buffer":542}],20:[function(require,module,exports){
+},{"./comum":12,"buffer":565}],20:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.gerarSalt = gerarSalt;
@@ -8423,7 +8634,7 @@ function moda(_, vetor) {
         .map((item) => Number(item));
 }
 
-},{"./excecoes":22,"@designliquido/delegua-matematica":34,"@designliquido/delegua-matematica/algebra-linear":27}],22:[function(require,module,exports){
+},{"./excecoes":22,"@designliquido/delegua-matematica":31,"@designliquido/delegua-matematica/algebra-linear":24}],22:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EstatisticaErroEmTempoDeExecucao = void 0;
@@ -8460,193 +8671,6 @@ __exportStar(require("./excecoes"), exports);
 },{"./estatistica":21,"./excecoes":22}],24:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.velocidadeMedia = velocidadeMedia;
-exports.deltaS = deltaS;
-exports.deltaT = deltaT;
-exports.aceleracao = aceleracao;
-exports.mrufh = mrufh;
-exports.mruv = mruv;
-/**
- * Calcula a velocidade média.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {numero} intervaloDeslocamento Valor do intervalo de deslocamento.
- * @param {numero} intervaloTempo Valor do intervalo de tempo.
- * @returns A velocidade média.
- */
-function velocidadeMedia(_, intervaloDeslocamento, intervaloTempo) {
-    return intervaloDeslocamento / intervaloTempo;
-}
-/**
- * Calcula o espaço percorrido.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {number} s0 Valor de s0.
- * @param {number} s  Valor de s.
- * @returns O espaço percorrido.
- */
-function deltaS(_, s0, s) {
-    const ds = s - s0;
-    return ds;
-}
-/**
- * Calcula o tempo percorrido.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {number} t0 Valor de t0.
- * @param {number} t Valor de t.
- * @returns O tempo percorrido.
- */
-function deltaT(_, t0, t) {
-    const dt = t - t0;
-    return dt;
-}
-/**
- * Calcula a aceleração.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {numero} velocidadeFinal Valor da velocidade final.
- * @param {numero} velocidadeInicial Valor da velocidade inicial.
- * @param {numero} tempoFinal Valor do tempo final.
- * @param {numero} tempoInicial Valor do tempo inicial.
- * @returns
- */
-function aceleracao(_, velocidadeFinal, velocidadeInicial, tempoFinal, tempoInicial) {
-    return (velocidadeFinal - velocidadeInicial) / (tempoFinal - tempoInicial);
-}
-/**
- * Calcula a função horária da posição (M.R.U).
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {numero} s0 Valor de s0.
- * @param {numero} v Valor de v.
- * @param {numero} t Valor de t.
- * @returns O resultado da função horária da posição.
- */
-function mrufh(_, s0, v, t) {
-    t = t + 1;
-    const s = new Array();
-    let index = 0;
-    for (var i = 0; i < t; i++) {
-        s[index] = s0 + v * i;
-        index++;
-    }
-    return ["Função: " + s0 + "+(" + v + ")*t" + "<br>" + "Posições: " + s];
-}
-/**
- * Calcula o Movimento Retilíneo Uniformemente Variado.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {number} s0 Valor de s0.
- * @param {number} s Valor de s.
- * @param {number} a Valor de a.
- * @returns O valor do M.R.U.V.
- */
-function mruv(_, s0, s, a) {
-    const vf = new Array();
-    const x = new Array();
-    let v = new Array();
-    let index = 0;
-    for (var i = 0; i < s; i++) {
-        const v = index;
-        vf[index] = Math.sqrt(2 * a * (index - s0));
-        x[index] = i;
-        index++;
-    }
-    return vf;
-}
-
-},{}],25:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./cinematica"), exports);
-
-},{"./cinematica":24}],26:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
-    Object.defineProperty(o, "default", { enumerable: true, value: v });
-}) : function(o, v) {
-    o["default"] = v;
-});
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.objetoParaTextoJson = exports.textoParaJson = exports.exportarObjetoParaArquivoJson = exports.importarArquivoJson = void 0;
-const sistemaArquivos = __importStar(require("fs"));
-const caminho = __importStar(require("path"));
-/**
- * Importa um arquivo como JSON.
- * @param {{diretorioBase: string}} interpretador O visitante da instrução, normalmente um interpretador.
- *                                  Aqui apenas usamos uma informação que é o diretório base.
- * @param {string} caminhoArquivo O caminho absoluto do arquivo.
- * @returns O resultado da avaliação do arquivo em JSON.
- */
-function importarArquivoJson(interpretador, caminhoArquivo) {
-    const caminhoResolvido = caminho.resolve(interpretador.diretorioBase, caminhoArquivo);
-    const dadosDoArquivo = sistemaArquivos.readFileSync(caminhoResolvido);
-    return JSON.parse(dadosDoArquivo.toString());
-}
-exports.importarArquivoJson = importarArquivoJson;
-/**
- * Exporta um objeto, normalmente um dicionário Delégua, para um arquivo JSON.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {any} conteudoJson O dicionário em Delégua a ser transformado em JSON.
- * @param {string} caminhoArquivo O caminho absoluto do arquivo JSON.
- */
-function exportarObjetoParaArquivoJson(_, conteudoJson, caminhoArquivo) {
-    const conteudoTratado = JSON.stringify(conteudoJson);
-    sistemaArquivos.writeFileSync(caminhoArquivo, conteudoTratado);
-}
-exports.exportarObjetoParaArquivoJson = exportarObjetoParaArquivoJson;
-/**
- * Converte um texto serializável JSON em um objeto JSON.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {string} texto O texto, normalmente uma representação de JSON.
- * @returns O resultado como um objeto do JavaScript.
- */
-function textoParaJson(_, texto) {
-    return JSON.parse(texto);
-}
-exports.textoParaJson = textoParaJson;
-/**
- * Converte um objeto do JavaScript, normalmente um dicionário Delégua, para
- * texto representando JSON.
- * @param {any} _ O visitante da instrução, normalmente um interpretador.
- * @param {any} objeto Um objeto JavaScript.
- * @returns {string} A representação do objeto em JSON.
- */
-function objetoParaTextoJson(_, objeto) {
-    return JSON.stringify(objeto);
-}
-exports.objetoParaTextoJson = objetoParaTextoJson;
-
-},{"fs":540,"path":668}],27:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 exports.somaElementosMatriz = somaElementosMatriz;
 exports.gerarPontosAbscissa = gerarPontosAbscissa;
 /**
@@ -8681,7 +8705,7 @@ function gerarPontosAbscissa(_, distancia, valorPontoCentral, numeroPontos) {
     return vetor;
 }
 
-},{}],28:[function(require,module,exports){
+},{}],25:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.limite = limite;
@@ -8697,7 +8721,7 @@ function limite(_, valor, min, max) {
     return valor < min ? min : valor > max ? max : valor;
 }
 
-},{}],29:[function(require,module,exports){
+},{}],26:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MatematicaErroEmTempoDeExecucao = void 0;
@@ -8711,7 +8735,7 @@ class MatematicaErroEmTempoDeExecucao extends Error {
 }
 exports.MatematicaErroEmTempoDeExecucao = MatematicaErroEmTempoDeExecucao;
 
-},{}],30:[function(require,module,exports){
+},{}],27:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.jurosSimples = jurosSimples;
@@ -8744,7 +8768,7 @@ function jurosCompostos(_, capital, taxaDeJuros, tempo) {
     return juros;
 }
 
-},{}],31:[function(require,module,exports){
+},{}],28:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.exp = exp;
@@ -8752,7 +8776,12 @@ exports.logaritmo = logaritmo;
 exports.potencia = potencia;
 exports.aleatorio = aleatorio;
 exports.raizQuadrada = raizQuadrada;
+exports.raizCubica = raizCubica;
+exports.logaritmoBase2 = logaritmoBase2;
+exports.logaritmoBase10 = logaritmoBase10;
+exports.fatorial = fatorial;
 const excecoes_1 = require("./excecoes");
+const validacoes_1 = require("./validacoes");
 /**
  * Retorna a constante de Euler elevada ao valor passado por parâmetro.
  * @param {any} _ O visitante da instrução, normalmente um interpretador.
@@ -8800,8 +8829,56 @@ function raizQuadrada(_, valor) {
     }
     return Math.sqrt(valor);
 }
+/**
+ * Calcula a raiz cúbica.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número para aplicar a radiciação.
+ * @returns A raiz cúbica do valor.
+ */
+function raizCubica(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "raizCubica");
+    return Math.cbrt(valor);
+}
+/**
+ * Calcula o logaritmo de base 2.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Número a ser calculado.
+ * @returns O logaritmo de base 2 do número.
+ */
+function logaritmoBase2(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "logaritmoBase2");
+    return Math.log2(valor);
+}
+/**
+ * Calcula o logaritmo de base 10.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Número a ser calculado.
+ * @returns O logaritmo de base 10 do número.
+ */
+function logaritmoBase10(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "logaritmoBase10");
+    return Math.log10(valor);
+}
+/**
+ * Calcula o fatorial de um número inteiro não negativo.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número inteiro, maior ou igual a zero.
+ * @returns O fatorial do número.
+ */
+function fatorial(_, valor) {
+    (0, validacoes_1.validarInteiro)(valor, "fatorial");
+    if (valor < 0) {
+        throw new excecoes_1.MatematicaErroEmTempoDeExecucao(undefined, `Argumento para fatorial() inválido: deve ser maior ou igual a zero.`);
+    }
+    // A partir de 171!, o resultado é infinito: não há por que seguir multiplicando.
+    let resultado = 1;
+    for (let i = 2; i <= valor && Number.isFinite(resultado); i++) {
+        resultado *= i;
+    }
+    return resultado;
+}
 
-},{"./excecoes":29}],32:[function(require,module,exports){
+},{"./excecoes":26,"./validacoes":34}],29:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.fun1 = fun1;
@@ -8911,7 +8988,7 @@ function linspace(_, valorInicial, valorDeParada, cardinalidade) {
     return lista;
 }
 
-},{"./funcoes-algebricas":31}],33:[function(require,module,exports){
+},{"./funcoes-algebricas":28}],30:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.areaCirculo = areaCirculo;
@@ -9011,7 +9088,7 @@ function pontoMedio(_, x1, x2, y1, y2) {
     return [xm, ym];
 }
 
-},{"./funcoes-algebricas":31}],34:[function(require,module,exports){
+},{"./funcoes-algebricas":28}],31:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -9038,12 +9115,19 @@ __exportStar(require("./miscelanea"), exports);
 __exportStar(require("./trigonometria"), exports);
 __exportStar(require("./vetores"), exports);
 
-},{"./algebra-linear":27,"./calculo-diferencial-integral":28,"./financeira":30,"./funcoes-algebricas":31,"./funcoes-primeiro-grau":32,"./geometria-plana":33,"./miscelanea":35,"./trigonometria":36,"./vetores":37}],35:[function(require,module,exports){
+},{"./algebra-linear":24,"./calculo-diferencial-integral":25,"./financeira":27,"./funcoes-algebricas":28,"./funcoes-primeiro-grau":29,"./geometria-plana":30,"./miscelanea":32,"./trigonometria":33,"./vetores":35}],32:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.aprox = aprox;
 exports.pontosAleatorios = pontosAleatorios;
 exports.arredondarParaBaixo = arredondarParaBaixo;
+exports.arredondar = arredondar;
+exports.arredondarParaCima = arredondarParaCima;
+exports.absoluto = absoluto;
+exports.sinal = sinal;
+exports.ehPar = ehPar;
+exports.ehImpar = ehImpar;
+const validacoes_1 = require("./validacoes");
 /**
  * Aproximação de valores.
  * @param {any} _ O visitante da instrução, normalmente um interpretador.
@@ -9098,8 +9182,68 @@ function pontosAleatorios(_, numeroPontos) {
 function arredondarParaBaixo(_, valor) {
     return Math.floor(valor);
 }
+/**
+ * Arredonda um número para o inteiro mais próximo.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor O valor a ser arredondado.
+ * @returns O inteiro mais próximo.
+ */
+function arredondar(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "arredondar");
+    return Math.round(valor);
+}
+/**
+ * Arredonda o número passado por parâmetro para cima.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor O valor a ser arredondado.
+ * @returns O menor inteiro maior ou igual ao valor.
+ */
+function arredondarParaCima(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "arredondarParaCima");
+    return Math.ceil(valor);
+}
+/**
+ * Calcula o valor absoluto de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns O valor absoluto (sem sinal).
+ */
+function absoluto(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "absoluto");
+    return Math.abs(valor);
+}
+/**
+ * Obtém o sinal de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns -1 se negativo, 0 se zero, 1 se positivo.
+ */
+function sinal(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "sinal");
+    return Math.sign(valor);
+}
+/**
+ * Verifica se um número inteiro é par.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número inteiro.
+ * @returns Verdadeiro se o número for par.
+ */
+function ehPar(_, valor) {
+    (0, validacoes_1.validarInteiro)(valor, "ehPar");
+    return valor % 2 === 0;
+}
+/**
+ * Verifica se um número inteiro é ímpar.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número inteiro.
+ * @returns Verdadeiro se o número for ímpar.
+ */
+function ehImpar(_, valor) {
+    (0, validacoes_1.validarInteiro)(valor, "ehImpar");
+    return valor % 2 !== 0;
+}
 
-},{}],36:[function(require,module,exports){
+},{"./validacoes":34}],33:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.pi = pi;
@@ -9111,7 +9255,11 @@ exports.arcoCosseno = arcoCosseno;
 exports.arcoSeno = arcoSeno;
 exports.arcoTangente = arcoTangente;
 exports.radiano = radiano;
+exports.senoHiperbolico = senoHiperbolico;
+exports.cossenoHiperbolico = cossenoHiperbolico;
+exports.tangenteHiperbolica = tangenteHiperbolica;
 const excecoes_1 = require("./excecoes");
+const validacoes_1 = require("./validacoes");
 /**
  * Constante pi.
  * @see https://pt.wikipedia.org/wiki/Pi
@@ -9217,12 +9365,86 @@ function radiano(_, angulo) {
     }
     return angulo * (Math.PI / 180);
 }
+/**
+ * Calcula o seno hiperbólico de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns O seno hiperbólico.
+ */
+function senoHiperbolico(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "senoHiperbolico");
+    return Math.sinh(valor);
+}
+/**
+ * Calcula o cosseno hiperbólico de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns O cosseno hiperbólico.
+ */
+function cossenoHiperbolico(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "cossenoHiperbolico");
+    return Math.cosh(valor);
+}
+/**
+ * Calcula a tangente hiperbólica de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns A tangente hiperbólica.
+ */
+function tangenteHiperbolica(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "tangenteHiperbolica");
+    return Math.tanh(valor);
+}
 
-},{"./excecoes":29}],37:[function(require,module,exports){
+},{"./excecoes":26,"./validacoes":34}],34:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.validarNumero = validarNumero;
+exports.validarInteiro = validarInteiro;
+exports.validarVetorNumerico = validarVetorNumerico;
+const excecoes_1 = require("./excecoes");
+/**
+ * Atira exceção se o valor não for um número.
+ * @param {any} valor O valor a ser validado.
+ * @param {string} nomeFuncao O nome da função, para a mensagem de erro.
+ */
+function validarNumero(valor, nomeFuncao) {
+    if (typeof valor !== "number" || isNaN(valor)) {
+        throw new excecoes_1.MatematicaErroEmTempoDeExecucao(undefined, `Argumento para ${nomeFuncao}() inválido: deve ser um número.`);
+    }
+}
+/**
+ * Atira exceção se o valor não for um número inteiro.
+ * @param {any} valor O valor a ser validado.
+ * @param {string} nomeFuncao O nome da função, para a mensagem de erro.
+ */
+function validarInteiro(valor, nomeFuncao) {
+    if (!Number.isInteger(valor)) {
+        throw new excecoes_1.MatematicaErroEmTempoDeExecucao(undefined, `Argumento para ${nomeFuncao}() inválido: deve ser um número inteiro.`);
+    }
+}
+/**
+ * Atira exceção se o valor não for um vetor de números, com ao menos um elemento.
+ * @param {any} vetor O valor a ser validado.
+ * @param {string} nomeFuncao O nome da função, para a mensagem de erro.
+ */
+function validarVetorNumerico(vetor, nomeFuncao) {
+    if (!Array.isArray(vetor) || vetor.length === 0) {
+        throw new excecoes_1.MatematicaErroEmTempoDeExecucao(undefined, `Argumento para ${nomeFuncao}() inválido: deve ser um vetor com ao menos um elemento.`);
+    }
+    if (vetor.some((elemento) => typeof elemento !== "number" || isNaN(elemento))) {
+        throw new excecoes_1.MatematicaErroEmTempoDeExecucao(undefined, `Argumento para ${nomeFuncao}() inválido: todos os elementos do vetor devem ser numéricos.`);
+    }
+}
+
+},{"./excecoes":26}],35:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.comprimentoVetor = comprimentoVetor;
 exports.numeroOcorrencias = numeroOcorrencias;
+exports.somatorio = somatorio;
+exports.produto = produto;
+const validacoes_1 = require("./validacoes");
 /**
  * Retorna o comprimento de um vetor.
  * @param {any} _ O visitante da instrução, normalmente um interpretador.
@@ -9242,8 +9464,488 @@ function comprimentoVetor(_, vetor) {
 function numeroOcorrencias(_, vetor, valor) {
     return vetor.filter((v) => v === valor).length;
 }
+/**
+ * Calcula a soma de todos os elementos de um vetor.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number[]} vetor Um vetor de números.
+ * @returns A soma de todos os elementos.
+ */
+function somatorio(_, vetor) {
+    (0, validacoes_1.validarVetorNumerico)(vetor, "somatorio");
+    return vetor.reduce((acumulador, atual) => acumulador + atual, 0);
+}
+/**
+ * Calcula o produto de todos os elementos de um vetor.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number[]} vetor Um vetor de números.
+ * @returns O produto de todos os elementos.
+ */
+function produto(_, vetor) {
+    (0, validacoes_1.validarVetorNumerico)(vetor, "produto");
+    return vetor.reduce((acumulador, atual) => acumulador * atual, 1);
+}
 
-},{}],38:[function(require,module,exports){
+},{"./validacoes":34}],36:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.velocidadeMedia = velocidadeMedia;
+exports.deltaS = deltaS;
+exports.deltaT = deltaT;
+exports.aceleracao = aceleracao;
+exports.mrufh = mrufh;
+exports.mruv = mruv;
+/**
+ * Calcula a velocidade média.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {numero} intervaloDeslocamento Valor do intervalo de deslocamento.
+ * @param {numero} intervaloTempo Valor do intervalo de tempo.
+ * @returns A velocidade média.
+ */
+function velocidadeMedia(_, intervaloDeslocamento, intervaloTempo) {
+    return intervaloDeslocamento / intervaloTempo;
+}
+/**
+ * Calcula o espaço percorrido.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} s0 Valor de s0.
+ * @param {number} s  Valor de s.
+ * @returns O espaço percorrido.
+ */
+function deltaS(_, s0, s) {
+    const ds = s - s0;
+    return ds;
+}
+/**
+ * Calcula o tempo percorrido.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} t0 Valor de t0.
+ * @param {number} t Valor de t.
+ * @returns O tempo percorrido.
+ */
+function deltaT(_, t0, t) {
+    const dt = t - t0;
+    return dt;
+}
+/**
+ * Calcula a aceleração.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {numero} velocidadeFinal Valor da velocidade final.
+ * @param {numero} velocidadeInicial Valor da velocidade inicial.
+ * @param {numero} tempoFinal Valor do tempo final.
+ * @param {numero} tempoInicial Valor do tempo inicial.
+ * @returns
+ */
+function aceleracao(_, velocidadeFinal, velocidadeInicial, tempoFinal, tempoInicial) {
+    return (velocidadeFinal - velocidadeInicial) / (tempoFinal - tempoInicial);
+}
+/**
+ * Calcula a função horária da posição (M.R.U).
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {numero} s0 Valor de s0.
+ * @param {numero} v Valor de v.
+ * @param {numero} t Valor de t.
+ * @returns O resultado da função horária da posição.
+ */
+function mrufh(_, s0, v, t) {
+    t = t + 1;
+    const s = new Array();
+    let index = 0;
+    for (var i = 0; i < t; i++) {
+        s[index] = s0 + v * i;
+        index++;
+    }
+    return ["Função: " + s0 + "+(" + v + ")*t" + "<br>" + "Posições: " + s];
+}
+/**
+ * Calcula o Movimento Retilíneo Uniformemente Variado.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} s0 Valor de s0.
+ * @param {number} s Valor de s.
+ * @param {number} a Valor de a.
+ * @returns O valor do M.R.U.V.
+ */
+function mruv(_, s0, s, a) {
+    const vf = new Array();
+    const x = new Array();
+    let v = new Array();
+    let index = 0;
+    for (var i = 0; i < s; i++) {
+        const v = index;
+        vf[index] = Math.sqrt(2 * a * (index - s0));
+        x[index] = i;
+        index++;
+    }
+    return vf;
+}
+
+},{}],37:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./cinematica"), exports);
+
+},{"./cinematica":36}],38:[function(require,module,exports){
+"use strict";
+/**
+ * Inspeção e construção de valores JSON com a mesma interface do módulo `json` da realização
+ * llvm, em que valores JSON são objetos opacos (`json.obterCampo(documento, "nome")`).
+ *
+ * No node, o "objeto opaco" é o próprio valor do JavaScript (dicionário, vetor, texto, número,
+ * lógico ou nulo): programas que acessam o valor diretamente (`documento["nome"]`) continuam
+ * funcionando. Um campo ou item inexistente é `undefined`, o equivalente ao valor inválido da
+ * realização llvm; o `null` do JSON é `nulo`.
+ */
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.obterCampo = obterCampo;
+exports.obterItem = obterItem;
+exports.tamanho = tamanho;
+exports.valorTexto = valorTexto;
+exports.valorNumero = valorNumero;
+exports.valorLogico = valorLogico;
+exports.tipo = tipo;
+exports.contemCampo = contemCampo;
+exports.chaves = chaves;
+exports.objetoParaTextoJsonFormatado = objetoParaTextoJsonFormatado;
+exports.liberar = liberar;
+exports.criarObjeto = criarObjeto;
+exports.criarVetor = criarVetor;
+exports.criarTexto = criarTexto;
+exports.criarNumero = criarNumero;
+exports.criarLogico = criarLogico;
+exports.criarNulo = criarNulo;
+exports.definirCampo = definirCampo;
+exports.removerCampo = removerCampo;
+exports.adicionarItem = adicionarItem;
+function ehObjeto(valor) {
+    return valor !== null && typeof valor === 'object' && !Array.isArray(valor);
+}
+/** Cópia profunda de um valor JSON, como as cópias feitas pela realização llvm ao inserir valores. */
+function copiar(valor) {
+    return valor === undefined ? null : JSON.parse(JSON.stringify(valor));
+}
+/** Campo `chave` do objeto JSON, ou `undefined` se não existir. */
+function obterCampo(_, objeto, chave) {
+    return ehObjeto(objeto) && Object.prototype.hasOwnProperty.call(objeto, chave) ? objeto[chave] : undefined;
+}
+/** Item de índice `indice` (a partir de 0) do vetor JSON, ou `undefined` fora dos limites. */
+function obterItem(_, vetor, indice) {
+    return Array.isArray(vetor) && Number.isInteger(indice) && indice >= 0 && indice < vetor.length
+        ? vetor[indice]
+        : undefined;
+}
+/** Número de itens do vetor, ou de campos do objeto; 0 para os demais valores. */
+function tamanho(_, valor) {
+    if (Array.isArray(valor))
+        return valor.length;
+    if (ehObjeto(valor))
+        return Object.keys(valor).length;
+    return 0;
+}
+/** Texto contido no valor JSON, ou `nulo` se não for texto. */
+function valorTexto(_, valor) {
+    return typeof valor === 'string' ? valor : null;
+}
+/** Número contido no valor JSON: `NaN` se o valor não for número, e 0 se for inválido. */
+function valorNumero(_, valor) {
+    if (valor === undefined)
+        return 0;
+    return typeof valor === 'number' ? valor : NaN;
+}
+/** Se o valor JSON é `true`. */
+function valorLogico(_, valor) {
+    return valor === true;
+}
+/** Tipo do valor: "objeto", "vetor", "texto", "numero", "logico", "nulo" ou "invalido". */
+function tipo(_, valor) {
+    if (valor === null)
+        return 'nulo';
+    if (Array.isArray(valor))
+        return 'vetor';
+    switch (typeof valor) {
+        case 'object':
+            return 'objeto';
+        case 'string':
+            return 'texto';
+        case 'number':
+            return 'numero';
+        case 'boolean':
+            return 'logico';
+        default:
+            return 'invalido';
+    }
+}
+/** Se o objeto JSON contém o campo `chave`. */
+function contemCampo(_, objeto, chave) {
+    return ehObjeto(objeto) && Object.prototype.hasOwnProperty.call(objeto, chave);
+}
+/** Chaves do objeto JSON, na ordem do documento; vetor vazio para os demais valores. */
+function chaves(_, objeto) {
+    return ehObjeto(objeto) ? Object.keys(objeto) : [];
+}
+/** Converte o valor JSON em texto JSON com indentação. */
+function objetoParaTextoJsonFormatado(_, objeto) {
+    return JSON.stringify(objeto, null, '\t');
+}
+/** No node, a memória é liberada pelo coletor de lixo: nada a fazer. */
+function liberar(_, _objeto) { }
+function criarObjeto(_) {
+    return {};
+}
+function criarVetor(_) {
+    return [];
+}
+function criarTexto(_, texto) {
+    return texto ?? '';
+}
+function criarNumero(_, valor) {
+    return valor;
+}
+function criarLogico(_, valor) {
+    return Boolean(valor);
+}
+function criarNulo(_) {
+    return null;
+}
+/** Define o campo `chave` do objeto com uma cópia de `valor`. */
+function definirCampo(_, objeto, chave, valor) {
+    if (!ehObjeto(objeto))
+        return false;
+    objeto[chave] = copiar(valor);
+    return true;
+}
+/** Remove o campo `chave` do objeto. */
+function removerCampo(_, objeto, chave) {
+    if (!ehObjeto(objeto) || !Object.prototype.hasOwnProperty.call(objeto, chave))
+        return false;
+    delete objeto[chave];
+    return true;
+}
+/** Acrescenta uma cópia de `valor` ao final do vetor JSON. */
+function adicionarItem(_, vetor, valor) {
+    if (!Array.isArray(vetor))
+        return false;
+    vetor.push(copiar(valor));
+    return true;
+}
+
+},{}],39:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.textoParaJson = textoParaJson;
+exports.objetoParaTextoJson = objetoParaTextoJson;
+/**
+ * Converte um texto serializável JSON em um objeto JSON.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {string} texto O texto, normalmente uma representação de JSON.
+ * @returns O resultado como um objeto do JavaScript, ou `nulo` se o texto for inválido.
+ */
+function textoParaJson(_, texto) {
+    try {
+        return JSON.parse(texto);
+    }
+    catch {
+        return null;
+    }
+}
+/**
+ * Converte um objeto do JavaScript, normalmente um dicionário Delégua, para
+ * texto representando JSON.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {any} objeto Um objeto JavaScript.
+ * @returns {string} A representação do objeto em JSON.
+ */
+function objetoParaTextoJson(_, objeto) {
+    return JSON.stringify(objeto);
+}
+__exportStar(require("./manipulacao"), exports);
+
+},{"./manipulacao":38}],40:[function(require,module,exports){
+arguments[4][24][0].apply(exports,arguments)
+},{"dup":24}],41:[function(require,module,exports){
+arguments[4][25][0].apply(exports,arguments)
+},{"dup":25}],42:[function(require,module,exports){
+arguments[4][26][0].apply(exports,arguments)
+},{"dup":26}],43:[function(require,module,exports){
+arguments[4][27][0].apply(exports,arguments)
+},{"dup":27}],44:[function(require,module,exports){
+arguments[4][28][0].apply(exports,arguments)
+},{"./excecoes":42,"./validacoes":50,"dup":28}],45:[function(require,module,exports){
+arguments[4][29][0].apply(exports,arguments)
+},{"./funcoes-algebricas":44,"dup":29}],46:[function(require,module,exports){
+arguments[4][30][0].apply(exports,arguments)
+},{"./funcoes-algebricas":44,"dup":30}],47:[function(require,module,exports){
+arguments[4][31][0].apply(exports,arguments)
+},{"./algebra-linear":40,"./calculo-diferencial-integral":41,"./financeira":43,"./funcoes-algebricas":44,"./funcoes-primeiro-grau":45,"./geometria-plana":46,"./miscelanea":48,"./trigonometria":49,"./vetores":51,"dup":31}],48:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.aprox = aprox;
+exports.pontosAleatorios = pontosAleatorios;
+exports.arredondarParaBaixo = arredondarParaBaixo;
+exports.arredondar = arredondar;
+exports.arredondarParaCima = arredondarParaCima;
+exports.absoluto = absoluto;
+exports.sinal = sinal;
+exports.ehPar = ehPar;
+exports.ehImpar = ehImpar;
+const validacoes_1 = require("./validacoes");
+/**
+ * Arredondamento como o da realização llvm: `round(x * 10^casas) / 10^casas`, com metades
+ * arredondadas para longe do zero.
+ */
+function arredondarCasas(x, casasDecimais) {
+    const fator = Math.pow(10, casasDecimais);
+    const escalado = x * fator;
+    return (Math.sign(escalado) * Math.round(Math.abs(escalado))) / fator;
+}
+/**
+ * Aproximação de valores.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} x Um valor a ser arredondado. No node, também aceita vetores de uma ou duas dimensões.
+ * @param {number} casasDecimais O número de casas decimais (2, se omitido).
+ * @returns O arredondamento do valor: um número, como na realização llvm, ou o vetor arredondado.
+ */
+function aprox(_, x, casasDecimais) {
+    if (casasDecimais == undefined) {
+        casasDecimais = 2;
+    }
+    if (typeof x == "number") {
+        return arredondarCasas(x, casasDecimais);
+    }
+    if (x[0].length == undefined) {
+        // Vetor de 1 dimensão
+        for (let i = 0; i < x.length; i++) {
+            x[i] = arredondarCasas(x[i], casasDecimais);
+        }
+        return x;
+    }
+    for (let i = 0; i < x.length; i++) {
+        // Vetor de 2 dimensões
+        for (let j = 0; j < x[0].length; j++) {
+            x[i][j] = arredondarCasas(x[i][j], casasDecimais);
+        }
+    }
+    return x;
+}
+/**
+ * Cria um vetor de números aleatórios.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} numeroPontos O número de pontos aleatórios a ser gerado.
+ * @returns O vetor de números aleatórios.
+ */
+function pontosAleatorios(_, numeroPontos) {
+    let ex = 0;
+    const x = [];
+    x[0] = 100;
+    for (let i = 1; i < numeroPontos; i++) {
+        x[i] = ex + x[i - 1] + Math.random() * 2 - 1;
+    }
+    return aprox(_, x, 2);
+}
+//
+/**
+ * Arredonda o número passado por parâmetro para baixo.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor O valor a ser arredondado.
+ * @returns O valor arredondado para baixo, como um número inteiro.
+ */
+function arredondarParaBaixo(_, valor) {
+    return Math.floor(valor);
+}
+/**
+ * Arredonda um número para o inteiro mais próximo.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor O valor a ser arredondado.
+ * @returns O inteiro mais próximo.
+ */
+function arredondar(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "arredondar");
+    return Math.round(valor);
+}
+/**
+ * Arredonda o número passado por parâmetro para cima.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor O valor a ser arredondado.
+ * @returns O menor inteiro maior ou igual ao valor.
+ */
+function arredondarParaCima(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "arredondarParaCima");
+    return Math.ceil(valor);
+}
+/**
+ * Calcula o valor absoluto de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns O valor absoluto (sem sinal).
+ */
+function absoluto(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "absoluto");
+    return Math.abs(valor);
+}
+/**
+ * Obtém o sinal de um número.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número.
+ * @returns -1 se negativo, 0 se zero, 1 se positivo.
+ */
+function sinal(_, valor) {
+    (0, validacoes_1.validarNumero)(valor, "sinal");
+    return Math.sign(valor);
+}
+/**
+ * Verifica se um número inteiro é par.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número inteiro.
+ * @returns Verdadeiro se o número for par.
+ */
+function ehPar(_, valor) {
+    (0, validacoes_1.validarInteiro)(valor, "ehPar");
+    return valor % 2 === 0;
+}
+/**
+ * Verifica se um número inteiro é ímpar.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} valor Um número inteiro.
+ * @returns Verdadeiro se o número for ímpar.
+ */
+function ehImpar(_, valor) {
+    (0, validacoes_1.validarInteiro)(valor, "ehImpar");
+    return valor % 2 !== 0;
+}
+
+},{"./validacoes":50}],49:[function(require,module,exports){
+arguments[4][33][0].apply(exports,arguments)
+},{"./excecoes":42,"./validacoes":50,"dup":33}],50:[function(require,module,exports){
+arguments[4][34][0].apply(exports,arguments)
+},{"./excecoes":42,"dup":34}],51:[function(require,module,exports){
+arguments[4][35][0].apply(exports,arguments)
+},{"./validacoes":50,"dup":35}],52:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TempoErroEmTempoDeExecucao = void 0;
@@ -9257,7 +9959,7 @@ class TempoErroEmTempoDeExecucao extends Error {
 }
 exports.TempoErroEmTempoDeExecucao = TempoErroEmTempoDeExecucao;
 
-},{}],39:[function(require,module,exports){
+},{}],53:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -9302,12 +10004,21 @@ exports.milissegundos = milissegundos;
 exports.segundos = segundos;
 exports.minutos = minutos;
 exports.horas = horas;
+exports.dia = dia;
+exports.mes = mes;
+exports.ano = ano;
 exports.carimboDeTempoUnix = carimboDeTempoUnix;
+exports.carimboDeTempoUnixMilissegundos = carimboDeTempoUnixMilissegundos;
+exports.monotonicoMilissegundos = monotonicoMilissegundos;
+exports.dormir = dormir;
 exports.carimboDeTempoUnixParaData = carimboDeTempoUnixParaData;
 exports.diaDaSemana = diaDaSemana;
+exports.nomeDiaDaSemana = nomeDiaDaSemana;
 exports.semanaDoAno = semanaDoAno;
 exports.textoIso8601ParaData = textoIso8601ParaData;
 exports.textoParaData = textoParaData;
+exports.formatarData = formatarData;
+exports.diferencaEmDias = diferencaEmDias;
 const dayjs = __importStar(require("dayjs"));
 require("dayjs/locale/pt-br");
 const customParseFormat_1 = __importDefault(require("dayjs/plugin/customParseFormat"));
@@ -9356,6 +10067,24 @@ function horas() {
     return dayjs.default().hour();
 }
 /**
+ * Retorna o dia do mês atual (1-31).
+ */
+function dia() {
+    return agora().dia;
+}
+/**
+ * Retorna o mês atual (1-12).
+ */
+function mes() {
+    return agora().mes;
+}
+/**
+ * Retorna o ano atual.
+ */
+function ano() {
+    return agora().ano;
+}
+/**
  * Retorna o valor do Carimbo de Tempo Unix (Unix Timestamp).
  * É o valor em segundos desde dia 1º de janeiro de 1970
  * @returns Um valor inteiro com o número de segundos desde 01/01/1970 até hoje.
@@ -9363,6 +10092,37 @@ function horas() {
  */
 function carimboDeTempoUnix() {
     return dayjs.default().unix();
+}
+/**
+ * Retorna o Carimbo de Tempo Unix em milissegundos: o número de milissegundos
+ * desde 1º de janeiro de 1970, 00:00:00 UTC.
+ * @returns Um valor inteiro com o número de milissegundos desde 01/01/1970 até agora.
+ */
+function carimboDeTempoUnixMilissegundos() {
+    return Date.now();
+}
+/**
+ * Retorna o valor de um relógio monotônico, em milissegundos inteiros.
+ *
+ * Ao contrário do relógio do sistema, este relógio nunca volta no tempo (por exemplo,
+ * quando a hora do computador é ajustada), por isso é o adequado para medir intervalos
+ * e tempos limite. O valor em si não tem significado; apenas a diferença entre duas
+ * leituras.
+ * @returns Milissegundos de um relógio monotônico.
+ */
+function monotonicoMilissegundos() {
+    return Math.floor(performance.now());
+}
+/**
+ * Suspende a execução pelo número de milissegundos informado.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {number} milissegundos Quantos milissegundos esperar. Valores menores ou iguais a zero não esperam.
+ */
+async function dormir(_, milissegundos) {
+    const espera = Number(milissegundos);
+    if (!(espera > 0))
+        return;
+    await new Promise((resolver) => setTimeout(resolver, espera));
 }
 /**
  * Retorna um objeto de data inicializado com um Carimbo de Tempo Unix.
@@ -9380,8 +10140,15 @@ function carimboDeTempoUnixParaData(_, carimboDeTempoUnix) {
 function diaDaSemana() {
     return dayjs.default().day();
 }
+/**
+ * Retorna o nome do dia da semana atual, em português.
+ * @returns {string} O nome do dia da semana (domingo, segunda-feira, etc.).
+ */
+function nomeDiaDaSemana() {
+    return agora().nomeDiaDaSemana;
+}
 function semanaDoAno() {
-    return dayjs.default().weekYear();
+    return dayjs.default().week();
 }
 /**
  * Retorna uma instância de Date do JavaScript da data passada por parâmetro.
@@ -9406,8 +10173,40 @@ function textoParaData(_, dataComoTexto, formato = "DD/MM/YYYY") {
     const data = dayjs.default(dataComoTexto, formatoResolvido);
     return new objeto_data_1.ObjetoData(data);
 }
+/**
+ * Formata uma data conforme o formato especificado.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {ObjetoData} data A data a ser formatada.
+ * @param {string} formato O formato desejado (ex: "DD/MM/AAAA", "AAAA-MM-DD").
+ * @returns {string} A data formatada como texto.
+ */
+function formatarData(_, data, formato = "DD/MM/AAAA") {
+    if (!(data instanceof objeto_data_1.ObjetoData)) {
+        throw new excecoes_1.TempoErroEmTempoDeExecucao(null, // TODO: this.simbolo,
+        "O primeiro parâmetro de formatarData() deve ser uma data.");
+    }
+    if (typeof formato !== "string") {
+        throw new excecoes_1.TempoErroEmTempoDeExecucao(null, // TODO: this.simbolo,
+        "O segundo parâmetro de formatarData() deve ser um texto.");
+    }
+    return data.formatar(formato);
+}
+/**
+ * Calcula quantos dias completos separam duas datas.
+ * @param {any} _ O visitante da instrução, normalmente um interpretador.
+ * @param {ObjetoData} data1 A primeira data.
+ * @param {ObjetoData} data2 A segunda data.
+ * @returns {number} A diferença em dias, sempre positiva.
+ */
+function diferencaEmDias(_, data1, data2) {
+    if (!(data1 instanceof objeto_data_1.ObjetoData) || !(data2 instanceof objeto_data_1.ObjetoData)) {
+        throw new excecoes_1.TempoErroEmTempoDeExecucao(null, // TODO: this.simbolo,
+        "Ambos os parâmetros de diferencaEmDias() devem ser datas.");
+    }
+    return data1.diferencaEmDias(data2);
+}
 
-},{"./excecoes":38,"./objeto-data":40,"dayjs":559,"dayjs/locale/pt-br":560,"dayjs/plugin/customParseFormat":562,"dayjs/plugin/weekOfYear":567,"dayjs/plugin/weekYear":568}],40:[function(require,module,exports){
+},{"./excecoes":52,"./objeto-data":54,"dayjs":582,"dayjs/locale/pt-br":583,"dayjs/plugin/customParseFormat":585,"dayjs/plugin/weekOfYear":590,"dayjs/plugin/weekYear":591}],54:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -9497,6 +10296,12 @@ class ObjetoData {
     }
     get diaDaSemana() {
         return this.estruturaInterna.day();
+    }
+    /**
+     * O nome do dia da semana, em português.
+     */
+    get nomeDiaDaSemana() {
+        return this.estruturaInterna.locale('pt').format('dddd');
     }
     get semanaDoAno() {
         return this.estruturaInterna.week();
@@ -9594,6 +10399,23 @@ class ObjetoData {
         const novaData = this.estruturaInterna.subtract(milissegundos, 'millisecond');
         return new ObjetoData(novaData);
     }
+    /**
+     * Formata a data.
+     * @param {string} formato O formato desejado, em que `DD` é o dia, `MM` é o mês, e
+     *                         `AAAA` ou `AA` é o ano. O restante do texto é mantido como está.
+     * @returns {string} A data formatada.
+     */
+    formatar(formato = 'DD/MM/AAAA') {
+        return formato.replace(/AAAA|YYYY|AA|YY|MM|DD/g, (trecho) => this.estruturaInterna.format(trecho.replace(/A/g, 'Y')));
+    }
+    /**
+     * Calcula quantos dias completos separam esta data de outra.
+     * @param {ObjetoData} outraData A outra data.
+     * @returns {number} A diferença em dias, sempre positiva.
+     */
+    diferencaEmDias(outraData) {
+        return Math.abs(this.estruturaInterna.diff(outraData.estruturaInterna, 'day'));
+    }
     paraTexto() {
         return this.toString();
     }
@@ -9606,7 +10428,7 @@ class ObjetoData {
 }
 exports.ObjetoData = ObjetoData;
 
-},{"dayjs":559,"dayjs/locale/pt":561,"dayjs/plugin/customParseFormat":562,"dayjs/plugin/localizedFormat":563,"dayjs/plugin/quarterOfYear":564,"dayjs/plugin/timezone":565,"dayjs/plugin/utc":566,"dayjs/plugin/weekOfYear":567,"dayjs/plugin/weekYear":568}],41:[function(require,module,exports){
+},{"dayjs":582,"dayjs/locale/pt":584,"dayjs/plugin/customParseFormat":585,"dayjs/plugin/localizedFormat":586,"dayjs/plugin/quarterOfYear":587,"dayjs/plugin/timezone":588,"dayjs/plugin/utc":589,"dayjs/plugin/weekOfYear":590,"dayjs/plugin/weekYear":591}],55:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AnalisadorSemanticoBase = exports.tiposNumericosPrimitivos = void 0;
@@ -9714,15 +10536,25 @@ class AnalisadorSemanticoBase {
         }
     }
     /**
+     * Um caractere pode ser usado em qualquer lugar em que se espera um texto
+     * (issue #1537). Por isso, nas verificações de tipos, `caractere` é tratado
+     * como `texto`.
+     * @param {string | undefined} tipo O tipo.
+     * @returns {string | undefined} O tipo usado nas verificações.
+     */
+    tipoParaVerificacao(tipo) {
+        return tipo === 'caractere' ? 'texto' : tipo;
+    }
+    /**
      * Obtém o tipo de uma expressão (pode ser Literal, Variavel, Binario, Leia, etc)
      */
     obterTipoExpressao(expressao) {
         if (expressao instanceof construtos_1.Literal) {
-            return expressao.tipo;
+            return this.tipoParaVerificacao(expressao.tipo);
         }
         if (expressao instanceof construtos_1.Variavel) {
             const variavel = this.gerenciadorEscopos.buscar(expressao.simbolo.lexema);
-            return variavel?.tipo || null;
+            return this.tipoParaVerificacao(variavel?.tipo) || null;
         }
         if (expressao instanceof construtos_1.Binario) {
             // Para binários, tentamos inferir o tipo baseado nos operandos
@@ -10128,6 +10960,9 @@ class AnalisadorSemanticoBase {
     visitarExpressaoAgrupamento(expressao) {
         return Promise.resolve();
     }
+    visitarExpressaoAtribuicaoMultipla(_expressao) {
+        return Promise.resolve();
+    }
     visitarExpressaoAtribuicaoPorIndice(expressao) {
         return Promise.resolve();
     }
@@ -10215,7 +11050,7 @@ class AnalisadorSemanticoBase {
 }
 exports.AnalisadorSemanticoBase = AnalisadorSemanticoBase;
 
-},{"../construtos":109,"../declaracoes":159,"../interfaces":223,"../quebras":297,"./gerenciador-escopos":46,"./tabela-diagnosticos-semanticos":49}],42:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../interfaces":238,"../quebras":321,"./gerenciador-escopos":60,"./tabela-diagnosticos-semanticos":63}],56:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -10235,6 +11070,7 @@ const pilha_variaveis_1 = require("./pilha-variaveis");
 const primitivas_texto_1 = __importDefault(require("../bibliotecas/primitivas-texto"));
 const primitivas_vetor_1 = __importDefault(require("../bibliotecas/primitivas-vetor"));
 const extensao_1 = require("../declaracoes/extensao");
+const caractere_1 = require("../interpretador/estruturas/caractere");
 /**
  * O Analisador Semântico de Delégua.
  */
@@ -10368,8 +11204,15 @@ class AnalisadorSemantico extends analisador_semantico_base_1.AnalisadorSemantic
             }
             if (declaracao.inicializador instanceof construtos_1.Literal) {
                 const literal = declaracao.inicializador;
-                if (declaracao.tipo === 'texto' && literal.tipo !== 'texto') {
+                const tipoLiteral = this.tipoParaVerificacao(literal.tipo);
+                if (declaracao.tipo === 'texto' && tipoLiteral !== 'texto') {
                     this.erro(declaracao.simbolo, `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um valor do tipo texto. Atual: ${literal.tipo}.`);
+                }
+                // Uma variável `caractere` aceita um caractere ou um texto de uma letra (issue #1537).
+                if (declaracao.tipo === 'caractere' &&
+                    !(literal.tipo === 'caractere' ||
+                        (typeof literal.valor === 'string' && (0, caractere_1.ehUmCaractere)(literal.valor)))) {
+                    this.erro(declaracao.simbolo, `Atribuição inválida para '${declaracao.simbolo.lexema}': é esperado um único caractere. Atual: ${literal.tipo}.`);
                 }
                 if (analisador_semantico_base_1.tiposNumericosPrimitivos.includes(declaracao.tipo) &&
                     !analisador_semantico_base_1.tiposNumericosPrimitivos.includes(literal.tipo)) {
@@ -10589,6 +11432,17 @@ class AnalisadorSemantico extends analisador_semantico_base_1.AnalisadorSemantic
         }
         return Promise.resolve();
     }
+    /**
+     * Atribuição múltipla (`a, b = 10, 20`): cada par de alvo e valor passa
+     * pelas mesmas verificações de uma atribuição simples, como constantes e
+     * tipos (issue #1508).
+     * @param {AtribuicaoMultipla} expressao A atribuição múltipla.
+     */
+    async visitarExpressaoAtribuicaoMultipla(expressao) {
+        for (const [indice, alvo] of expressao.alvos.entries()) {
+            await this.visitarExpressaoDeAtribuicao(new construtos_1.Atribuir(expressao.hashArquivo, alvo, expressao.valores[indice]));
+        }
+    }
     visitarExpressaoDeAtribuicao(expressao) {
         let simboloAlvo;
         switch (expressao.alvo.constructor) {
@@ -10647,7 +11501,7 @@ class AnalisadorSemantico extends analisador_semantico_base_1.AnalisadorSemantic
                 let valorLiteral = typeof expressao.valor.valor;
                 if (!['qualquer'].includes(valor.tipo)) {
                     if (valorLiteral === 'string') {
-                        if (valor.tipo != 'texto') {
+                        if (this.tipoParaVerificacao(valor.tipo) != 'texto') {
                             this.erro(simboloAlvo, `Esperado tipo '${valor.tipo}' na atribuição.`);
                             return Promise.resolve();
                         }
@@ -10774,7 +11628,8 @@ class AnalisadorSemantico extends analisador_semantico_base_1.AnalisadorSemantic
                         const tiposNumericos = analisador_semantico_base_1.tiposNumericosPrimitivos;
                         const ambosSaoNumericos = tiposNumericos.includes(condicaoLiteral.tipo) &&
                             tiposNumericos.includes(tipo);
-                        if (condicaoLiteral.tipo !== tipo &&
+                        if (this.tipoParaVerificacao(condicaoLiteral.tipo) !==
+                            this.tipoParaVerificacao(tipo) &&
                             !ambosSaoNumericos &&
                             tipo !== 'qualquer') {
                             this.erro({
@@ -11897,14 +12752,44 @@ class AnalisadorSemantico extends analisador_semantico_base_1.AnalisadorSemantic
         }
         // Verifica variáveis não usadas ao final
         this.verificarVariaveisNaoUsadas();
+        this.verificarTextosEntreAspasSimples(declaracoes);
         return {
             diagnosticos: this.diagnosticos,
         };
     }
+    /**
+     * Aspas simples são para um único caractere, e aspas duplas para textos
+     * (issue #1537). Literais entre aspas simples que não têm exatamente um
+     * caractere, como `'abc'` ou `''`, continuam sendo textos, mas geram um aviso.
+     * @param {Declaracao[]} declaracoes As declarações analisadas.
+     */
+    verificarTextosEntreAspasSimples(declaracoes) {
+        const visitados = new Set();
+        const pendentes = [...declaracoes];
+        while (pendentes.length > 0) {
+            const atual = pendentes.pop();
+            if (atual === null || typeof atual !== 'object' || visitados.has(atual)) {
+                continue;
+            }
+            visitados.add(atual);
+            if (atual instanceof construtos_1.Literal &&
+                atual.delimitadorTexto === "'" &&
+                typeof atual.valor === 'string' &&
+                !(0, caractere_1.ehUmCaractere)(atual.valor)) {
+                this.aviso({
+                    lexema: `'${atual.valor}'`,
+                    tipo: 'TEXTO',
+                    linha: atual.linha,
+                    hashArquivo: atual.hashArquivo,
+                }, `Aspas simples são para um único caractere. Use aspas duplas para textos: "${atual.valor}".`, 'SEMANTICO_TEXTO_ENTRE_ASPAS_SIMPLES');
+            }
+            pendentes.push(...Object.values(atual));
+        }
+    }
 }
 exports.AnalisadorSemantico = AnalisadorSemantico;
 
-},{"../avaliador-sintatico/comum":53,"../avaliador-sintatico/micro-avaliador-sintatico":66,"../bibliotecas/primitivas-texto":74,"../bibliotecas/primitivas-vetor":76,"../construtos":109,"../declaracoes":159,"../declaracoes/extensao":154,"../interfaces/erros":220,"../lexador/micro-lexador":294,"./analisador-semantico-base":41,"./classes-nativas":43,"./gerenciador-escopos":46,"./pilha-variaveis":48}],43:[function(require,module,exports){
+},{"../avaliador-sintatico/comum":67,"../avaliador-sintatico/micro-avaliador-sintatico":80,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../declaracoes":174,"../declaracoes/extensao":169,"../interfaces/erros":235,"../interpretador/estruturas/caractere":268,"../lexador/micro-lexador":318,"./analisador-semantico-base":55,"./classes-nativas":57,"./gerenciador-escopos":60,"./pilha-variaveis":62}],57:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.criarClassesNativas = criarClassesNativas;
@@ -11944,15 +12829,15 @@ function criarClassesNativas() {
     return [objeto, excecao];
 }
 
-},{"../construtos":109,"../declaracoes":159}],44:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174}],58:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],45:[function(require,module,exports){
+},{}],59:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],46:[function(require,module,exports){
+},{}],60:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GerenciadorEscopos = void 0;
@@ -12030,7 +12915,7 @@ class GerenciadorEscopos {
 }
 exports.GerenciadorEscopos = GerenciadorEscopos;
 
-},{}],47:[function(require,module,exports){
+},{}],61:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -12056,7 +12941,7 @@ __exportStar(require("./pilha-variaveis"), exports);
 __exportStar(require("./tabela-diagnosticos-semanticos"), exports);
 __exportStar(require("./variavel-hipotetica-interface"), exports);
 
-},{"./analisador-semantico":42,"./analisador-semantico-base":41,"./escopo-variavel":44,"./funcao-hipotetica-interface":45,"./gerenciador-escopos":46,"./pilha-variaveis":48,"./tabela-diagnosticos-semanticos":49,"./variavel-hipotetica-interface":50}],48:[function(require,module,exports){
+},{"./analisador-semantico":56,"./analisador-semantico-base":55,"./escopo-variavel":58,"./funcao-hipotetica-interface":59,"./gerenciador-escopos":60,"./pilha-variaveis":62,"./tabela-diagnosticos-semanticos":63,"./variavel-hipotetica-interface":64}],62:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PilhaVariaveis = void 0;
@@ -12083,7 +12968,7 @@ class PilhaVariaveis {
 }
 exports.PilhaVariaveis = PilhaVariaveis;
 
-},{}],49:[function(require,module,exports){
+},{}],63:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TABELA_AVISOS_SEMANTICOS = exports.TABELA_ERROS_SEMANTICOS = void 0;
@@ -12128,6 +13013,11 @@ exports.TABELA_AVISOS_SEMANTICOS = [
         padroesMensagem: [/nao utilizada/i, /n(?:ao|\u00e3o) utilizada/i, /nunca (?:\u00e9 )?usada/i],
     },
     {
+        codigoDiagnostico: 'SEMANTICO_TEXTO_ENTRE_ASPAS_SIMPLES',
+        descricao: 'Texto entre aspas simples: aspas simples sao para um unico caractere.',
+        padroesMensagem: [/aspas simples s(?:ao|\u00e3o) para um (?:u|\u00fa)nico caractere/i],
+    },
+    {
         codigoDiagnostico: 'SEMANTICO_AVISO_GENERICO',
         descricao: 'Aviso semantico nao categorizado.',
         padroesMensagem: [],
@@ -12156,11 +13046,11 @@ function inferirCodigoDiagnosticoSemantico(mensagem, severidade) {
     return 'SEMANTICO_DIAGNOSTICO_GENERICO';
 }
 
-},{"../interfaces":223}],50:[function(require,module,exports){
+},{"../interfaces":238}],64:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],51:[function(require,module,exports){
+},{}],65:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -12474,7 +13364,7 @@ class AvaliadorSintaticoBase {
 }
 exports.AvaliadorSintaticoBase = AvaliadorSintaticoBase;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/comum":302,"./erro-avaliador-sintatico":62}],52:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/comum":326,"./erro-avaliador-sintatico":76}],66:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -12494,6 +13384,7 @@ const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatic
 const comum_1 = require("./comum");
 const montao_tipos_1 = require("./montao-tipos");
 const elemento_montao_tipos_1 = require("./elemento-montao-tipos");
+const estruturas_1 = require("../interpretador/estruturas");
 const simbolo_1 = require("../lexador/simbolo");
 const delegua_1 = __importDefault(require("../tipos-de-dados/delegua"));
 const delegua_2 = __importDefault(require("../tipos-de-simbolos/delegua"));
@@ -12582,90 +13473,93 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'texto', primitivas_texto_1.default);
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'vetor', primitivas_vetor_1.default);
     }
+    /**
+     * Analisa uma anotação de tipo a partir do símbolo atual. Por convenção, ao
+     * final o símbolo atual é o último símbolo da anotação.
+     * Aceita tipos elementares, classes, interfaces, vetores de qualquer
+     * profundidade (`inteiro[][]`), `funcao<...>` e `dicionario<chave, valor>` (issue #1507).
+     * @returns {string} O tipo, como texto (ex.: `dicionario<texto, inteiro[]>`).
+     */
     verificarDefinicaoTipoAtual() {
-        const tipos = [...Object.values(delegua_1.default)];
-        if (this.simbolos[this.atual].lexema in this.tiposDefinidosEmCodigo) {
-            const nomeBase = this.simbolos[this.atual].lexema;
-            if (this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior(); // avança do tipo para '['
-                if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
-                    throw this.erro(this.simbolos[this.atual], `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`);
-                }
-                this.avancarEDevolverAnterior(); // avança de '[' para ']'
-                return `${nomeBase}[]`;
+        const tipo = this.analisarAnotacaoTipo();
+        this.atual--;
+        return tipo;
+    }
+    /**
+     * Analisa uma anotação de tipo, consumindo todos os seus símbolos.
+     * @returns {string} O tipo, como texto.
+     */
+    analisarAnotacaoTipo() {
+        let tipo = this.analisarTipoBaseAnotacao();
+        while (this.verificarTipoSimboloAtual(delegua_2.default.COLCHETE_ESQUERDO)) {
+            if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
+                const simboloSeguinte = this.simbolos[this.atual + 1] ?? this.simbolos[this.atual];
+                throw this.erro(simboloSeguinte, `Esperado símbolo de fechamento do vetor: ']'. Atual: ${simboloSeguinte.lexema}`);
             }
-            return nomeBase;
+            this.avancarEDevolverAnterior(); // '['
+            this.avancarEDevolverAnterior(); // ']'
+            tipo = `${tipo}[]`;
         }
-        if (this.simbolos[this.atual].lexema in this.interfacesDeclaradas) {
-            return this.simbolos[this.atual].lexema;
-        }
+        return tipo;
+    }
+    /**
+     * Analisa a parte de uma anotação de tipo antes de eventuais `[]`.
+     * @returns {string} O tipo base, como texto.
+     */
+    analisarTipoBaseAnotacao() {
         const lexemaOriginal = this.simbolos[this.atual].lexema;
+        if (lexemaOriginal in this.tiposDefinidosEmCodigo || lexemaOriginal in this.interfacesDeclaradas) {
+            this.avancarEDevolverAnterior();
+            return lexemaOriginal;
+        }
         // `decimal` é sinônimo de `real` como nome de tipo; `real` é o nome
         // preferido e é o único usado internamente a partir daqui.
         const lexemaElementarBruto = lexemaOriginal.toLowerCase();
         const lexemaElementar = lexemaElementarBruto === 'decimal' ? 'real' : lexemaElementarBruto;
-        const tipoElementarResolvido = tipos.find((tipo) => tipo === lexemaElementar);
+        const tipoElementarResolvido = Object.values(delegua_1.default).find((tipo) => tipo === lexemaElementar);
+        this.avancarEDevolverAnterior();
+        // Tipos não reconhecidos (ex.: anotações vindas de módulos externos ainda
+        // não resolvidos) são mantidos como escritos.
         if (!tipoElementarResolvido) {
-            // Mantém o avaliador sintático sincronizado mesmo com tipos não reconhecidos
-            // (ex.: anotações vindas de módulos externos ainda não resolvidos).
-            // Assim evitamos que o próximo token (como '[') seja interpretado
-            // como início de outra produção e gere erros encadeados.
-            if (this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior();
-                if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
-                    throw this.erro(this.simbolos[this.atual], `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`);
-                }
-                this.avancarEDevolverAnterior();
-                return `${lexemaOriginal}[]`;
-            }
             return lexemaOriginal;
         }
         if ((tipoElementarResolvido === 'funcao' || tipoElementarResolvido === 'função') &&
-            this.verificarTipoProximoSimbolo(delegua_2.default.MENOR)) {
-            this.avancarEDevolverAnterior(); // avança por 'funcao'
-            this.avancarEDevolverAnterior(); // avança por '<'
+            this.verificarSeSimboloAtualEIgualA(delegua_2.default.MENOR)) {
             const tiposParametros = [];
             do {
-                tiposParametros.push(this.simbolos[this.atual].lexema);
-                this.avancarEDevolverAnterior();
+                tiposParametros.push(this.analisarAnotacaoTipo());
             } while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA));
-            // this.atual aponta para '>'
-            const tipoFuncaoGenerico = `${tipoElementarResolvido}<${tiposParametros.join(', ')}>`;
-            if (this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_ESQUERDO)) {
-                this.avancarEDevolverAnterior(); // avança por '>'
-                // this.atual aponta para '['
-                if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
-                    throw this.erro(this.simbolos[this.atual], `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`);
-                }
-                this.avancarEDevolverAnterior(); // avança por '['
-                // this.atual aponta para ']'
-                return `${tipoFuncaoGenerico}[]`;
-            }
-            return tipoFuncaoGenerico;
+            this.consumirFechamentoTipoGenerico(tipoElementarResolvido);
+            return `${tipoElementarResolvido}<${tiposParametros.join(', ')}>`;
         }
-        if (this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_ESQUERDO)) {
-            const tiposVetores = [
-                'funcao[]',
-                'função[]',
-                'inteiro[]',
-                'logico[]',
-                'lógico[]',
-                'longo[]',
-                'numero[]',
-                'número[]',
-                'qualquer[]',
-                'real[]',
-                'texto[]',
-            ];
-            this.avancarEDevolverAnterior();
-            if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
-                throw this.erro(this.simbolos[this.atual], `Esperado símbolo de fechamento do vetor: ']'. Atual: ${this.simbolos[this.atual].lexema}`);
-            }
-            const tipoVetor = tiposVetores.find((tipo) => tipo === `${lexemaElementar}[]`);
-            this.avancarEDevolverAnterior();
-            return tipoVetor;
+        if ((0, comum_1.ehTipoDicionario)(tipoElementarResolvido) &&
+            this.verificarSeSimboloAtualEIgualA(delegua_2.default.MENOR)) {
+            const tipoChave = this.analisarAnotacaoTipo();
+            this.consumir(delegua_2.default.VIRGULA, "Esperado ',' entre os tipos da chave e do valor do dicionário.");
+            const tipoValor = this.analisarAnotacaoTipo();
+            this.consumirFechamentoTipoGenerico(tipoElementarResolvido);
+            return `${tipoElementarResolvido}<${tipoChave}, ${tipoValor}>`;
         }
         return tipoElementarResolvido;
+    }
+    /**
+     * Consome o `>` que fecha um tipo genérico, como `dicionario<texto, inteiro>`.
+     * Em tipos aninhados, como `dicionario<texto, dicionario<texto, inteiro>>`, o
+     * léxico produz `>>`: este método consome apenas o primeiro `>`, deixando o
+     * segundo para o tipo externo.
+     * @param {string} nomeTipo O nome do tipo genérico, para a mensagem de erro.
+     */
+    consumirFechamentoTipoGenerico(nomeTipo) {
+        const simboloAtual = this.simbolos[this.atual];
+        if (simboloAtual?.tipo === delegua_2.default.MAIOR_MAIOR) {
+            this.simbolos[this.atual] = {
+                ...simboloAtual,
+                tipo: delegua_2.default.MAIOR,
+                lexema: '>',
+            };
+            return;
+        }
+        this.consumir(delegua_2.default.MAIOR, `Esperado '>' ao final do tipo '${nomeTipo}'.`);
     }
     async construtoAjuda() {
         const simboloAjuda = this.avancarEDevolverAnterior();
@@ -12747,6 +13641,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     return await this.construtoTupla();
                 }
                 throw this.erro(this.simbolos[this.atual], `Esperado parêntese esquerdo após colchete esquerdo para definição de chave de dicionário. Atual: ${this.simbolos[this.atual].tipo}.`);
+            case delegua_2.default.NULO:
+                throw this.erro(this.simbolos[this.atual], "'nulo' não pode ser usado como chave de dicionário.");
             default:
                 throw this.erro(this.simbolos[this.atual], `Símbolo ${this.simbolos[this.atual].tipo} inesperado ou inválido como chave de dicionário.`);
         }
@@ -12792,12 +13688,66 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
      *     x--
      *     --x
      */
+    /**
+     * Elementos de tuplas não podem ser modificados, nem por atribuição composta
+     * (`t[0] += 5`) nem por incremento ou decremento (`t[0]++`) (issue #1501).
+     * @param {ConstrutoInterface} alvo O alvo da modificação.
+     * @param {SimboloInterface} operador O operador, para a posição do erro.
+     */
+    verificarElementoModificavel(alvo, operador) {
+        if (alvo instanceof construtos_1.AcessoIndiceVariavel && alvo.entidadeChamada.tipo === 'tupla') {
+            throw this.erro(operador, 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.');
+        }
+    }
     proximoSimboloEIncrementoOuDecrementoPosfixado() {
         const simboloAtual = this.simbolos[this.atual];
         const simboloAnterior = this.simbolos[this.atual - 1];
         return (!!simboloAtual &&
             [delegua_2.default.INCREMENTAR, delegua_2.default.DECREMENTAR].includes(simboloAtual.tipo) &&
             (!simboloAnterior || simboloAnterior.linha === simboloAtual.linha));
+    }
+    ehTuplaComColchetes() {
+        if (!this.verificarTipoSimboloAtual(delegua_2.default.PARENTESE_ESQUERDO)) {
+            return false;
+        }
+        let profundidadeParenteses = 0;
+        let profundidadeColchetes = 0;
+        let profundidadeChaves = 0;
+        let temVirgulaNoTopo = false;
+        for (let i = this.atual; i < this.simbolos.length; i++) {
+            const tipo = this.simbolos[i].tipo;
+            if (tipo === delegua_2.default.PARENTESE_ESQUERDO) {
+                profundidadeParenteses++;
+            }
+            else if (tipo === delegua_2.default.PARENTESE_DIREITO) {
+                profundidadeParenteses--;
+                if (profundidadeParenteses === 0) {
+                    const proximo = this.simbolos[i + 1];
+                    return (temVirgulaNoTopo &&
+                        proximo !== undefined &&
+                        proximo.tipo === delegua_2.default.COLCHETE_DIREITO);
+                }
+            }
+            else if (tipo === delegua_2.default.COLCHETE_ESQUERDO) {
+                profundidadeColchetes++;
+            }
+            else if (tipo === delegua_2.default.COLCHETE_DIREITO) {
+                profundidadeColchetes--;
+            }
+            else if (tipo === delegua_2.default.CHAVE_ESQUERDA) {
+                profundidadeChaves++;
+            }
+            else if (tipo === delegua_2.default.CHAVE_DIREITA) {
+                profundidadeChaves--;
+            }
+            else if (tipo === delegua_2.default.VIRGULA &&
+                profundidadeParenteses === 1 &&
+                profundidadeColchetes === 0 &&
+                profundidadeChaves === 0) {
+                temVirgulaNoTopo = true;
+            }
+        }
+        return false;
     }
     async construtoTupla() {
         const expressao = await this.expressao();
@@ -12882,7 +13832,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         }
         this.consumir(delegua_2.default.COLCHETE_DIREITO, 'Espero fechamento de colchetes após condição.');
         const tipoVetor = this.resolverTipoIteravel(vetor) || 'qualquer';
-        if (!tipoVetor.endsWith('[]') && !['qualquer', 'vetor'].includes(tipoVetor)) {
+        if (!tipoVetor.endsWith('[]') && !['qualquer', 'vetor', 'tupla'].includes(tipoVetor)) {
             throw this.erro(localizacaoVetor, `Variável ou constante em 'para cada' não é iterável. Tipo resolvido: ${tipoVetor}.`);
         }
         const variavelIteracao = new construtos_1.Variavel(this.hashArquivo, simboloVariavelIteracao);
@@ -12893,6 +13843,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         ])), retornoExpressao.tipo ? `${retornoExpressao.tipo}[]` : 'qualquer[]');
     }
     async primario() {
+        if (this.estaNoFinal()) {
+            throw this.erroFimInesperado();
+        }
         const simboloAtual = this.simbolos[this.atual];
         let valores = [];
         switch (simboloAtual.tipo) {
@@ -12906,7 +13859,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.COLCHETE_DIREITO)) {
                     return new construtos_1.Vetor(this.hashArquivo, simboloAtual.linha, [], 'qualquer[]');
                 }
-                if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.PARENTESE_ESQUERDO)) {
+                if (this.ehTuplaComColchetes()) {
+                    this.avancarEDevolverAnterior();
                     return this.construtoTupla();
                 }
                 // Ao resolver a expressão aqui, identificadores dentro da expressão de compreensão
@@ -13041,12 +13995,18 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             case delegua_2.default.NÚMERO:
             case delegua_2.default.TEXTO:
                 const simboloNumeroTexto = this.avancarEDevolverAnterior();
-                const tipoInferido = simboloNumeroTexto.ehNumeroReal
-                    ? 'real'
-                    : (0, inferenciador_1.inferirTipoVariavel)(simboloNumeroTexto.literal);
                 const delimitadorTexto = simboloNumeroTexto.tipo === delegua_2.default.TEXTO
                     ? simboloNumeroTexto.delimitadorTexto
                     : undefined;
+                // Um único caractere entre aspas simples é um `caractere` (issue #1537).
+                const ehCaractere = delimitadorTexto === "'" &&
+                    typeof simboloNumeroTexto.literal === 'string' &&
+                    (0, estruturas_1.ehUmCaractere)(simboloNumeroTexto.literal);
+                const tipoInferido = ehCaractere
+                    ? 'caractere'
+                    : simboloNumeroTexto.ehNumeroReal
+                        ? 'real'
+                        : (0, inferenciador_1.inferirTipoVariavel)(simboloNumeroTexto.literal);
                 return new construtos_1.Literal(this.hashArquivo, Number(simboloNumeroTexto.linha), simboloNumeroTexto.literal, tipoInferido, delimitadorTexto);
             case delegua_2.default.PARA:
                 const simboloPara = this.avancarEDevolverAnterior();
@@ -13371,6 +14331,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 // deve retornar um unário pós-fixado correspondente.
                 if (this.proximoSimboloEIncrementoOuDecrementoPosfixado()) {
                     const simboloIncrementoDecremento = this.avancarEDevolverAnterior();
+                    this.verificarElementoModificavel(expressaoAnterior, simboloIncrementoDecremento);
                     return new construtos_1.Unario(this.hashArquivo, simboloIncrementoDecremento, expressaoAnterior, 'DEPOIS');
                 }
                 return expressaoAnterior;
@@ -13400,6 +14361,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     const primitivaDicionarioSelecionada = primitivas_dicionario_1.default[construtoTipado.simbolo.lexema];
                     return new construtos_1.AcessoMetodo(construtoTipado.hashArquivo, construtoTipado.objeto, construtoTipado.simbolo.lexema, primitivaDicionarioSelecionada.tipoRetorno);
                 }
+                // Dicionários podem guardar funções em chaves (`d.f()`): o membro
+                // só pode ser verificado em tempo de execução.
                 break;
             case delegua_1.default.INTEIRO:
             case delegua_1.default.NUMERO:
@@ -13408,7 +14371,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     const primitivaNumeroSelecionada = primitivas_numero_1.default[construtoTipado.simbolo.lexema];
                     return new construtos_1.AcessoMetodo(construtoTipado.hashArquivo, construtoTipado.objeto, construtoTipado.simbolo.lexema, primitivaNumeroSelecionada.tipoRetorno);
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
             case delegua_1.default.MODULO:
             case delegua_1.default.MÓDULO:
                 // Há dois casos para resolução de módulo:
@@ -13425,7 +14388,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     const primitivaTextoSelecionada = primitivas_texto_1.default[construtoTipado.simbolo.lexema];
                     return new construtos_1.AcessoMetodo(construtoTipado.hashArquivo, construtoTipado.objeto, construtoTipado.simbolo.lexema, primitivaTextoSelecionada.tipoRetorno);
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
             case delegua_1.default.VETOR:
             case delegua_1.default.VETOR_NUMERO:
             case delegua_1.default.VETOR_NÚMERO:
@@ -13434,9 +14397,19 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     const primitivaVetorSelecionada = primitivas_vetor_1.default[construtoTipado.simbolo.lexema];
                     return new construtos_1.AcessoMetodo(construtoTipado.hashArquivo, construtoTipado.objeto, construtoTipado.simbolo.lexema, primitivaVetorSelecionada.tipoRetorno);
                 }
-                break;
+                throw this.erroPrimitivaInexistente(construtoTipado);
         }
         return entidadeChamadaResolvida;
+    }
+    /**
+     * Chamada de método inexistente em valor de tipo primitivo conhecido (texto,
+     * número, vetor ou dicionário). É o mesmo erro da inferência de tipos de
+     * variáveis, também em declarações de expressão e argumentos (issue #1503).
+     * @param {AcessoMetodoOuPropriedade} construtoTipado O acesso ao método.
+     * @returns {ErroAvaliadorSintatico} O erro.
+     */
+    erroPrimitivaInexistente(construtoTipado) {
+        return this.erro(construtoTipado.simbolo, `Primitiva '${construtoTipado.simbolo.lexema}' não existe.`);
     }
     obterTiposParaConsultaPrimitiva(tipo) {
         switch (tipo) {
@@ -13449,6 +14422,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             case delegua_1.default.REAL:
                 return ['número'];
             case delegua_1.default.TEXTO:
+            // Métodos de um caractere são os de texto (issue #1537).
+            case delegua_1.default.CARACTERE:
                 return ['texto'];
             case delegua_1.default.VETOR:
             case delegua_1.default.VETOR_INTEIRO:
@@ -13464,7 +14439,11 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         }
     }
     resolverAcessoMetodoConhecido(construtoTipado) {
-        const tiposParaConsulta = this.obterTiposParaConsultaPrimitiva(construtoTipado.tipo);
+        // Métodos de `extensão de objeto` valem para valores de qualquer tipo.
+        const tiposParaConsulta = [
+            ...this.obterTiposParaConsultaPrimitiva(construtoTipado.tipo),
+            'objeto',
+        ];
         for (const tipoConsulta of tiposParaConsulta) {
             const primitivasPorTipo = this.primitivasConhecidas[tipoConsulta];
             if (!primitivasPorTipo) {
@@ -13669,6 +14648,10 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 operador.tipo === delegua_2.default.NAO) {
                 this.verificarOperandoNegacao(operador, direito);
             }
+            if (operador.tipo === delegua_2.default.INCREMENTAR ||
+                operador.tipo === delegua_2.default.DECREMENTAR) {
+                this.verificarElementoModificavel(direito, operador);
+            }
             return new construtos_1.Unario(this.hashArquivo, operador, direito, 'ANTES');
         }
         return await this.chamar();
@@ -13677,11 +14660,13 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         if (esquerda instanceof construtos_1.Literal && direita instanceof construtos_1.Literal) {
             const tipoEsquerda = esquerda.tipo;
             const tipoDireita = direita.tipo;
+            // Caracteres e textos podem ser comparados entre si (issue #1537).
+            const textual = (tipo) => (tipo === 'caractere' ? 'texto' : tipo);
             if (tipoEsquerda !== 'qualquer' &&
                 tipoEsquerda !== 'nulo' &&
                 tipoDireita !== 'qualquer' &&
                 tipoDireita !== 'nulo' &&
-                tipoEsquerda !== tipoDireita) {
+                textual(tipoEsquerda) !== textual(tipoDireita)) {
                 this.erros.push(this.erro(operador, `Operadores de comparação não podem ser usados com tipos diferentes. Tipos recebidos: '${tipoEsquerda}' e '${tipoDireita}'.`));
             }
         }
@@ -13743,12 +14728,12 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         if (this.verificarOperacaoUnariaEmVetor(direito)) {
             throw this.erro(operador, `Operação inválida: não é possível realizar operação ${operador.lexema} com expressão unária aplicada a vetor.`);
         }
-        if (esquerdo.tipo === 'vetor' || esquerdo.tipo.endsWith('[]')) {
+        if (esquerdo.tipo === 'vetor' || !!esquerdo.tipo?.endsWith('[]')) {
             if (['dicionario', 'dicionário', 'nulo'].includes(direito.tipo)) {
                 throw this.erro(operador, `Operação inválida: não é possível realizar operação ${operador.lexema} entre vetor e ${direito.tipo}.`);
             }
         }
-        if (direito.tipo === 'vetor' || direito.tipo.endsWith('[]')) {
+        if (direito.tipo === 'vetor' || !!direito.tipo?.endsWith('[]')) {
             if (['dicionario', 'dicionário', 'nulo'].includes(esquerdo.tipo)) {
                 throw this.erro(operador, `Operação inválida: não é possível realizar operação ${operador.lexema} entre vetor e ${esquerdo.tipo}.`);
             }
@@ -13889,7 +14874,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
      * Sobrescreve o método da base para usar seTernario() em vez de ou().
      */
     async tupla() {
-        let expressao = await this.seTernario();
+        // Entre parênteses, uma atribuição pode ser usada como valor: `1 + (x = 6)` (issue #1500).
+        let expressao = await this.atribuir();
         // Se não há vírgula, retorna a expressão simples
         if (!this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA)) {
             return expressao;
@@ -13912,7 +14898,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         const expressao = await this.seTernario();
         // Atribuição composta: todo o lado direito é calculado antes da operação, ou seja,
         // `n -= 2 + 3` equivale a `n = n - (2 + 3)`.
-        if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.MAIS_IGUAL, delegua_2.default.MENOS_IGUAL, delegua_2.default.MULTIPLICACAO_IGUAL, delegua_2.default.DIVISAO_IGUAL, delegua_2.default.DIVISAO_INTEIRA_IGUAL, delegua_2.default.MODULO_IGUAL)) {
+        if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.MAIS_IGUAL, delegua_2.default.MENOS_IGUAL, delegua_2.default.MULTIPLICACAO_IGUAL, delegua_2.default.DIVISAO_IGUAL, delegua_2.default.DIVISAO_INTEIRA_IGUAL, delegua_2.default.MODULO_IGUAL, delegua_2.default.EXPONENCIACAO_IGUAL)) {
             const operador = this.simbolos[this.atual - 1];
             const direito = await this.seTernario();
             if (operador.tipo !== delegua_2.default.MAIS_IGUAL) {
@@ -13920,13 +14906,20 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             }
             const operacao = new construtos_1.Binario(this.hashArquivo, expressao, operador, direito);
             if (expressao instanceof construtos_1.AcessoIndiceVariavel) {
-                return new construtos_1.Atribuir(this.hashArquivo, expressao.entidadeChamada, operacao, expressao.indice, operador);
+                this.verificarElementoModificavel(expressao, operador);
+                if (construtos_1.Atribuir.alvoSuportaIndice(expressao.entidadeChamada)) {
+                    return new construtos_1.Atribuir(this.hashArquivo, expressao.entidadeChamada, operacao, expressao.indice, operador);
+                }
+                // Elemento de elemento (`d["a"][0] += 1`), de propriedade (`p.v[0] += 1`)
+                // ou de variável de outro tipo: atribuição por índice com operador (issue #1501).
+                return new construtos_1.AtribuicaoPorIndice(this.hashArquivo, expressao.linha, expressao.entidadeChamada, expressao.indice, operacao, operador);
             }
             return new construtos_1.Atribuir(this.hashArquivo, expressao, operacao, undefined, operador);
         }
         else if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.IGUAL, delegua_2.default.SETA_ESQUERDA)) {
             const igual = this.simbolos[this.atual - 1];
-            const valor = await this.seTernario();
+            // Atribuição encadeada, associativa à direita: `x = a = 7` (issue #1500).
+            const valor = await this.atribuir();
             switch (expressao.constructor) {
                 case construtos_1.Variavel:
                     return new construtos_1.Atribuir(this.hashArquivo, expressao, valor);
@@ -13962,6 +14955,16 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
     }
     async blocoEscopo() {
         this.pilhaEscopos.empilhar(new informacao_escopo_1.InformacaoEscopo());
+        // Corpo de função ou de método: os parâmetros pertencem a este escopo.
+        if (this.escopoParametrosPendente !== undefined) {
+            for (const [nome, informacao] of Object.entries(this.escopoParametrosPendente.elementosSintaticos)) {
+                this.pilhaEscopos.definirInformacoesVariavel(nome, informacao);
+            }
+            this.escopoParametrosPendente = undefined;
+        }
+        // Funções declaradas no bloco podem ser chamadas antes da declaração,
+        // inclusive por outras funções do mesmo bloco (issue #1508).
+        this.predeclararFuncoes(this.atual);
         let declaracoes = [];
         while (!this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_DIREITA) &&
             !this.estaNoFinal()) {
@@ -14043,6 +15046,26 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             this.blocos -= 1;
         }
     }
+    /**
+     * Avança até o próximo `caso`, `padrao` ou `}` do `escolha` atual, ignorando
+     * os que estiverem dentro de blocos aninhados (issue #1534).
+     */
+    sincronizarEscolha() {
+        let profundidade = 0;
+        while (!this.estaNoFinal()) {
+            const tipo = this.simbolos[this.atual].tipo;
+            if (profundidade === 0 && [delegua_2.default.CASO, delegua_2.default.PADRAO, delegua_2.default.CHAVE_DIREITA].includes(tipo)) {
+                return;
+            }
+            if (tipo === delegua_2.default.CHAVE_ESQUERDA) {
+                profundidade++;
+            }
+            else if (tipo === delegua_2.default.CHAVE_DIREITA) {
+                profundidade--;
+            }
+            this.avancarEDevolverAnterior();
+        }
+    }
     async declaracaoEscolha() {
         try {
             this.blocos += 1;
@@ -14050,8 +15073,12 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             this.consumir(delegua_2.default.CHAVE_ESQUERDA, "Esperado '{' antes do escopo do 'escolha'.");
             const caminhos = [];
             let caminhoPadrao = null;
-            while (!this.verificarSeSimboloAtualEIgualA(delegua_2.default.CHAVE_DIREITA) &&
-                !this.estaNoFinal()) {
+            let escopoFechado = false;
+            while (!this.estaNoFinal()) {
+                if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.CHAVE_DIREITA)) {
+                    escopoFechado = true;
+                    break;
+                }
                 if (this.simbolos[this.atual].tipo === delegua_2.default.COMENTARIO ||
                     this.simbolos[this.atual].tipo === delegua_2.default.LINHA_COMENTARIO) {
                     this.avancarEDevolverAnterior();
@@ -14076,7 +15103,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                         }
                     } while (!this.verificarTipoSimboloAtual(delegua_2.default.CASO) &&
                         !this.verificarTipoSimboloAtual(delegua_2.default.PADRAO) &&
-                        !this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_DIREITA));
+                        !this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_DIREITA) &&
+                        !this.estaNoFinal());
                     caminhos.push({
                         condicoes: caminhoCondicoes,
                         declaracoes,
@@ -14089,16 +15117,35 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                         throw excecao;
                     }
                     this.consumir(delegua_2.default.DOIS_PONTOS, "Esperado ':' após declaração do 'padrao'.");
-                    const declaracoes = [];
+                    // Declarações como `var` podem devolver uma lista (issue #1504).
+                    let declaracoes = [];
                     do {
-                        declaracoes.push((await this.resolverDeclaracao()));
+                        const retornoDeclaracao = await this.resolverDeclaracao();
+                        if (Array.isArray(retornoDeclaracao)) {
+                            declaracoes = declaracoes.concat(retornoDeclaracao);
+                        }
+                        else {
+                            declaracoes.push(retornoDeclaracao);
+                        }
                     } while (!this.verificarTipoSimboloAtual(delegua_2.default.CASO) &&
                         !this.verificarTipoSimboloAtual(delegua_2.default.PADRAO) &&
-                        !this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_DIREITA));
+                        !this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_DIREITA) &&
+                        !this.estaNoFinal());
                     caminhoPadrao = {
                         declaracoes,
                     };
                 }
+                else {
+                    // Qualquer outra coisa antes de um `caso` ou `padrao` é um erro.
+                    // Sem ele, o laço não avançava (issue #1504). O erro é registrado e
+                    // a avaliação continua no próximo `caso`, `padrao` ou `}` do `escolha`,
+                    // sem erros em cascata (issue #1534).
+                    this.erros.push(this.erro(this.simbolos[this.atual], "Esperado 'caso' ou 'padrao' no escopo do 'escolha'."));
+                    this.sincronizarEscolha();
+                }
+            }
+            if (!escopoFechado) {
+                throw this.erro(this.simbolos[this.atual - 1], "Esperado '}' ao final do 'escolha'.");
             }
             return new declaracoes_1.Escolha(condicao, caminhos, caminhoPadrao);
         }
@@ -14125,10 +15172,43 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         // para evitar que outros passos recursivos peguem-los antes.
         const decoradores = Array.from(this.pilhaDecoradores);
         this.pilhaDecoradores = [];
-        const expressao = await this.expressao();
+        let expressao = await this.expressao();
+        // Uma variável seguida de vírgula, no início de uma declaração, inicia
+        // uma atribuição múltipla: `a, b = 10, 20` (issue #1508).
+        if (expressao instanceof construtos_1.Variavel && this.verificarTipoSimboloAtual(delegua_2.default.VIRGULA)) {
+            expressao = await this.atribuicaoMultipla(expressao);
+        }
         // Ponto-e-vírgula é opcional aqui.
         this.verificarSeSimboloAtualEIgualA(delegua_2.default.PONTO_E_VIRGULA);
         return new declaracoes_1.Expressao(expressao, decoradores);
+    }
+    /**
+     * Atribuição múltipla a variáveis já declaradas, como em `a, b = 10, 20`.
+     * A primeira variável já foi analisada; o símbolo atual é a vírgula.
+     * @param {Variavel} primeiroAlvo A primeira variável.
+     * @returns {AtribuicaoMultipla} A atribuição múltipla.
+     */
+    async atribuicaoMultipla(primeiroAlvo) {
+        const alvos = [primeiroAlvo];
+        while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA)) {
+            const alvo = await this.primario();
+            if (!(alvo instanceof construtos_1.Variavel)) {
+                throw this.erro(this.simbolos[this.atual - 1], 'Atribuição múltipla aceita apenas variáveis à esquerda do igual.');
+            }
+            alvos.push(alvo);
+        }
+        if (!this.verificarSeSimboloAtualEIgualA(delegua_2.default.IGUAL, delegua_2.default.SETA_ESQUERDA)) {
+            throw this.erro(this.simbolos[this.atual], "Esperado '=' após as variáveis da atribuição múltipla.");
+        }
+        const simboloOperador = this.simbolos[this.atual - 1];
+        const valores = [];
+        do {
+            valores.push(await this.seTernario());
+        } while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA));
+        if (alvos.length !== valores.length) {
+            throw this.erro(simboloOperador, 'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.');
+        }
+        return new construtos_1.AtribuicaoMultipla(this.hashArquivo, alvos, valores, simboloOperador);
     }
     async declaracaoFalhar() {
         const simboloFalha = this.simbolos[this.atual - 1];
@@ -14149,7 +15229,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 }
             }
             else {
-                mensagemFalha = new construtos_1.Literal(simboloAssercao.hashArquivo, Number(simboloAssercao.linha), 'A asserção falhou.', 'texto', "'");
+                mensagemFalha = new construtos_1.Literal(simboloAssercao.hashArquivo, Number(simboloAssercao.linha), 'A asserção falhou.', 'texto', '"');
             }
             this.consumir(delegua_2.default.PARENTESE_DIREITO, "Esperado ')' após argumentos de 'asserção'.");
         }
@@ -14158,7 +15238,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             if (this.verificarTipoSimboloAtual(delegua_2.default.VIRGULA)) {
                 throw this.erro(this.simbolos[this.atual], "Mensagem em 'asserção' exige uso de parênteses.");
             }
-            mensagemFalha = new construtos_1.Literal(simboloAssercao.hashArquivo, Number(simboloAssercao.linha), 'A asserção falhou.', 'texto', "'");
+            mensagemFalha = new construtos_1.Literal(simboloAssercao.hashArquivo, Number(simboloAssercao.linha), 'A asserção falhou.', 'texto', '"');
         }
         this.verificarSeSimboloAtualEIgualA(delegua_2.default.PONTO_E_VIRGULA);
         const simboloNao = new simbolo_1.Simbolo(delegua_2.default.NEGACAO, 'nao', null, Number(simboloAssercao.linha), simboloAssercao.hashArquivo, simboloAssercao.colunaInicio, simboloAssercao.colunaFim);
@@ -14334,7 +15414,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         }
         if (!tipoVetor.endsWith('[]') &&
             !(0, comum_1.ehTipoDicionario)(tipoVetor) &&
-            !['qualquer', 'texto', 'vetor'].includes(tipoVetor)) {
+            !['qualquer', 'texto', 'vetor', 'tupla'].includes(tipoVetor)) {
             throw this.erro(simboloPara, `Variável ou constante em 'para cada' não é iterável. Tipo resolvido: ${tipoVetor}.`);
         }
         let tipoVariavelIteracao = 'qualquer';
@@ -14428,6 +15508,11 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         const tipo = this.pilhaTiposRetorno[this.pilhaTiposRetorno.length - 1];
         if (!tipo || !/^[A-ZÀ-Ý]/.test(tipo) || tipo.endsWith('[]')) {
             return undefined;
+        }
+        // A classe cujo corpo está em análise ainda está pré-registrada, sem
+        // ser uma `Classe`: um método dela pode devolver a própria classe.
+        if (tipo === this.nomeClasseAtualEmAnalise) {
+            return tipo;
         }
         const declaracao = this.tiposDefinidosEmCodigo[tipo];
         if (declaracao !== undefined && !(declaracao instanceof declaracoes_1.Classe)) {
@@ -14620,6 +15705,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.PARENTESE_ESQUERDO)) {
                 if (!this.verificarTipoSimboloAtual(delegua_2.default.PARENTESE_DIREITO)) {
                     parametros = await this.logicaComumParametros();
+                    // Atributos de decorador não pertencem a escopo algum.
+                    this.escopoParametrosPendente = undefined;
                 }
                 for (const parametro of parametros) {
                     if (parametro.nome.lexema in atributos) {
@@ -14824,8 +15911,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         }
         // Objeto de tipo indeterminado (`qualquer`, módulo importado etc.): o membro
         // pode existir em tempo de execução, então não há como afirmar que não existe.
+        // Dicionários podem guardar funções em chaves (`d.f()`), verificadas só em execução.
         if (!tipoObjetoResolvido ||
-            ['qualquer', 'módulo', 'modulo'].includes(tipoObjetoResolvido)) {
+            ['qualquer', 'módulo', 'modulo', 'dicionario', 'dicionário'].includes(tipoObjetoResolvido)) {
             return 'qualquer';
         }
         throw new erro_avaliador_sintatico_1.ErroAvaliadorSintatico(entidadeChamada.simbolo, `Primitiva '${entidadeChamada.simbolo.lexema}' não existe.`);
@@ -14977,6 +16065,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         else {
             const inicializadores = [];
             do {
+                this.predeclararVariavelDeFuncaoAnonima(identificadores[inicializadores.length]);
                 inicializadores.push(await this.expressao());
             } while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA));
             if (identificadores.length !== inicializadores.length) {
@@ -14988,7 +16077,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     inicializadores[indice] = this.garantirTipoReal(inicializadores[indice]);
                 }
                 const inicializador = inicializadores[indice];
-                const informacaoSintatica = (0, comum_1.ehTipoDicionario)(tipo)
+                // Com um dicionário literal, as chaves conhecidas são registradas.
+                // Com outro valor (como `nulo`), vale o tipo declarado.
+                const informacaoSintatica = (0, comum_1.ehTipoDicionario)(tipo) && inicializador instanceof construtos_1.Dicionario
                     ? this.resolverInformacaoElementoSintaticoDeDicionario(inicializador)
                     : new informacao_elemento_sintatico_1.InformacaoElementoSintatico(identificador.lexema, tipoInferido);
                 this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, informacaoSintatica);
@@ -14998,6 +16089,20 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         this.verificarSeSimboloAtualEIgualA(delegua_2.default.PONTO_E_VIRGULA);
         this.pilhaDecoradores = [];
         return retorno;
+    }
+    /**
+     * Quando o valor de uma variável ou constante é uma função anônima, o nome
+     * é registrado antes da análise do corpo da função, para que ela possa
+     * chamar a si mesma, como em `var fat = funcao(n) { ... fat(n - 1) }` (issue #1508).
+     * @param {SimboloInterface | undefined} identificador O identificador que receberá o valor.
+     */
+    predeclararVariavelDeFuncaoAnonima(identificador) {
+        if (identificador === undefined ||
+            (!this.verificarTipoSimboloAtual(delegua_2.default.FUNCAO) &&
+                !this.verificarTipoSimboloAtual(delegua_2.default.FUNÇÃO))) {
+            return;
+        }
+        this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, new informacao_elemento_sintatico_1.InformacaoElementoSintatico(identificador.lexema, 'qualquer'));
     }
     async declaracaoDesestruturacaoConstante() {
         const identificadores = [];
@@ -15043,25 +16148,28 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         }
         const inicializadores = [];
         do {
+            this.predeclararVariavelDeFuncaoAnonima(identificadores[inicializadores.length]);
             inicializadores.push(await this.expressao());
         } while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA));
         if (identificadores.length !== inicializadores.length) {
             throw this.erro(simboloConstante, 'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.');
         }
         let retorno = [];
+        const tipoDeclarado = tipo;
         for (let [indice, identificador] of identificadores.entries()) {
-            // Se tipo ainda não foi definido, infere.
+            // Se tipo não foi declarado, infere, para cada constante, a partir
+            // do seu próprio valor (issue #1508).
             tipo =
-                this.logicaComumInferenciaTiposVariaveisEConstantes(inicializadores[indice], tipo) ?? tipo;
+                this.logicaComumInferenciaTiposVariaveisEConstantes(inicializadores[indice], tipoDeclarado) ?? tipoDeclarado;
             if (tipoExplicito && tipo === 'real') {
                 inicializadores[indice] = this.garantirTipoReal(inicializadores[indice]);
             }
-            if (!(0, comum_1.ehTipoDicionario)(tipo)) {
-                this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, new informacao_elemento_sintatico_1.InformacaoElementoSintatico(identificador.lexema, tipo));
+            const inicializadorConstante = inicializadores[indice];
+            if ((0, comum_1.ehTipoDicionario)(tipo) && inicializadorConstante instanceof construtos_1.Dicionario) {
+                this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, this.resolverInformacaoElementoSintaticoDeDicionario(inicializadorConstante));
             }
             else {
-                const inicializadorDicionario = inicializadores[indice];
-                this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, this.resolverInformacaoElementoSintaticoDeDicionario(inicializadorDicionario));
+                this.pilhaEscopos.definirInformacoesVariavel(identificador.lexema, new informacao_elemento_sintatico_1.InformacaoElementoSintatico(identificador.lexema, tipo));
             }
             retorno.push(new declaracoes_1.Const(identificador, inicializadores[indice], tipo, tipoExplicito, Array.from(this.pilhaDecoradores)));
         }
@@ -15093,6 +16201,25 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
     }
     async logicaComumParametros() {
         const parametros = [];
+        // Os parâmetros são registrados em um escopo próprio, que fica pendente
+        // até o corpo da função ser analisado. Assim, valores padrão podem usar
+        // parâmetros anteriores, e os tipos não vazam para o escopo externo.
+        const escopoParametros = new informacao_escopo_1.InformacaoEscopo();
+        this.pilhaEscopos.empilhar(escopoParametros);
+        try {
+            await this.analisarListaParametros(parametros);
+        }
+        finally {
+            this.pilhaEscopos.removerUltimo();
+        }
+        this.escopoParametrosPendente = escopoParametros;
+        return parametros;
+    }
+    /**
+     * Analisa uma lista de parâmetros, registrando-os no escopo do topo da pilha.
+     * @param {ParametroInterface[]} parametros A lista que recebe os parâmetros analisados.
+     */
+    async analisarListaParametros(parametros) {
         do {
             const parametro = {};
             if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.CONSTANTE)) {
@@ -15111,9 +16238,10 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 parametro.abrangencia = 'padrao';
             }
             parametro.nome = this.consumir(delegua_2.default.IDENTIFICADOR, 'Esperado nome do parâmetro.');
+            // O valor padrão pode ser qualquer expressão, exceto atribuição (issue #1530).
             if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.IGUAL)) {
                 try {
-                    const valorPadrao = await this.primario();
+                    const valorPadrao = await this.seTernario();
                     parametro.valorPadrao = valorPadrao;
                 }
                 catch (erro) {
@@ -15125,8 +16253,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 parametro.tipoDado = tipoDadoParametro;
                 this.avancarEDevolverAnterior();
             }
-            if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.IGUAL)) {
-                const valorPadrao = await this.primario();
+            if (parametro.valorPadrao === undefined &&
+                this.verificarSeSimboloAtualEIgualA(delegua_2.default.IGUAL)) {
+                const valorPadrao = await this.seTernario();
                 parametro.valorPadrao = valorPadrao;
             }
             if (parametro.tipoDado === 'real') {
@@ -15137,7 +16266,6 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             if (parametro.abrangencia === 'multiplo')
                 break;
         } while (this.verificarSeSimboloAtualEIgualA(delegua_2.default.VIRGULA));
-        return parametros;
     }
     async corpoDaFuncao(tipo) {
         // O parêntese esquerdo é considerado o símbolo inicial para
@@ -15211,6 +16339,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 let params = [];
                 if (!this.verificarTipoSimboloAtual(delegua_2.default.PARENTESE_DIREITO)) {
                     params = await this.logicaComumParametros();
+                    // Assinatura sem corpo: os parâmetros não pertencem a escopo algum.
+                    this.escopoParametrosPendente = undefined;
                 }
                 this.consumir(delegua_2.default.PARENTESE_DIREITO, "Esperado ')' após parâmetros.");
                 let tipoRetorno = 'qualquer';
@@ -15301,6 +16431,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             ehEstrangeira ||
             (ehAbstrata && !this.verificarTipoSimboloAtual(delegua_2.default.CHAVE_ESQUERDA));
         if (ehAbstrato) {
+            // Método sem corpo: os parâmetros não pertencem a escopo algum.
+            this.escopoParametrosPendente = undefined;
             this.verificarSeSimboloAtualEIgualA(delegua_2.default.PONTO_E_VIRGULA);
             const corpoVazio = new construtos_1.FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, [], tipoRetorno, definicaoExplicitaDeTipo);
             const metodoAbstrato = new declaracoes_1.FuncaoDeclaracao(nomeMetodo, corpoVazio, tipoRetorno);
@@ -15342,7 +16474,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     retorno.valor = this.garantirTipoReal(retorno.valor);
                 }
             }
-            const corpoFuncao = new construtos_1.FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, corpo, tipoRetorno);
+            const corpoFuncao = new construtos_1.FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, corpo, tipoRetorno, definicaoExplicitaDeTipo);
             const tipoDaFuncao = `função<${tipoRetorno}>`;
             const metodo = new declaracoes_1.FuncaoDeclaracao(nomeMetodo, corpoFuncao, tipoDaFuncao);
             metodo.estatico = ehEstatico;
@@ -15358,14 +16490,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
     async analisarMembroPropriedade(ehEstatico, modificadorAcesso, metodos, propriedades, docAtual) {
         const nomePropriedade = this.consumir(delegua_2.default.IDENTIFICADOR, 'Esperado identificador para nome de propriedade.');
         this.consumir(delegua_2.default.DOIS_PONTOS, 'Esperado dois-pontos após nome de propriedade.');
-        const tipoPropriedade = this.avancarEDevolverAnterior();
-        // `decimal` é sinônimo de `real` como nome de tipo; `real` é o nome preferido.
-        let nomeTipoPropriedade = tipoPropriedade.lexema.toLowerCase() === 'decimal' ? 'real' : tipoPropriedade.lexema;
-        if (this.verificarTipoSimboloAtual(delegua_2.default.COLCHETE_ESQUERDO)) {
-            this.avancarEDevolverAnterior();
-            this.consumir(delegua_2.default.COLCHETE_DIREITO, "Esperado ']' após '[' na definição do tipo de propriedade.");
-            nomeTipoPropriedade = `${nomeTipoPropriedade}[]`;
-        }
+        // Mesma análise de anotações de tipo de variáveis e parâmetros, inclusive
+        // `inteiro[][]` e `dicionario<texto, inteiro>` (issue #1507).
+        const nomeTipoPropriedade = this.analisarAnotacaoTipo();
         const prop = new declaracoes_1.PropriedadeClasse(nomePropriedade, nomeTipoPropriedade, Array.from(this.pilhaDecoradores), modificadorAcesso, ehEstatico);
         prop.documentacao = docAtual;
         // Auto-propriedade: `nome: tipo { obter; definir; }`
@@ -15690,7 +16817,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     retorno.valor = this.garantirTipoReal(retorno.valor);
                 }
             }
-            const corpoFuncao = new construtos_1.FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, corpo, tipoRetorno);
+            const corpoFuncao = new construtos_1.FuncaoConstruto(this.hashArquivo, nomeMetodo.linha, params, corpo, tipoRetorno, definicaoExplicitaDeTipo);
             const tipoDaFuncao = `função<${tipoRetorno}>`;
             const metodo = new declaracoes_1.FuncaoDeclaracao(nomeMetodo, corpoFuncao, tipoDaFuncao);
             metodos.push(metodo);
@@ -15762,10 +16889,23 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             return await this.resolverDeclaracao();
         }
         catch (erro) {
+            // Erros internos (por exemplo, leitura de um símbolo além do fim da
+            // lista) quando a entrada termina antes da hora viram erro de sintaxe (issue #1503).
+            const erroFinal = erro instanceof TypeError && this.atual >= this.simbolos.length
+                ? this.erroFimInesperado()
+                : erro;
             this.sincronizar(indiceInicioDeclaracao);
-            this.erros.push(erro);
+            this.erros.push(erroFinal);
             return undefined;
         }
+    }
+    /**
+     * Erro de sintaxe para entrada que termina antes da hora, como `escreva(`.
+     * Aponta para a linha do último símbolo (issue #1503).
+     * @returns {ErroAvaliadorSintatico} O erro.
+     */
+    erroFimInesperado() {
+        return this.erro(this.simbolos[this.simbolos.length - 1], 'Fim inesperado do arquivo.');
     }
     /**
      * Indica se o nome é um tipo definido em código (classe, interface ou classe em
@@ -15984,8 +17124,17 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
      * declaração da função é efetivamente avaliada.
      */
     predeclararFuncoesDeNivelSuperior() {
+        this.predeclararFuncoes(0);
+    }
+    /**
+     * Registra antecipadamente, com tipo 'qualquer', os nomes das funções
+     * declaradas diretamente em um bloco, a partir de um símbolo inicial e
+     * até o fechamento do bloco (ou o fim do arquivo, no nível superior).
+     * @param {number} inicio O índice do primeiro símbolo do bloco.
+     */
+    predeclararFuncoes(inicio) {
         let profundidade = 0;
-        for (let i = 0; i < this.simbolos.length - 1; i++) {
+        for (let i = inicio; i < this.simbolos.length - 1; i++) {
             const simbolo = this.simbolos[i];
             switch (simbolo.tipo) {
                 case delegua_2.default.CHAVE_ESQUERDA:
@@ -15993,6 +17142,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                     break;
                 case delegua_2.default.CHAVE_DIREITA:
                     profundidade--;
+                    if (profundidade < 0)
+                        return;
                     break;
                 case delegua_2.default.FUNCAO:
                 case delegua_2.default.FUNÇÃO:
@@ -16072,6 +17223,12 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         this.pilhaEscopos.definirInformacoesVariavel('inteiro', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('inteiro', 'inteiro', true, [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valor', 'qualquer'),
         ]));
+        this.pilhaEscopos.definirInformacoesVariavel('logico', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('logico', 'lógico', true, [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valor', 'qualquer'),
+        ]));
+        this.pilhaEscopos.definirInformacoesVariavel('lógico', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('lógico', 'lógico', true, [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valor', 'qualquer'),
+        ]));
         this.pilhaEscopos.definirInformacoesVariavel('longo', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('longo', 'longo', true, [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valor', 'qualquer'),
         ]));
@@ -16135,6 +17292,10 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         this.pilhaEscopos.definirInformacoesVariavel('texto', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('texto', 'texto', true, [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valorParaConverter', 'qualquer'),
         ]));
+        // Conversão para caractere (issue #1537).
+        this.pilhaEscopos.definirInformacoesVariavel('caractere', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('caractere', 'caractere', true, [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('valorParaConverter', 'qualquer'),
+        ]));
         this.pilhaEscopos.definirInformacoesVariavel('todos', new informacao_elemento_sintatico_1.InformacaoElementoSintatico('todos', 'lógico', true, [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('iteravel', 'qualquer'),
         ]));
@@ -16180,6 +17341,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         this.pilhaTiposRetorno = [];
         this.montaoTipos = new montao_tipos_1.MontaoTipos();
         this.inicializarPilhaEscopos();
+        this.escopoParametrosPendente = undefined;
         this.predeclararFuncoesDeNivelSuperior();
         let declaracoes = [];
         while (!this.estaNoFinal()) {
@@ -16204,7 +17366,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
 }
 exports.AvaliadorSintatico = AvaliadorSintatico;
 
-},{"../bibliotecas/primitivas-dicionario":72,"../bibliotecas/primitivas-numero":73,"../bibliotecas/primitivas-texto":74,"../bibliotecas/primitivas-vetor":76,"../construtos":109,"../construtos/tuplas":128,"../declaracoes":159,"../inferenciador":193,"../informacao-elemento-sintatico":194,"../lexador/simbolo":296,"../tipos-de-dados/delegua":298,"../tipos-de-simbolos/delegua":303,"./avaliador-sintatico-base":51,"./comum":53,"./elemento-montao-tipos":61,"./erro-avaliador-sintatico":62,"./informacao-escopo":64,"./montao-tipos":67,"./pilha-escopos":68,"browser-process-hrtime":509}],53:[function(require,module,exports){
+},{"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../construtos/tuplas":143,"../declaracoes":174,"../inferenciador":208,"../informacao-elemento-sintatico":209,"../interpretador/estruturas":277,"../lexador/simbolo":320,"../tipos-de-dados/delegua":322,"../tipos-de-simbolos/delegua":327,"./avaliador-sintatico-base":65,"./comum":67,"./elemento-montao-tipos":75,"./erro-avaliador-sintatico":76,"./informacao-escopo":78,"./montao-tipos":81,"./pilha-escopos":82,"browser-process-hrtime":533}],67:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ehTipoDicionario = ehTipoDicionario;
@@ -16270,12 +17432,18 @@ function* buscarRetornosEmSe(construtoSe) {
  * @returns O mesmo conjunto, com as grafias de número unificadas.
  */
 /**
- * `dicionario` e `dicionário` são grafias do mesmo tipo.
+ * `dicionario` e `dicionário` são grafias do mesmo tipo, que pode ainda trazer
+ * os tipos da chave e do valor, como em `dicionario<texto, inteiro>` (issue #1507).
  * @param tipo O tipo a verificar.
  * @returns Verdadeiro se o tipo é dicionário, em qualquer das grafias.
  */
 function ehTipoDicionario(tipo) {
-    return tipo === 'dicionário' || tipo === 'dicionario';
+    if (!tipo)
+        return false;
+    return (tipo === 'dicionário' ||
+        tipo === 'dicionario' ||
+        tipo.startsWith('dicionário<') ||
+        tipo.startsWith('dicionario<'));
 }
 function unificarGrafiasNumero(tipos) {
     if (tipos.has('numero') && tipos.has('número')) {
@@ -16439,7 +17607,7 @@ function registrarPrimitiva(primitivasConhecidas, tipo, catalogoPrimitivas) {
     }
 }
 
-},{"../declaracoes":159,"../informacao-elemento-sintatico":194}],54:[function(require,module,exports){
+},{"../declaracoes":174,"../informacao-elemento-sintatico":209}],68:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -17099,7 +18267,7 @@ class AvaliadorSintaticoEguaClassico {
 }
 exports.AvaliadorSintaticoEguaClassico = AvaliadorSintaticoEguaClassico;
 
-},{"../../construtos":109,"../../declaracoes":159,"../../tipos-de-simbolos/egua-classico":304,"../erro-avaliador-sintatico":62}],55:[function(require,module,exports){
+},{"../../construtos":124,"../../declaracoes":174,"../../tipos-de-simbolos/egua-classico":328,"../erro-avaliador-sintatico":76}],69:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -19065,7 +20233,7 @@ class AvaliadorSintaticoPitugues extends avaliador_sintatico_base_1.AvaliadorSin
 }
 exports.AvaliadorSintaticoPitugues = AvaliadorSintaticoPitugues;
 
-},{"../../bibliotecas/dialetos/pitugues/primitivas-tupla":71,"../../bibliotecas/primitivas-dicionario":72,"../../bibliotecas/primitivas-numero":73,"../../bibliotecas/primitivas-texto":74,"../../bibliotecas/primitivas-vetor":76,"../../construtos":109,"../../declaracoes":159,"../../inferenciador":193,"../../informacao-elemento-sintatico":194,"../../lexador":288,"../../lexador/micro-lexador-pitugues":293,"../../tipos-de-dados/dialetos/pitugues":299,"../../tipos-de-simbolos/pitugues":307,"../avaliador-sintatico-base":51,"../comum":53,"../erro-avaliador-sintatico":62,"../informacao-escopo":64,"../pilha-escopos":68,"./micro-avaliador-sintatico-pitugues":60,"browser-process-hrtime":509}],56:[function(require,module,exports){
+},{"../../bibliotecas/dialetos/pitugues/primitivas-tupla":85,"../../bibliotecas/primitivas-dicionario":86,"../../bibliotecas/primitivas-numero":87,"../../bibliotecas/primitivas-texto":88,"../../bibliotecas/primitivas-vetor":90,"../../construtos":124,"../../declaracoes":174,"../../inferenciador":208,"../../informacao-elemento-sintatico":209,"../../lexador":312,"../../lexador/micro-lexador-pitugues":317,"../../tipos-de-dados/dialetos/pitugues":323,"../../tipos-de-simbolos/pitugues":331,"../avaliador-sintatico-base":65,"../comum":67,"../erro-avaliador-sintatico":76,"../informacao-escopo":78,"../pilha-escopos":82,"./micro-avaliador-sintatico-pitugues":74,"browser-process-hrtime":533}],70:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -19613,7 +20781,7 @@ class AvaliadorSintaticoPortugolIpt extends avaliador_sintatico_base_1.Avaliador
 }
 exports.AvaliadorSintaticoPortugolIpt = AvaliadorSintaticoPortugolIpt;
 
-},{"../../construtos":109,"../../declaracoes":159,"../../lexador/simbolo":296,"../../tipos-de-simbolos/portugol-ipt":308,"../avaliador-sintatico-base":51}],57:[function(require,module,exports){
+},{"../../construtos":124,"../../declaracoes":174,"../../lexador/simbolo":320,"../../tipos-de-simbolos/portugol-ipt":332,"../avaliador-sintatico-base":65}],71:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -20629,7 +21797,7 @@ class AvaliadorSintaticoPrisma extends avaliador_sintatico_base_1.AvaliadorSinta
 }
 exports.AvaliadorSintaticoPrisma = AvaliadorSintaticoPrisma;
 
-},{"../../bibliotecas/primitivas-dicionario":72,"../../bibliotecas/primitivas-numero":73,"../../bibliotecas/primitivas-texto":74,"../../bibliotecas/primitivas-vetor":76,"../../construtos":109,"../../declaracoes":159,"../../inferenciador":193,"../../informacao-elemento-sintatico":194,"../../lexador":288,"../../tipos-de-simbolos/prisma":309,"../avaliador-sintatico-base":51,"../comum":53,"../erro-avaliador-sintatico":62,"../informacao-escopo":64,"../pilha-escopos":68,"browser-process-hrtime":509}],58:[function(require,module,exports){
+},{"../../bibliotecas/primitivas-dicionario":86,"../../bibliotecas/primitivas-numero":87,"../../bibliotecas/primitivas-texto":88,"../../bibliotecas/primitivas-vetor":90,"../../construtos":124,"../../declaracoes":174,"../../inferenciador":208,"../../informacao-elemento-sintatico":209,"../../lexador":312,"../../tipos-de-simbolos/prisma":333,"../avaliador-sintatico-base":65,"../comum":67,"../erro-avaliador-sintatico":76,"../informacao-escopo":78,"../pilha-escopos":82,"browser-process-hrtime":533}],72:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -21514,7 +22682,7 @@ class AvaliadorSintaticoTenda extends avaliador_sintatico_base_1.AvaliadorSintat
 }
 exports.AvaliadorSintaticoTenda = AvaliadorSintaticoTenda;
 
-},{"../../bibliotecas/primitivas-dicionario":72,"../../bibliotecas/primitivas-numero":73,"../../bibliotecas/primitivas-texto":74,"../../bibliotecas/primitivas-vetor":76,"../../construtos":109,"../../declaracoes":159,"../../inferenciador":193,"../../informacao-elemento-sintatico":194,"../../lexador/simbolo":296,"../../tipos-de-dados/delegua":298,"../../tipos-de-simbolos/tenda":310,"../avaliador-sintatico-base":51,"./../erro-avaliador-sintatico":62,"./../informacao-escopo":64,"./../pilha-escopos":68,"browser-process-hrtime":509}],59:[function(require,module,exports){
+},{"../../bibliotecas/primitivas-dicionario":86,"../../bibliotecas/primitivas-numero":87,"../../bibliotecas/primitivas-texto":88,"../../bibliotecas/primitivas-vetor":90,"../../construtos":124,"../../declaracoes":174,"../../inferenciador":208,"../../informacao-elemento-sintatico":209,"../../lexador/simbolo":320,"../../tipos-de-dados/delegua":322,"../../tipos-de-simbolos/tenda":334,"../avaliador-sintatico-base":65,"./../erro-avaliador-sintatico":76,"./../informacao-escopo":78,"./../pilha-escopos":82,"browser-process-hrtime":533}],73:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -21537,7 +22705,7 @@ __exportStar(require("./avaliador-sintatico-portugol-ipt"), exports);
 __exportStar(require("./avaliador-sintatico-prisma"), exports);
 __exportStar(require("./avaliador-sintatico-tenda"), exports);
 
-},{"./avaliador-sintatico-egua-classico":54,"./avaliador-sintatico-pitugues":55,"./avaliador-sintatico-portugol-ipt":56,"./avaliador-sintatico-prisma":57,"./avaliador-sintatico-tenda":58}],60:[function(require,module,exports){
+},{"./avaliador-sintatico-egua-classico":68,"./avaliador-sintatico-pitugues":69,"./avaliador-sintatico-portugol-ipt":70,"./avaliador-sintatico-prisma":71,"./avaliador-sintatico-tenda":72}],74:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -21785,7 +22953,7 @@ class MicroAvaliadorSintaticoPitugues extends micro_avaliador_sintatico_base_1.M
 }
 exports.MicroAvaliadorSintaticoPitugues = MicroAvaliadorSintaticoPitugues;
 
-},{"../../construtos":109,"../../declaracoes":159,"../../inferenciador":193,"../../tipos-de-simbolos/pitugues":307,"../micro-avaliador-sintatico-base":65}],61:[function(require,module,exports){
+},{"../../construtos":124,"../../declaracoes":174,"../../inferenciador":208,"../../tipos-de-simbolos/pitugues":331,"../micro-avaliador-sintatico-base":79}],75:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ElementoMontaoTipos = void 0;
@@ -21797,7 +22965,7 @@ class ElementoMontaoTipos {
 }
 exports.ElementoMontaoTipos = ElementoMontaoTipos;
 
-},{}],62:[function(require,module,exports){
+},{}],76:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ErroAvaliadorSintatico = void 0;
@@ -21815,7 +22983,7 @@ class ErroAvaliadorSintatico extends Error {
 }
 exports.ErroAvaliadorSintatico = ErroAvaliadorSintatico;
 
-},{"./tabela-diagnosticos-sintaticos":69}],63:[function(require,module,exports){
+},{"./tabela-diagnosticos-sintaticos":83}],77:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -21841,7 +23009,7 @@ __exportStar(require("./micro-avaliador-sintatico"), exports);
 __exportStar(require("./pilha-escopos"), exports);
 __exportStar(require("./tabela-diagnosticos-sintaticos"), exports);
 
-},{"./avaliador-sintatico":52,"./avaliador-sintatico-base":51,"./dialetos":59,"./erro-avaliador-sintatico":62,"./informacao-escopo":64,"./micro-avaliador-sintatico":66,"./pilha-escopos":68,"./tabela-diagnosticos-sintaticos":69}],64:[function(require,module,exports){
+},{"./avaliador-sintatico":66,"./avaliador-sintatico-base":65,"./dialetos":73,"./erro-avaliador-sintatico":76,"./informacao-escopo":78,"./micro-avaliador-sintatico":80,"./pilha-escopos":82,"./tabela-diagnosticos-sintaticos":83}],78:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InformacaoEscopo = void 0;
@@ -21853,7 +23021,7 @@ class InformacaoEscopo {
 }
 exports.InformacaoEscopo = InformacaoEscopo;
 
-},{}],65:[function(require,module,exports){
+},{}],79:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -21936,7 +23104,7 @@ class MicroAvaliadorSintaticoBase {
 }
 exports.MicroAvaliadorSintaticoBase = MicroAvaliadorSintaticoBase;
 
-},{"../construtos":109,"../tipos-de-simbolos/comum":302,"./erro-avaliador-sintatico":62}],66:[function(require,module,exports){
+},{"../construtos":124,"../tipos-de-simbolos/comum":326,"./erro-avaliador-sintatico":76}],80:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -22169,7 +23337,7 @@ class MicroAvaliadorSintatico extends micro_avaliador_sintatico_base_1.MicroAval
 }
 exports.MicroAvaliadorSintatico = MicroAvaliadorSintatico;
 
-},{"../construtos":109,"../tipos-de-simbolos/microgramaticas/delegua":306,"./micro-avaliador-sintatico-base":65}],67:[function(require,module,exports){
+},{"../construtos":124,"../tipos-de-simbolos/microgramaticas/delegua":330,"./micro-avaliador-sintatico-base":79}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MontaoTipos = void 0;
@@ -22220,7 +23388,7 @@ class MontaoTipos {
 }
 exports.MontaoTipos = MontaoTipos;
 
-},{"../geracao-identificadores":191,"./erro-avaliador-sintatico":62}],68:[function(require,module,exports){
+},{"../geracao-identificadores":206,"./erro-avaliador-sintatico":76}],82:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PilhaEscopos = void 0;
@@ -22309,7 +23477,7 @@ class PilhaEscopos {
 }
 exports.PilhaEscopos = PilhaEscopos;
 
-},{"./elemento-montao-tipos":61}],69:[function(require,module,exports){
+},{"./elemento-montao-tipos":75}],83:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TABELA_AVISOS_SINTATICOS = exports.TABELA_ERROS_SINTATICOS = void 0;
@@ -22355,7 +23523,7 @@ function inferirCodigoDiagnosticoSintatico(mensagem) {
     return 'SINTATICO_ERRO_GENERICO';
 }
 
-},{}],70:[function(require,module,exports){
+},{}],84:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.aleatorio = aleatorio;
@@ -22370,6 +23538,7 @@ exports.encontrarUltimoIndice = encontrarUltimoIndice;
 exports.filtrarPor = filtrarPor;
 exports.incluido = incluido;
 exports.inteiro = inteiro;
+exports.logico = logico;
 exports.longo = longo;
 exports.intervalo = intervalo;
 exports.mapear = mapear;
@@ -22383,11 +23552,15 @@ exports.real = real;
 exports.reduzir = reduzir;
 exports.somar = somar;
 exports.tamanho = tamanho;
+exports.caractere = caractere;
 exports.texto = texto;
 exports.todos = todos;
 exports.todosEmCondicao = todosEmCondicao;
 exports.tupla = tupla;
 exports.vetor = vetor;
+const texto_objeto_1 = require("../interpretador/texto-objeto");
+const tuplas_1 = require("../interpretador/tuplas");
+const pares_dicionario_1 = require("../interpretador/pares-dicionario");
 const excecoes_1 = require("../excecoes");
 const objeto_delegua_classe_1 = require("../interpretador/estruturas/objeto-delegua-classe");
 const funcao_padrao_1 = require("../interpretador/estruturas/funcao-padrao");
@@ -22395,96 +23568,6 @@ const descritor_tipo_classe_1 = require("../interpretador/estruturas/descritor-t
 const estruturas_1 = require("../interpretador/estruturas");
 const construtos_1 = require("../construtos");
 const quebras_1 = require("../quebras");
-const configTuplas = {
-    Dupla: { Classe: construtos_1.Dupla, props: ['primeiro', 'segundo'] },
-    Trio: { Classe: construtos_1.Trio, props: ['primeiro', 'segundo', 'terceiro'] },
-    Quarteto: { Classe: construtos_1.Quarteto, props: ['primeiro', 'segundo', 'terceiro', 'quarto'] },
-    Quinteto: { Classe: construtos_1.Quinteto, props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto'] },
-    Sexteto: {
-        Classe: construtos_1.Sexteto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto'],
-    },
-    Septeto: {
-        Classe: construtos_1.Septeto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo'],
-    },
-    Octeto: {
-        Classe: construtos_1.Octeto,
-        props: ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo'],
-    },
-    Noneto: {
-        Classe: construtos_1.Noneto,
-        props: [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-        ],
-    },
-    Deceto: {
-        Classe: construtos_1.Deceto,
-        props: [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-            'decimo',
-        ],
-    },
-};
-const mapaConstrutoresTupla = {
-    2: construtos_1.Dupla,
-    3: construtos_1.Trio,
-    4: construtos_1.Quarteto,
-    5: construtos_1.Quinteto,
-    6: construtos_1.Sexteto,
-    7: construtos_1.Septeto,
-    8: construtos_1.Octeto,
-    9: construtos_1.Noneto,
-    10: construtos_1.Deceto,
-};
-const mapaPropriedadesTuplas = new Map([
-    [construtos_1.Dupla, ['primeiro', 'segundo']],
-    [construtos_1.Trio, ['primeiro', 'segundo', 'terceiro']],
-    [construtos_1.Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
-    [construtos_1.Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
-    [construtos_1.Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
-    [construtos_1.Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
-    [construtos_1.Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
-    [construtos_1.Noneto, [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-        ]],
-    [construtos_1.Deceto, [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-            'decimo',
-        ]],
-]);
 /**
  * Compara dois valores (números ou vetores).
  * Retorna:
@@ -22635,6 +23718,10 @@ async function clonar(interpretador, valor) {
         if (typeof valorAtual !== 'object') {
             return valorAtual;
         }
+        // Caracteres são imutáveis (issue #1537).
+        if (valorAtual instanceof estruturas_1.Caractere) {
+            return valorAtual;
+        }
         // Verificar se já visitamos este objeto (evitar referências circulares)
         if (visitados.has(valorAtual)) {
             return visitados.get(valorAtual);
@@ -22664,25 +23751,16 @@ async function clonar(interpretador, valor) {
             objetoClonado.propriedades = propriedadesClonadas;
             return objetoClonado;
         }
-        // Tuplas com 11 elementos ou mais
-        if (valorAtual instanceof construtos_1.TuplaN) {
-            const elementosClonados = [];
-            visitados.set(valorAtual, elementosClonados);
-            for (let i = 0; i < valorAtual.elementos.length; i++) {
-                elementosClonados.push(clonarProfundo(valorAtual.elementos[i]));
+        // Tuplas: os elementos (em `Literal`) são clonados um a um, e a tupla
+        // clonada é da mesma espécie da original (`TuplaN`, ou `Dupla`, `Trio` etc.).
+        if ((0, tuplas_1.ehTupla)(valorAtual)) {
+            const elementosClonados = (0, tuplas_1.construtosDaTupla)(valorAtual).map((elemento) => elemento instanceof construtos_1.Literal
+                ? new construtos_1.Literal(elemento.hashArquivo, elemento.linha, clonarProfundo(elemento.valor), elemento.tipo)
+                : clonarProfundo(elemento));
+            if (valorAtual instanceof construtos_1.TuplaN) {
+                return new construtos_1.TuplaN(valorAtual.hashArquivo, valorAtual.linha, elementosClonados);
             }
-            return new construtos_1.TuplaN(valorAtual.hashArquivo, valorAtual.linha, elementosClonados);
-        }
-        // Tuplas com até 10 elementos
-        const nomeClasseTupla = valorAtual.constructor?.name;
-        if (nomeClasseTupla && configTuplas[nomeClasseTupla]) {
-            const config = configTuplas[nomeClasseTupla];
-            const argsClonados = [];
-            visitados.set(valorAtual, argsClonados);
-            for (const prop of config.props) {
-                argsClonados.push(clonarProfundo(valorAtual[prop]));
-            }
-            return new config.Classe(...argsClonados);
+            return new construtos_1.SeletorTuplas(...elementosClonados);
         }
         // DeleguaFuncao e FuncaoPadrao - funções não são clonadas profundamente
         // Elas mantêm referência à mesma definição, mas isso é comportamento esperado
@@ -22929,6 +24007,29 @@ async function inteiro(interpretador, valorParaConverter) {
     return resultadoValidacao || Promise.resolve(parseInt(valor));
 }
 /**
+ * Converte um valor em um valor lógico.
+ * Textos 'verdadeiro' e 'falso' são convertidos para os respectivos valores lógicos,
+ * e o texto vazio é convertido para falso. Os demais valores seguem as regras de
+ * veracidade de Delégua (zero, nulo e falso são falsos).
+ * @param {InterpretadorInterface} interpretador A instância do interpretador.
+ * @param {VariavelInterface | any} valorParaConverter O valor a ser convertido.
+ * @returns {Promise<boolean>} Uma Promise com o resultado da conversão.
+ */
+async function logico(interpretador, valorParaConverter) {
+    if (valorParaConverter === null || valorParaConverter === undefined) {
+        return Promise.resolve(false);
+    }
+    const valor = (0, estruturas_1.caractereParaTexto)(interpretador.resolverValor(valorParaConverter));
+    if (typeof valor === 'string') {
+        const textoNormalizado = valor.trim();
+        if (textoNormalizado === '' || textoNormalizado === 'falso') {
+            return Promise.resolve(false);
+        }
+        return Promise.resolve(true);
+    }
+    return Promise.resolve(interpretador.eVerdadeiro(valor));
+}
+/**
  * Converte um valor em um número longo (BigInt).
  * @param {InterpretadorInterface} interpretador A instância do interpretador.
  * @param {VariavelInterface | any} valorParaConverter O valor a ser convertido.
@@ -23059,7 +24160,12 @@ async function mapear(interpretador, vetor, funcaoMapeamento) {
         const informacoesRetorno = await valorFuncaoMapeamento.chamar(interpretador, [
             valorVetor[indice],
         ]);
-        if (informacoesRetorno === null || !informacoesRetorno.hasOwnProperty('valorRetornado')) {
+        // Função de mapeamento sem `retorna` devolve nulo (issue #1513).
+        if (informacoesRetorno === null || informacoesRetorno === undefined) {
+            resultados.push(null);
+            continue;
+        }
+        if (!informacoesRetorno.hasOwnProperty('valorRetornado')) {
             console.warn(`Retorno inconsistente em mapear(): ${JSON.stringify(informacoesRetorno)}.`);
             continue;
         }
@@ -23358,7 +24464,8 @@ async function somar(interpretador, vetor) {
  * @returns
  */
 async function tamanho(interpretador, objeto) {
-    const valorObjeto = objeto.hasOwnProperty('valor') ? objeto.valor : objeto;
+    // O tamanho de um caractere é 1, como o de um texto de uma letra (issue #1537).
+    const valorObjeto = (0, estruturas_1.caractereParaTexto)(objeto.hasOwnProperty('valor') ? objeto.valor : objeto);
     if (typeof valorObjeto === 'number') {
         return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao({
             hashArquivo: interpretador.hashArquivoDeclaracaoAtual,
@@ -23382,7 +24489,39 @@ async function tamanho(interpretador, objeto) {
         // e, no caso de construtores sobrecarregados, a da maior sobrecarga).
         return Promise.resolve(valorObjeto.aridade());
     }
+    // Tupla: quantidade de elementos (issue #1510).
+    if ((0, tuplas_1.ehTupla)(valorObjeto)) {
+        return Promise.resolve((0, tuplas_1.elementosDaTupla)(valorObjeto).length);
+    }
+    // Dicionário: quantidade de chaves (issue #1511).
+    if ((0, pares_dicionario_1.ehDicionario)(valorObjeto)) {
+        return Promise.resolve(Object.keys(valorObjeto).length);
+    }
     return Promise.resolve(valorObjeto.length);
+}
+/**
+ * Transforma o valor ou variável em caractere (issue #1537). O valor, como
+ * texto, deve ter exatamente um caractere.
+ * @param {InterpretadorInterface} interpretador A instância do interpretador.
+ * @param {VariavelInterface | any} valorParaConverter O valor ou variável.
+ * @returns {Promise<Caractere | null>} O caractere, ou nulo se o valor é nulo.
+ */
+async function caractere(interpretador, valorParaConverter) {
+    const valor = interpretador.resolverValor(valorParaConverter);
+    if (valor === null || valor === undefined) {
+        return null;
+    }
+    if (valor instanceof estruturas_1.Caractere) {
+        return valor;
+    }
+    const comoTexto = typeof valor === 'string' ? valor : interpretador.paraTexto(valor);
+    if (!(0, estruturas_1.ehUmCaractere)(comoTexto)) {
+        throw new excecoes_1.ErroEmTempoDeExecucao({
+            hashArquivo: interpretador.hashArquivoDeclaracaoAtual,
+            linha: interpretador.linhaDeclaracaoAtual,
+        }, `Não é possível converter o texto '${comoTexto}' para caractere: o texto deve ter exatamente um caractere.`);
+    }
+    return new estruturas_1.Caractere(comoTexto);
 }
 /**
  * Transforma o valor ou variável em texto.
@@ -23391,7 +24530,18 @@ async function tamanho(interpretador, objeto) {
  * @returns {Promise<string>} O valor resolvido em texto.
  */
 async function texto(interpretador, valorParaConverter) {
-    return Promise.resolve(`${valorParaConverter.hasOwnProperty('valor') ? valorParaConverter.valor : valorParaConverter}`);
+    const valor = valorParaConverter.hasOwnProperty('valor')
+        ? valorParaConverter.valor
+        : valorParaConverter;
+    // Tuplas são convertidas com a mesma representação de `escreva` (issue #1510).
+    if ((0, tuplas_1.ehTupla)(valor)) {
+        return Promise.resolve(interpretador.paraTexto(valor));
+    }
+    // Objetos de classes usam o `paraTexto()` da classe, se existir (issue #1509).
+    if (valor instanceof objeto_delegua_classe_1.ObjetoDeleguaClasse) {
+        return await (0, texto_objeto_1.paraTextoComMetodoDeClasse)(interpretador, valor);
+    }
+    return Promise.resolve(`${valor}`);
 }
 /**
  * Retorna verdadeiro se todos os elementos do iterável forem truly.
@@ -23478,20 +24628,7 @@ async function vetor(interpretador, tupla) {
             linha: interpretador.linhaDeclaracaoAtual,
         }, 'Argumento de função nativa `vetor` não parece ser uma tupla.'));
     }
-    let resultado = [];
-    if (objetoTupla instanceof construtos_1.TuplaN) {
-        resultado = objetoTupla.elementos;
-    }
-    else {
-        const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
-        if (props) {
-            resultado = props.map((prop) => objetoTupla[prop]);
-        }
-        else if (objetoTupla.elementos &&
-            Array.isArray(objetoTupla.elementos)) {
-            resultado = objetoTupla.elementos;
-        }
-    }
+    const resultado = (0, tuplas_1.construtosDaTupla)(objetoTupla);
     const resultadoFinal = new Array(resultado.length);
     for (let i = 0; i < resultado.length; i++) {
         const item = resultado[i];
@@ -23500,7 +24637,7 @@ async function vetor(interpretador, tupla) {
     return resultadoFinal;
 }
 
-},{"../construtos":109,"../excecoes":183,"../interpretador/estruturas":259,"../interpretador/estruturas/descritor-tipo-classe":256,"../interpretador/estruturas/funcao-padrao":258,"../interpretador/estruturas/objeto-delegua-classe":264,"../quebras":297}],71:[function(require,module,exports){
+},{"../construtos":124,"../excecoes":198,"../interpretador/estruturas":277,"../interpretador/estruturas/descritor-tipo-classe":274,"../interpretador/estruturas/funcao-padrao":276,"../interpretador/estruturas/objeto-delegua-classe":282,"../interpretador/pares-dicionario":291,"../interpretador/texto-objeto":294,"../interpretador/tuplas":295,"../quebras":321}],85:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const excecoes_1 = require("../../../excecoes");
@@ -23537,10 +24674,10 @@ exports.default = {
     },
 };
 
-},{"../../../construtos":109,"../../../excecoes":183,"../../../informacao-elemento-sintatico":194}],72:[function(require,module,exports){
+},{"../../../construtos":124,"../../../excecoes":198,"../../../informacao-elemento-sintatico":209}],86:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-const construtos_1 = require("../construtos");
+const pares_dicionario_1 = require("../interpretador/pares-dicionario");
 const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatico");
 const contemComum = (nome) => {
     return {
@@ -23612,15 +24749,11 @@ exports.default = {
     contem: contemComum('contem'),
     contém: contemComum('contém'),
     itens: {
-        tipoRetorno: 'Dupla[]',
+        tipoRetorno: 'tupla[]',
         argumentos: [],
         implementacao: (interpretador, valor) => {
-            const hashArquivo = interpretador.hashArquivoDeclaracaoAtual;
-            const linha = interpretador.linhaDeclaracaoAtual;
-            const pares = Object.entries(valor).map(([chave, valor]) => {
-                return new construtos_1.Dupla(new construtos_1.Literal(hashArquivo, linha, chave, 'texto'), new construtos_1.Literal(hashArquivo, linha, valor, 'qualquer'));
-            });
-            return Promise.resolve(pares);
+            // Os pares são tuplas, como as de `para cada par em dicionario` (issue #1511).
+            return Promise.resolve((0, pares_dicionario_1.paresDoDicionario)(valor, interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual));
         },
         assinaturaFormato: 'dicionário.itens()',
         documentacao: '# `dicionário.itens()`\n\n' +
@@ -23630,7 +24763,7 @@ exports.default = {
             '\n```delegua\n' +
             'var d = {"a": 1, "b": 2, "c": 3}\n' +
             'escreva(d.itens())\n' +
-            '// [[("a", 1)], [("b", 2)], [("c", 3)]]\n' +
+            '// [("a", 1), ("b", 2), ("c", 3)]\n' +
             '```\n\n' +
             '## Formas de uso\n',
         exemploCodigo: 'dicionário.itens()',
@@ -23658,6 +24791,20 @@ exports.default = {
             '\n\n## Formas de uso\n',
         exemploCodigo: 'dicionário.obter("minhaChave", valorPadrao)',
     },
+    tamanho: {
+        tipoRetorno: 'inteiro',
+        argumentos: [],
+        implementacao: (interpretador, valor) => Promise.resolve(Object.keys(valor).length),
+        assinaturaFormato: 'dicionário.tamanho()',
+        documentacao: '# `dicionário.tamanho()`\n\n' +
+            'Retorna a quantidade de chaves do dicionário.\n' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\n' +
+            'var d = {"a": 1, "b": 2, "c": 3}\n' +
+            'escreva(d.tamanho()) // 3\n```' +
+            '\n\n## Formas de uso\n',
+        exemploCodigo: 'dicionário.tamanho()',
+    },
     remover: {
         tipoRetorno: 'lógico',
         argumentos: [new informacao_elemento_sintatico_1.InformacaoElementoSintatico('chave', 'texto')],
@@ -23673,7 +24820,7 @@ exports.default = {
     },
 };
 
-},{"../construtos":109,"../informacao-elemento-sintatico":194}],73:[function(require,module,exports){
+},{"../informacao-elemento-sintatico":209,"../interpretador/pares-dicionario":291}],87:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatico");
@@ -23758,7 +24905,7 @@ exports.default = {
     },
 };
 
-},{"../informacao-elemento-sintatico":194}],74:[function(require,module,exports){
+},{"../informacao-elemento-sintatico":209}],88:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.implementacaoParticao = void 0;
@@ -23791,6 +24938,8 @@ const implementacaoParticao = (interpretador, texto, separador, ...args) => {
         const depois = texto.substring(indice + separador.length);
         partes = [antes, separador, depois];
     }
+    // Os textos da tupla são escritos entre aspas, como em toda tupla:
+    // `("a", ",", "b")` (issue #1509).
     const elementos = partes.map((p) => new construtos_1.Literal(interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual, p, 'texto'));
     const tupla = new construtos_1.TuplaN(interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual, elementos);
     return Promise.resolve(tupla);
@@ -23836,11 +24985,44 @@ const primitivas = {
             '\n\n ### Formas de uso \n',
         exemploCodigo: 'texto.apararInicio()',
     },
+    comecaCom: {
+        tipoRetorno: 'lógico',
+        argumentos: [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('prefixo', 'texto', true, [], 'O prefixo a ser verificado no início do texto.'),
+        ],
+        implementacao: (interpretador, texto, prefixo) => Promise.resolve(texto.startsWith(prefixo)),
+        assinaturaFormato: 'texto.comecaCom(prefixo: texto)',
+        documentacao: '# `texto.comecaCom(prefixo)` \n \n' +
+            'Verifica se um texto começa com o prefixo especificado e retorna um valor lógico (verdadeiro ou falso).' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar mensagem = "Olá, bem-vindo ao meu mundo."\n' +
+            'escreva(mensagem.comecaCom("Olá")) // verdadeiro\n' +
+            'escreva(mensagem.comecaCom("mundo")) // falso\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.comecaCom(prefixo)',
+    },
+    começaCom: {
+        tipoRetorno: 'lógico',
+        argumentos: [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('prefixo', 'texto', true, [], 'O prefixo a ser verificado no início do texto.'),
+        ],
+        implementacao: (interpretador, texto, prefixo) => Promise.resolve(texto.startsWith(prefixo)),
+        assinaturaFormato: 'texto.começaCom(prefixo: texto)',
+        documentacao: '# `texto.começaCom(prefixo)` \n \n' +
+            'Verifica se um texto começa com o prefixo especificado e retorna um valor lógico (verdadeiro ou falso).' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar mensagem = "Olá, bem-vindo ao meu mundo."\n' +
+            'escreva(mensagem.começaCom("Olá")) // verdadeiro\n' +
+            'escreva(mensagem.começaCom("mundo")) // falso\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.começaCom(prefixo)',
+    },
     concatenar: {
         tipoRetorno: 'texto',
         argumentos: [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('outroTexto', 'texto', true, [], 'O texto a ser concatenado.'),
         ],
+        variadico: true,
         implementacao: (interpretador, ...textos) => Promise.resolve(''.concat(...textos)),
         assinaturaFormato: 'texto.concatenar(...outroTexto: texto)',
         documentacao: '# `texto.concatenar(outroTexto)` \n \n' +
@@ -23895,6 +25077,50 @@ const primitivas = {
             't.encontrar("dois", 4) // -1\n```' +
             '\n\n ### Formas de uso \n',
         exemploCodigo: 'texto.encontre(subtexto, indiceInicio?)',
+    },
+    encontrarUltimo: {
+        tipoRetorno: 'inteiro',
+        argumentos: [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('subtexto', 'texto', true, [], 'O texto que deve ser buscado.'),
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('indiceFim', 'número', false, [], '(Opcional) O índice máximo para buscar a última ocorrência.'),
+        ],
+        implementacao: (interpretador, texto, subtexto, indiceFim) => {
+            if (indiceFim !== undefined) {
+                return Promise.resolve(texto.lastIndexOf(subtexto, indiceFim));
+            }
+            return Promise.resolve(texto.lastIndexOf(subtexto));
+        },
+        assinaturaFormato: 'texto.encontrarUltimo(subtexto: texto, indiceFim?: número)',
+        documentacao: '# `texto.encontrarUltimo(subtexto, indiceFim)` \n \n' +
+            'Retorna o índice da última ocorrência de um subtexto. Retorna -1 caso não encontre.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = "um dois um"\n' +
+            't.encontrarUltimo("um") // 8\n' +
+            't.encontrarUltimo("três") // -1\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.encontrarUltimo(subtexto, indiceFim?)',
+    },
+    encontrarÚltimo: {
+        tipoRetorno: 'inteiro',
+        argumentos: [
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('subtexto', 'texto', true, [], 'O texto que deve ser buscado.'),
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('indiceFim', 'número', false, [], '(Opcional) O índice máximo para buscar a última ocorrência.'),
+        ],
+        implementacao: (interpretador, texto, subtexto, indiceFim) => {
+            if (indiceFim !== undefined) {
+                return Promise.resolve(texto.lastIndexOf(subtexto, indiceFim));
+            }
+            return Promise.resolve(texto.lastIndexOf(subtexto));
+        },
+        assinaturaFormato: 'texto.encontrarÚltimo(subtexto: texto, indiceFim?: número)',
+        documentacao: '# `texto.encontrarÚltimo(subtexto, indiceFim)` \n \n' +
+            'Retorna o índice da última ocorrência de um subtexto. Retorna -1 caso não encontre.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = "um dois um"\n' +
+            't.encontrarÚltimo("um") // 8\n' +
+            't.encontrarÚltimo("três") // -1\n```' +
+            '\n\n ### Formas de uso \n',
+        exemploCodigo: 'texto.encontrarÚltimo(subtexto, indiceFim?)',
     },
     fatiar: {
         tipoRetorno: 'texto',
@@ -24171,43 +25397,12 @@ primitivas.contem = sinonimoInclui('contem');
 primitivas.contém = sinonimoInclui('contém');
 exports.default = primitivas;
 
-},{"../construtos":109,"../excecoes":183,"../informacao-elemento-sintatico":194}],75:[function(require,module,exports){
+},{"../construtos":124,"../excecoes":198,"../informacao-elemento-sintatico":209}],89:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const excecoes_1 = require("../excecoes");
 const construtos_1 = require("../construtos");
-const mapaPropriedadesTuplas = new Map([
-    [construtos_1.Dupla, ['primeiro', 'segundo']],
-    [construtos_1.Trio, ['primeiro', 'segundo', 'terceiro']],
-    [construtos_1.Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
-    [construtos_1.Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
-    [construtos_1.Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
-    [construtos_1.Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
-    [construtos_1.Octeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo']],
-    [construtos_1.Noneto, [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-        ]],
-    [construtos_1.Deceto, [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'setimo',
-            'oitavo',
-            'nono',
-            'decimo',
-        ]],
-]);
+const tuplas_1 = require("../interpretador/tuplas");
 exports.default = {
     paraVetor: {
         tipoRetorno: 'vetor',
@@ -24217,43 +25412,60 @@ exports.default = {
             if (!(objetoTupla instanceof construtos_1.Tupla || objetoTupla instanceof construtos_1.TuplaN)) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(null, 'A função "paraVetor" só pode ser chamada em tuplas.', interpretador.linhaDeclaracaoAtual));
             }
-            let elementosBrutos = [];
-            if (objetoTupla instanceof construtos_1.TuplaN) {
-                elementosBrutos = objetoTupla.elementos;
-            }
-            else {
-                const props = mapaPropriedadesTuplas.get(objetoTupla.constructor);
-                if (props) {
-                    elementosBrutos = props.map((prop) => objetoTupla[prop]);
-                }
-            }
-            const valoresResolvidos = elementosBrutos.map((elemento) => interpretador.resolverValor(elemento));
+            const valoresResolvidos = (0, tuplas_1.construtosDaTupla)(objetoTupla).map((elemento) => interpretador.resolverValor(elemento));
             return Promise.resolve(valoresResolvidos);
         },
         assinaturaFormato: 'tupla.paraVetor()',
         documentacao: '# `tupla.paraVetor()` \n \n' + 'Converte a tupla atual em um array.',
         exemploCodigo: 'tupla.paraVetor()',
     },
+    paraTexto: {
+        tipoRetorno: 'texto',
+        argumentos: [],
+        implementacao: (interpretador, tupla) => {
+            const objetoTupla = interpretador.resolverValor(tupla);
+            return Promise.resolve(interpretador.paraTexto(objetoTupla));
+        },
+        assinaturaFormato: 'tupla.paraTexto()',
+        documentacao: '# `tupla.paraTexto()` \n \n' +
+            'Retorna a representação textual da tupla.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = (1, "a")\n' +
+            'escreva(t.paraTexto()) // (1, "a")\n```',
+        exemploCodigo: 'tupla.paraTexto()',
+    },
+    tamanho: {
+        tipoRetorno: 'inteiro',
+        argumentos: [],
+        implementacao: (interpretador, tupla) => Promise.resolve((0, tuplas_1.elementosDaTupla)(tupla).length),
+        assinaturaFormato: 'tupla.tamanho()',
+        documentacao: '# `tupla.tamanho()` \n \n' +
+            'Retorna a quantidade de elementos da tupla.' +
+            '\n\n ## Exemplo de Código\n' +
+            '\n\n```delegua\nvar t = (1, 2, 3)\n' +
+            'escreva(t.tamanho()) // 3\n```',
+        exemploCodigo: 'tupla.tamanho()',
+    },
 };
 
-},{"../construtos":109,"../excecoes":183}],76:[function(require,module,exports){
+},{"../construtos":124,"../excecoes":198,"../interpretador/tuplas":295}],90:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+const estruturas_1 = require("../interpretador/estruturas");
 const informacao_elemento_sintatico_1 = require("../informacao-elemento-sintatico");
-const inferenciador_1 = require("../inferenciador");
 const construtos_1 = require("../construtos");
 const excecoes_1 = require("../excecoes");
-const mapaConstrutoresTupla = {
-    2: construtos_1.Dupla,
-    3: construtos_1.Trio,
-    4: construtos_1.Quarteto,
-    5: construtos_1.Quinteto,
-    6: construtos_1.Sexteto,
-    7: construtos_1.Septeto,
-    8: construtos_1.Octeto,
-    9: construtos_1.Noneto,
-    10: construtos_1.Deceto,
-};
+/**
+ * Posição de um elemento no vetor. Um caractere é igual ao texto de mesma
+ * letra, como em `["a"].inclui('a')` (issue #1537).
+ * @param {unknown[]} vetor O vetor.
+ * @param {unknown} elemento O elemento procurado.
+ * @returns {number} A posição, ou -1 se o elemento não está no vetor.
+ */
+function indiceDoElemento(vetor, elemento) {
+    const procurado = (0, estruturas_1.caractereParaTexto)(elemento);
+    return vetor.findIndex((atual) => (0, estruturas_1.caractereParaTexto)(atual) === procurado);
+}
 const primitivas = {
     adicionar: {
         tipoRetorno: 'qualquer[]',
@@ -24280,8 +25492,9 @@ const primitivas = {
         argumentos: [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('outroVetor', 'qualquer[]', true, [], 'O outro vetorm ou outros vetores, a serem concatenados a este vetor.'),
         ],
-        implementacao: (interpretador, vetor, outroVetor) => {
-            return Promise.resolve(vetor.concat(outroVetor));
+        variadico: true,
+        implementacao: (interpretador, vetor, ...outrosVetores) => {
+            return Promise.resolve(vetor.concat(...outrosVetores));
         },
         assinaturaFormato: 'vetor.concatenar(...outroVetor: qualquer[])',
         documentacao: '# `vetor.concatenar(outroVetor)` \n \n' +
@@ -24314,12 +25527,17 @@ const primitivas = {
     encaixar: {
         tipoRetorno: 'qualquer[]',
         argumentos: [
-            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('inicio', 'inteiro'),
-            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('excluirQuantidade', 'número'),
-            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('itens', 'qualquer[]'),
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('inicio', 'inteiro', false),
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('excluirQuantidade', 'número', false),
+            new informacao_elemento_sintatico_1.InformacaoElementoSintatico('itens', 'qualquer[]', false),
         ],
+        variadico: true,
         implementacao: (interpretador, vetor, posicaoInicial, quantidadeExclusao, ...itens) => {
             let elementos = [];
+            // Sem argumentos, `encaixar()` não faz coisa alguma.
+            if (posicaoInicial === undefined || posicaoInicial === null) {
+                return Promise.resolve(vetor);
+            }
             if (quantidadeExclusao || quantidadeExclusao === 0) {
                 elementos = !itens.length
                     ? vetor.splice(posicaoInicial, quantidadeExclusao)
@@ -24409,7 +25627,7 @@ const primitivas = {
         argumentos: [
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('elemento', 'qualquer', true, [], 'O elemento a ser verificado se está presente no vetor.'),
         ],
-        implementacao: (interpretador, vetor, elemento) => Promise.resolve(vetor.includes(elemento)),
+        implementacao: (interpretador, vetor, elemento) => Promise.resolve(indiceDoElemento(vetor, elemento) !== -1),
         assinaturaFormato: 'vetor.inclui(elemento: qualquer)',
         documentacao: '# `vetor.inclui(elemento)` \n \n' +
             'Verifica se o elemento existe no vetor. Devolve `verdadeiro` se existe, e `falso` em caso contrário.\n' +
@@ -24529,13 +25747,13 @@ const primitivas = {
                     linha: interpretador.linhaDeclaracaoAtual,
                 }, 'Para converter um vetor em tupla, ele precisa ter no mínimo 2 elementos.'));
             }
-            const criarLiteral = (item) => new construtos_1.Literal(interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual, item, (0, inferenciador_1.inferirTipoVariavel)(item));
-            if (mapaConstrutoresTupla.hasOwnProperty(vetor.length)) {
-                const Construtor = mapaConstrutoresTupla[vetor.length];
-                const args = vetor.map(criarLiteral);
-                return Promise.resolve(new Construtor(...args));
+            // Os elementos ficam em `Literal`, como nas tuplas literais.
+            const elementos = vetor.map((item) => new construtos_1.Literal(interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual, interpretador.resolverValor(item)));
+            // Até 10 elementos, a tupla é de tamanho fixo (`Dupla`, `Trio` etc.), como
+            // as criadas pela sintaxe `[(...)]`. Acima disso, `TuplaN`.
+            if (elementos.length <= 10) {
+                return Promise.resolve(new construtos_1.SeletorTuplas(...elementos));
             }
-            const elementos = vetor.map(criarLiteral);
             return Promise.resolve(new construtos_1.TuplaN(interpretador.hashArquivoDeclaracaoAtual, interpretador.linhaDeclaracaoAtual, elementos));
         },
         assinaturaFormato: 'vetor.paraTupla()',
@@ -24549,7 +25767,7 @@ const primitivas = {
             new informacao_elemento_sintatico_1.InformacaoElementoSintatico('elemento', 'qualquer', true, [], 'O elemento a ser removido do vetor.'),
         ],
         implementacao: (interpretador, vetor, elemento) => {
-            const index = vetor.indexOf(elemento);
+            const index = indiceDoElemento(vetor, elemento);
             if (index !== -1)
                 vetor.splice(index, 1);
             return Promise.resolve(vetor);
@@ -24622,11 +25840,32 @@ const primitivas = {
         tipoRetorno: 'qualquer',
         argumentos: [],
         implementacao: (interpretador, vetor) => {
-            return Promise.resolve(vetor.reduce((acc, item) => acc + (typeof item === 'number' ? item : item.valor), 0));
+            // Valores lógicos contam como 1 (verdadeiro) ou 0 (falso), como em Python,
+            // de modo que `[verdadeiro, verdadeiro].somar()` resulta em 2.
+            const valores = vetor
+                .map((item) => item !== null && typeof item === 'object' && 'valor' in item ? item.valor : item)
+                .map((valor) => (typeof valor === 'boolean' ? Number(valor) : valor));
+            // Vetor somente com números: soma.
+            if (valores.every((valor) => typeof valor === 'number')) {
+                return Promise.resolve(valores.reduce((acumulador, valor) => acumulador + valor, 0));
+            }
+            // Vetor numérico com pelo menos um longo: soma como longo.
+            if (valores.every((valor) => typeof valor === 'number' || typeof valor === 'bigint')) {
+                return Promise.resolve(valores.reduce((acumulador, valor) => acumulador +
+                    (typeof valor === 'bigint' ? valor : BigInt(Math.floor(valor))), BigInt(0)));
+            }
+            // Vetores com textos: concatena, como o operador `+`.
+            // Aqui os lógicos são escritos como texto, e não como 1 ou 0.
+            return Promise.resolve(vetor
+                .map((item) => interpretador.paraTexto(item !== null && typeof item === 'object' && 'valor' in item
+                ? item.valor
+                : item))
+                .join(''));
         },
         assinaturaFormato: 'vetor.somar()',
         documentacao: '# `vetor.somar()` \n \n' +
             'Soma ou concatena todos os elementos do vetor (de acordo com o tipo de dados desses elementos) e retorna o resultado.\n' +
+            'Valores lógicos contam como 1 (verdadeiro) ou 0 (falso), exceto em vetores com textos, onde são concatenados.\n' +
             '\n\n ### Exemplo de Código\n' +
             '\n\n```delegua\nvar vetor = [1, 2, 3, 4, 5]\n' +
             'escreva(vetor.somar()) // 15\n```' +
@@ -24662,7 +25901,7 @@ primitivas.contem = sinonimoInclui('contem');
 primitivas.contém = sinonimoInclui('contém');
 exports.default = primitivas;
 
-},{"../construtos":109,"../excecoes":183,"../inferenciador":193,"../informacao-elemento-sintatico":194}],77:[function(require,module,exports){
+},{"../construtos":124,"../excecoes":198,"../informacao-elemento-sintatico":209,"../interpretador/estruturas":277}],91:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.construirModuloAfirmar = construirModuloAfirmar;
@@ -24730,7 +25969,7 @@ function construirModuloAfirmar() {
     return modulo;
 }
 
-},{"../../excecoes/erro-de-assertiva":181,"../../interpretador/estruturas/funcao-padrao":258,"../../interpretador/estruturas/modulo":262}],78:[function(require,module,exports){
+},{"../../excecoes/erro-de-assertiva":196,"../../interpretador/estruturas/funcao-padrao":276,"../../interpretador/estruturas/modulo":280}],92:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.construirModuloDeTestes = construirModuloDeTestes;
@@ -24910,7 +26149,7 @@ function construirModuloDeTestes(interpretador, registro) {
     return modulo;
 }
 
-},{"../../excecoes/erro-de-assertiva":181,"../../interpretador/estruturas/funcao-padrao":258,"../../interpretador/estruturas/modulo":262,"./modulo-afirmar":77}],79:[function(require,module,exports){
+},{"../../excecoes/erro-de-assertiva":196,"../../interpretador/estruturas/funcao-padrao":276,"../../interpretador/estruturas/modulo":280,"./modulo-afirmar":91}],93:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegistroTestes = void 0;
@@ -24924,7 +26163,7 @@ class RegistroTestes {
 }
 exports.RegistroTestes = RegistroTestes;
 
-},{}],80:[function(require,module,exports){
+},{}],94:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoElementoMatriz = void 0;
@@ -24952,7 +26191,7 @@ class AcessoElementoMatriz {
 }
 exports.AcessoElementoMatriz = AcessoElementoMatriz;
 
-},{}],81:[function(require,module,exports){
+},{}],95:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoIndiceVariavel = void 0;
@@ -24984,7 +26223,7 @@ class AcessoIndiceVariavel {
 }
 exports.AcessoIndiceVariavel = AcessoIndiceVariavel;
 
-},{}],82:[function(require,module,exports){
+},{}],96:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoIntervaloVariavel = void 0;
@@ -25023,7 +26262,7 @@ class AcessoIntervaloVariavel {
 }
 exports.AcessoIntervaloVariavel = AcessoIntervaloVariavel;
 
-},{}],83:[function(require,module,exports){
+},{}],97:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoMetodoOuPropriedade = void 0;
@@ -25055,7 +26294,7 @@ class AcessoMetodoOuPropriedade {
 }
 exports.AcessoMetodoOuPropriedade = AcessoMetodoOuPropriedade;
 
-},{}],84:[function(require,module,exports){
+},{}],98:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoMetodo = void 0;
@@ -25080,7 +26319,7 @@ class AcessoMetodo {
 }
 exports.AcessoMetodo = AcessoMetodo;
 
-},{}],85:[function(require,module,exports){
+},{}],99:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AcessoPropriedade = void 0;
@@ -25104,7 +26343,7 @@ class AcessoPropriedade {
 }
 exports.AcessoPropriedade = AcessoPropriedade;
 
-},{}],86:[function(require,module,exports){
+},{}],100:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Agrupamento = void 0;
@@ -25132,7 +26371,7 @@ class Agrupamento {
 }
 exports.Agrupamento = Agrupamento;
 
-},{}],87:[function(require,module,exports){
+},{}],101:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AjudaComoConstruto = void 0;
@@ -25165,7 +26404,7 @@ class AjudaComoConstruto {
 }
 exports.AjudaComoConstruto = AjudaComoConstruto;
 
-},{}],88:[function(require,module,exports){
+},{}],102:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ArgumentoReferenciaFuncao = void 0;
@@ -25192,17 +26431,60 @@ class ArgumentoReferenciaFuncao {
 }
 exports.ArgumentoReferenciaFuncao = ArgumentoReferenciaFuncao;
 
-},{}],89:[function(require,module,exports){
+},{}],103:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.AtribuicaoMultipla = void 0;
+/**
+ * Construto de atribuição múltipla a variáveis já declaradas, como em
+ * `a, b = 10, 20`. A atribuição é simultânea: todos os valores à direita são
+ * avaliados antes de qualquer variável receber valor, de modo que
+ * `a, b = b, a` troca os valores de `a` e `b` (issue #1508).
+ */
+class AtribuicaoMultipla {
+    constructor(hashArquivo, alvos, valores, simboloOperador) {
+        this.linha = Number(alvos[0].linha);
+        this.hashArquivo = hashArquivo;
+        this.alvos = alvos;
+        this.valores = valores;
+        this.simboloOperador = simboloOperador;
+    }
+    aceitar(visitante) {
+        // O método de visita é opcional na interface: visitantes de outros
+        // pacotes podem não implementá-lo.
+        if (visitante.visitarExpressaoAtribuicaoMultipla === undefined) {
+            throw new Error(`Atribuição múltipla não é suportada por ${visitante.constructor.name}.`);
+        }
+        return visitante.visitarExpressaoAtribuicaoMultipla(this);
+    }
+    paraTexto() {
+        const alvos = this.alvos.map((alvo) => alvo.paraTexto()).join(' ');
+        const valores = this.valores.map((valor) => valor.paraTexto()).join(' ');
+        return `<atribuição-múltipla alvos=(${alvos}) valores=(${valores}) />`;
+    }
+    paraTextoSaida() {
+        const alvos = this.alvos.map((alvo) => alvo.simbolo.lexema).join(', ');
+        const valores = this.valores.map((valor) => valor.paraTextoSaida()).join(', ');
+        return `${alvos} = ${valores}`;
+    }
+}
+exports.AtribuicaoMultipla = AtribuicaoMultipla;
+
+},{}],104:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AtribuicaoPorIndice = void 0;
 class AtribuicaoPorIndice {
-    constructor(hashArquivo, linha, objeto, indice, valor) {
+    constructor(hashArquivo, linha, objeto, indice, valor, simboloOperador) {
         this.linha = linha;
         this.hashArquivo = hashArquivo;
         this.objeto = objeto;
         this.indice = indice;
         this.valor = valor;
+        this.tipo = valor?.tipo || 'qualquer';
+        if (simboloOperador !== undefined) {
+            this.simboloOperador = simboloOperador;
+        }
     }
     async aceitar(visitante) {
         return await visitante.visitarExpressaoAtribuicaoPorIndice(this);
@@ -25219,7 +26501,7 @@ class AtribuicaoPorIndice {
 }
 exports.AtribuicaoPorIndice = AtribuicaoPorIndice;
 
-},{}],90:[function(require,module,exports){
+},{}],105:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AtribuicaoPorIndicesMatriz = void 0;
@@ -25248,7 +26530,7 @@ class AtribuicaoPorIndicesMatriz {
 }
 exports.AtribuicaoPorIndicesMatriz = AtribuicaoPorIndicesMatriz;
 
-},{}],91:[function(require,module,exports){
+},{}],106:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Atribuir = void 0;
@@ -25262,15 +26544,9 @@ class Atribuir {
         this.hashArquivo = hashArquivo;
         this.alvo = alvo;
         this.valor = valor;
+        this.tipo = valor?.tipo || 'qualquer';
         if (indice !== undefined) {
-            const alvoComoVariavel = alvo;
-            const tipoAlvo = alvoComoVariavel?.tipo;
-            const alvoSuportaIndice = alvo instanceof variavel_1.Variavel &&
-                (tipoAlvo === 'vetor' ||
-                    tipoAlvo === 'dicionário' ||
-                    tipoAlvo === 'qualquer' ||
-                    tipoAlvo?.endsWith('[]'));
-            if (!alvoSuportaIndice) {
+            if (!Atribuir.alvoSuportaIndice(alvo)) {
                 throw new Error('`indice` só pode ser informado quando o alvo for uma variável de vetor ou dicionário.');
             }
             this.indice = indice;
@@ -25278,6 +26554,21 @@ class Atribuir {
         if (simboloOperador !== undefined) {
             this.simboloOperador = simboloOperador;
         }
+    }
+    /**
+     * Se o alvo pode receber `indice`: uma variável de vetor, dicionário ou de tipo `qualquer`.
+     * @param {ConstrutoInterface} alvo O alvo da atribuição.
+     * @returns {boolean} Se o alvo suporta índice.
+     */
+    static alvoSuportaIndice(alvo) {
+        if (!(alvo instanceof variavel_1.Variavel)) {
+            return false;
+        }
+        const tipoAlvo = alvo.tipo;
+        return (tipoAlvo === 'vetor' ||
+            tipoAlvo === 'dicionário' ||
+            tipoAlvo === 'qualquer' ||
+            !!tipoAlvo?.endsWith('[]'));
     }
     aceitar(visitante) {
         return visitante.visitarExpressaoDeAtribuicao(this);
@@ -25295,7 +26586,7 @@ class Atribuir {
 }
 exports.Atribuir = Atribuir;
 
-},{"./variavel":137}],92:[function(require,module,exports){
+},{"./variavel":152}],107:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -25355,7 +26646,9 @@ class Binario {
             ['logico', 'lógico'].includes(this.direita.tipo)) {
             return 'lógico';
         }
-        if (this.esquerda.tipo === 'texto' || this.direita.tipo === 'texto') {
+        // Operações com caracteres resultam em texto, como `'a' + 'b'` (issue #1537).
+        if (['texto', 'caractere'].includes(this.esquerda.tipo) ||
+            ['texto', 'caractere'].includes(this.direita.tipo)) {
             return 'texto';
         }
         if (['numero', 'número'].includes(this.esquerda.tipo) ||
@@ -25382,7 +26675,7 @@ class Binario {
 }
 exports.Binario = Binario;
 
-},{"../tipos-de-simbolos/delegua":303}],93:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":327}],108:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Bote = void 0;
@@ -25405,7 +26698,7 @@ class Bote {
 }
 exports.Bote = Bote;
 
-},{}],94:[function(require,module,exports){
+},{}],109:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Chamada = void 0;
@@ -25437,7 +26730,7 @@ class Chamada {
 }
 exports.Chamada = Chamada;
 
-},{"../geracao-identificadores":191}],95:[function(require,module,exports){
+},{"../geracao-identificadores":206}],110:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ComentarioComoConstruto = void 0;
@@ -25464,7 +26757,7 @@ class ComentarioComoConstruto {
 }
 exports.ComentarioComoConstruto = ComentarioComoConstruto;
 
-},{}],96:[function(require,module,exports){
+},{}],111:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ComponenteLinguagem = void 0;
@@ -25490,7 +26783,7 @@ class ComponenteLinguagem {
 }
 exports.ComponenteLinguagem = ComponenteLinguagem;
 
-},{}],97:[function(require,module,exports){
+},{}],112:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Constante = void 0;
@@ -25515,7 +26808,7 @@ class Constante {
 }
 exports.Constante = Constante;
 
-},{}],98:[function(require,module,exports){
+},{}],113:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Decorador = void 0;
@@ -25556,7 +26849,7 @@ class Decorador {
 }
 exports.Decorador = Decorador;
 
-},{}],99:[function(require,module,exports){
+},{}],114:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DefinirValor = void 0;
@@ -25580,7 +26873,7 @@ class DefinirValor {
 }
 exports.DefinirValor = DefinirValor;
 
-},{}],100:[function(require,module,exports){
+},{}],115:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Dicionario = void 0;
@@ -25605,7 +26898,7 @@ class Dicionario {
 }
 exports.Dicionario = Dicionario;
 
-},{}],101:[function(require,module,exports){
+},{}],116:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Elvis = void 0;
@@ -25630,7 +26923,7 @@ class Elvis {
 }
 exports.Elvis = Elvis;
 
-},{}],102:[function(require,module,exports){
+},{}],117:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EnquantoComoConstruto = void 0;
@@ -25653,7 +26946,7 @@ class EnquantoComoConstruto {
 }
 exports.EnquantoComoConstruto = EnquantoComoConstruto;
 
-},{}],103:[function(require,module,exports){
+},{}],118:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ExpressaoRegular = void 0;
@@ -25677,7 +26970,7 @@ class ExpressaoRegular {
 }
 exports.ExpressaoRegular = ExpressaoRegular;
 
-},{}],104:[function(require,module,exports){
+},{}],119:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FazerComoConstruto = void 0;
@@ -25700,7 +26993,7 @@ class FazerComoConstruto {
 }
 exports.FazerComoConstruto = FazerComoConstruto;
 
-},{}],105:[function(require,module,exports){
+},{}],120:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FimPara = void 0;
@@ -25733,7 +27026,7 @@ class FimPara {
 }
 exports.FimPara = FimPara;
 
-},{}],106:[function(require,module,exports){
+},{}],121:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FormatacaoEscrita = void 0;
@@ -25762,7 +27055,7 @@ class FormatacaoEscrita {
 }
 exports.FormatacaoEscrita = FormatacaoEscrita;
 
-},{}],107:[function(require,module,exports){
+},{}],122:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FuncaoConstruto = void 0;
@@ -25800,7 +27093,7 @@ class FuncaoConstruto {
 }
 exports.FuncaoConstruto = FuncaoConstruto;
 
-},{}],108:[function(require,module,exports){
+},{}],123:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ImportarComoConstruto = void 0;
@@ -25827,7 +27120,7 @@ class ImportarComoConstruto {
 }
 exports.ImportarComoConstruto = ImportarComoConstruto;
 
-},{}],109:[function(require,module,exports){
+},{}],124:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -25853,6 +27146,7 @@ __exportStar(require("./acesso-propriedade"), exports);
 __exportStar(require("./agrupamento"), exports);
 __exportStar(require("./ajuda-como-construto"), exports);
 __exportStar(require("./argumento-referencia-funcao"), exports);
+__exportStar(require("./atribuicao-multipla"), exports);
 __exportStar(require("./atribuicao-por-indice"), exports);
 __exportStar(require("./atribuicao-por-indices-matriz"), exports);
 __exportStar(require("./atribuir"), exports);
@@ -25894,7 +27188,7 @@ __exportStar(require("./unario"), exports);
 __exportStar(require("./variavel"), exports);
 __exportStar(require("./vetor"), exports);
 
-},{"./acesso-elemento-matriz":80,"./acesso-indice-variavel":81,"./acesso-intervalo-variavel":82,"./acesso-metodo":84,"./acesso-metodo-ou-propriedade":83,"./acesso-propriedade":85,"./agrupamento":86,"./ajuda-como-construto":87,"./argumento-referencia-funcao":88,"./atribuicao-por-indice":89,"./atribuicao-por-indices-matriz":90,"./atribuir":91,"./binario":92,"./bote":93,"./chamada":94,"./comentario-como-construto":95,"./componente-linguagem":96,"./constante":97,"./decorador":98,"./definir-valor":99,"./dicionario":100,"./elvis":101,"./enquanto-como-construto":102,"./expressao-regular":103,"./fazer-como-construto":104,"./fim-para":105,"./formatacao-escrita":106,"./funcao":107,"./importar-como-construto":108,"./isto":110,"./leia":111,"./lista-compreensao":112,"./literal":113,"./logico":114,"./morsa":115,"./para-cada-como-construto":116,"./para-como-construto":117,"./referencia-biblioteca-global":118,"./referencia-funcao":119,"./se-ternario":120,"./separador":121,"./super":122,"./tipo-de":123,"./tupla":125,"./tupla-n":124,"./tuplas":128,"./unario":136,"./variavel":137,"./vetor":138}],110:[function(require,module,exports){
+},{"./acesso-elemento-matriz":94,"./acesso-indice-variavel":95,"./acesso-intervalo-variavel":96,"./acesso-metodo":98,"./acesso-metodo-ou-propriedade":97,"./acesso-propriedade":99,"./agrupamento":100,"./ajuda-como-construto":101,"./argumento-referencia-funcao":102,"./atribuicao-multipla":103,"./atribuicao-por-indice":104,"./atribuicao-por-indices-matriz":105,"./atribuir":106,"./binario":107,"./bote":108,"./chamada":109,"./comentario-como-construto":110,"./componente-linguagem":111,"./constante":112,"./decorador":113,"./definir-valor":114,"./dicionario":115,"./elvis":116,"./enquanto-como-construto":117,"./expressao-regular":118,"./fazer-como-construto":119,"./fim-para":120,"./formatacao-escrita":121,"./funcao":122,"./importar-como-construto":123,"./isto":125,"./leia":126,"./lista-compreensao":127,"./literal":128,"./logico":129,"./morsa":130,"./para-cada-como-construto":131,"./para-como-construto":132,"./referencia-biblioteca-global":133,"./referencia-funcao":134,"./se-ternario":135,"./separador":136,"./super":137,"./tipo-de":138,"./tupla":140,"./tupla-n":139,"./tuplas":143,"./unario":151,"./variavel":152,"./vetor":153}],125:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Isto = void 0;
@@ -25917,7 +27211,7 @@ class Isto {
 }
 exports.Isto = Isto;
 
-},{}],111:[function(require,module,exports){
+},{}],126:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Leia = void 0;
@@ -25947,7 +27241,7 @@ class Leia {
 }
 exports.Leia = Leia;
 
-},{"../geracao-identificadores":191}],112:[function(require,module,exports){
+},{"../geracao-identificadores":206}],127:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ListaCompreensao = void 0;
@@ -25972,7 +27266,7 @@ class ListaCompreensao {
 }
 exports.ListaCompreensao = ListaCompreensao;
 
-},{}],113:[function(require,module,exports){
+},{}],128:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Literal = void 0;
@@ -26003,7 +27297,7 @@ class Literal {
 }
 exports.Literal = Literal;
 
-},{}],114:[function(require,module,exports){
+},{}],129:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -26060,7 +27354,7 @@ class Logico {
 }
 exports.Logico = Logico;
 
-},{"../tipos-de-simbolos/delegua":303}],115:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":327}],130:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Morsa = void 0;
@@ -26083,7 +27377,7 @@ class Morsa {
 }
 exports.Morsa = Morsa;
 
-},{}],116:[function(require,module,exports){
+},{}],131:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ParaCadaComoConstruto = void 0;
@@ -26108,7 +27402,7 @@ class ParaCadaComoConstruto {
 }
 exports.ParaCadaComoConstruto = ParaCadaComoConstruto;
 
-},{}],117:[function(require,module,exports){
+},{}],132:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ParaComoConstruto = void 0;
@@ -26137,7 +27431,7 @@ class ParaComoConstruto {
 }
 exports.ParaComoConstruto = ParaComoConstruto;
 
-},{}],118:[function(require,module,exports){
+},{}],133:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReferenciaBibliotecaGlobal = void 0;
@@ -26163,7 +27457,7 @@ class ReferenciaBibliotecaGlobal {
 }
 exports.ReferenciaBibliotecaGlobal = ReferenciaBibliotecaGlobal;
 
-},{}],119:[function(require,module,exports){
+},{}],134:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReferenciaFuncao = void 0;
@@ -26187,7 +27481,7 @@ class ReferenciaFuncao {
 }
 exports.ReferenciaFuncao = ReferenciaFuncao;
 
-},{}],120:[function(require,module,exports){
+},{}],135:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SeTernario = void 0;
@@ -26212,7 +27506,7 @@ class SeTernario {
 }
 exports.SeTernario = SeTernario;
 
-},{}],121:[function(require,module,exports){
+},{}],136:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Separador = void 0;
@@ -26234,7 +27528,7 @@ class Separador {
 }
 exports.Separador = Separador;
 
-},{}],122:[function(require,module,exports){
+},{}],137:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Super = void 0;
@@ -26257,7 +27551,7 @@ class Super {
 }
 exports.Super = Super;
 
-},{}],123:[function(require,module,exports){
+},{}],138:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TipoDe = void 0;
@@ -26286,7 +27580,7 @@ class TipoDe {
 }
 exports.TipoDe = TipoDe;
 
-},{}],124:[function(require,module,exports){
+},{}],139:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TuplaN = void 0;
@@ -26315,7 +27609,7 @@ class TuplaN extends tupla_1.Tupla {
 }
 exports.TuplaN = TuplaN;
 
-},{"./tupla":125}],125:[function(require,module,exports){
+},{"./tupla":140}],140:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Tupla = void 0;
@@ -26326,7 +27620,7 @@ class Tupla {
 }
 exports.Tupla = Tupla;
 
-},{}],126:[function(require,module,exports){
+},{}],141:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Deceto = void 0;
@@ -26377,7 +27671,7 @@ class Deceto extends tupla_1.Tupla {
 }
 exports.Deceto = Deceto;
 
-},{"../tupla":125}],127:[function(require,module,exports){
+},{"../tupla":140}],142:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Dupla = void 0;
@@ -26399,7 +27693,7 @@ class Dupla extends tupla_1.Tupla {
 }
 exports.Dupla = Dupla;
 
-},{"../tupla":125}],128:[function(require,module,exports){
+},{"../tupla":140}],143:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -26467,7 +27761,7 @@ class SeletorTuplas {
 }
 exports.SeletorTuplas = SeletorTuplas;
 
-},{"./deceto":126,"./dupla":127,"./noneto":129,"./octeto":130,"./quarteto":131,"./quinteto":132,"./septeto":133,"./sexteto":134,"./trio":135}],129:[function(require,module,exports){
+},{"./deceto":141,"./dupla":142,"./noneto":144,"./octeto":145,"./quarteto":146,"./quinteto":147,"./septeto":148,"./sexteto":149,"./trio":150}],144:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Noneto = void 0;
@@ -26509,7 +27803,7 @@ class Noneto extends tupla_1.Tupla {
 }
 exports.Noneto = Noneto;
 
-},{"../tupla":125}],130:[function(require,module,exports){
+},{"../tupla":140}],145:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Octeto = void 0;
@@ -26549,7 +27843,7 @@ class Octeto extends tupla_1.Tupla {
 }
 exports.Octeto = Octeto;
 
-},{"../tupla":125}],131:[function(require,module,exports){
+},{"../tupla":140}],146:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Quarteto = void 0;
@@ -26575,7 +27869,7 @@ class Quarteto extends tupla_1.Tupla {
 }
 exports.Quarteto = Quarteto;
 
-},{"../tupla":125}],132:[function(require,module,exports){
+},{"../tupla":140}],147:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Quinteto = void 0;
@@ -26603,7 +27897,7 @@ class Quinteto extends tupla_1.Tupla {
 }
 exports.Quinteto = Quinteto;
 
-},{"../tupla":125}],133:[function(require,module,exports){
+},{"../tupla":140}],148:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Septeto = void 0;
@@ -26641,7 +27935,7 @@ class Septeto extends tupla_1.Tupla {
 }
 exports.Septeto = Septeto;
 
-},{"../tupla":125}],134:[function(require,module,exports){
+},{"../tupla":140}],149:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Sexteto = void 0;
@@ -26671,7 +27965,7 @@ class Sexteto extends tupla_1.Tupla {
 }
 exports.Sexteto = Sexteto;
 
-},{"../tupla":125}],135:[function(require,module,exports){
+},{"../tupla":140}],150:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Trio = void 0;
@@ -26695,7 +27989,7 @@ class Trio extends tupla_1.Tupla {
 }
 exports.Trio = Trio;
 
-},{"../tupla":125}],136:[function(require,module,exports){
+},{"../tupla":140}],151:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Unario = void 0;
@@ -26721,7 +28015,7 @@ class Unario {
 }
 exports.Unario = Unario;
 
-},{}],137:[function(require,module,exports){
+},{}],152:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Variavel = void 0;
@@ -26744,7 +28038,7 @@ class Variavel {
 }
 exports.Variavel = Variavel;
 
-},{}],138:[function(require,module,exports){
+},{}],153:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Vetor = void 0;
@@ -26779,7 +28073,7 @@ class Vetor {
 }
 exports.Vetor = Vetor;
 
-},{"./comentario-como-construto":95,"./separador":121}],139:[function(require,module,exports){
+},{"./comentario-como-construto":110,"./separador":136}],154:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Ajuda = void 0;
@@ -26808,7 +28102,7 @@ class Ajuda extends declaracao_1.Declaracao {
 }
 exports.Ajuda = Ajuda;
 
-},{"./declaracao":148}],140:[function(require,module,exports){
+},{"./declaracao":163}],155:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.BlocoPegue = void 0;
@@ -26821,7 +28115,7 @@ class BlocoPegue {
 }
 exports.BlocoPegue = BlocoPegue;
 
-},{}],141:[function(require,module,exports){
+},{}],156:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Bloco = void 0;
@@ -26845,7 +28139,7 @@ class Bloco extends declaracao_1.Declaracao {
 }
 exports.Bloco = Bloco;
 
-},{"./declaracao":148}],142:[function(require,module,exports){
+},{"./declaracao":163}],157:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CabecalhoPrograma = void 0;
@@ -26867,7 +28161,7 @@ class CabecalhoPrograma extends declaracao_1.Declaracao {
 }
 exports.CabecalhoPrograma = CabecalhoPrograma;
 
-},{"./declaracao":148}],143:[function(require,module,exports){
+},{"./declaracao":163}],158:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Classe = exports.MEMBROS_IMPLICITOS_CLASSE_ESTRANGEIRA = void 0;
@@ -26934,7 +28228,7 @@ class Classe extends declaracao_1.Declaracao {
 }
 exports.Classe = Classe;
 
-},{"./declaracao":148}],144:[function(require,module,exports){
+},{"./declaracao":163}],159:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Comentario = void 0;
@@ -26959,7 +28253,7 @@ class Comentario extends declaracao_1.Declaracao {
 }
 exports.Comentario = Comentario;
 
-},{"./declaracao":148}],145:[function(require,module,exports){
+},{"./declaracao":163}],160:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ConstMultiplo = void 0;
@@ -26984,7 +28278,7 @@ class ConstMultiplo extends declaracao_1.Declaracao {
 }
 exports.ConstMultiplo = ConstMultiplo;
 
-},{"./declaracao":148}],146:[function(require,module,exports){
+},{"./declaracao":163}],161:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Const = void 0;
@@ -27014,7 +28308,7 @@ class Const extends declaracao_1.Declaracao {
 }
 exports.Const = Const;
 
-},{"./declaracao":148}],147:[function(require,module,exports){
+},{"./declaracao":163}],162:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Continua = void 0;
@@ -27032,7 +28326,7 @@ class Continua extends declaracao_1.Declaracao {
 }
 exports.Continua = Continua;
 
-},{"./declaracao":148}],148:[function(require,module,exports){
+},{"./declaracao":163}],163:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Declaracao = void 0;
@@ -27055,7 +28349,7 @@ class Declaracao {
 }
 exports.Declaracao = Declaracao;
 
-},{}],149:[function(require,module,exports){
+},{}],164:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Enquanto = void 0;
@@ -27075,7 +28369,7 @@ class Enquanto extends declaracao_1.Declaracao {
 }
 exports.Enquanto = Enquanto;
 
-},{"./declaracao":148}],150:[function(require,module,exports){
+},{"./declaracao":163}],165:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Escolha = void 0;
@@ -27107,7 +28401,7 @@ class Escolha extends declaracao_1.Declaracao {
 }
 exports.Escolha = Escolha;
 
-},{"./declaracao":148}],151:[function(require,module,exports){
+},{"./declaracao":163}],166:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EscrevaMesmaLinha = void 0;
@@ -27126,7 +28420,7 @@ class EscrevaMesmaLinha extends declaracao_1.Declaracao {
 }
 exports.EscrevaMesmaLinha = EscrevaMesmaLinha;
 
-},{"./declaracao":148}],152:[function(require,module,exports){
+},{"./declaracao":163}],167:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Escreva = void 0;
@@ -27145,7 +28439,7 @@ class Escreva extends declaracao_1.Declaracao {
 }
 exports.Escreva = Escreva;
 
-},{"./declaracao":148}],153:[function(require,module,exports){
+},{"./declaracao":163}],168:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Expressao = void 0;
@@ -27164,7 +28458,7 @@ class Expressao extends declaracao_1.Declaracao {
 }
 exports.Expressao = Expressao;
 
-},{"./declaracao":148}],154:[function(require,module,exports){
+},{"./declaracao":163}],169:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Extensao = void 0;
@@ -27194,7 +28488,7 @@ class Extensao extends declaracao_1.Declaracao {
 }
 exports.Extensao = Extensao;
 
-},{"./declaracao":148}],155:[function(require,module,exports){
+},{"./declaracao":163}],170:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Falhar = void 0;
@@ -27214,7 +28508,7 @@ class Falhar extends declaracao_1.Declaracao {
 }
 exports.Falhar = Falhar;
 
-},{"./declaracao":148}],156:[function(require,module,exports){
+},{"./declaracao":163}],171:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Fazer = void 0;
@@ -27234,7 +28528,7 @@ class Fazer extends declaracao_1.Declaracao {
 }
 exports.Fazer = Fazer;
 
-},{"./declaracao":148}],157:[function(require,module,exports){
+},{"./declaracao":163}],172:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FuncaoDeclaracao = void 0;
@@ -27267,7 +28561,7 @@ class FuncaoDeclaracao extends declaracao_1.Declaracao {
 }
 exports.FuncaoDeclaracao = FuncaoDeclaracao;
 
-},{"../geracao-identificadores":191,"./declaracao":148}],158:[function(require,module,exports){
+},{"../geracao-identificadores":206,"./declaracao":163}],173:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Importar = void 0;
@@ -27299,7 +28593,7 @@ class Importar extends declaracao_1.Declaracao {
 }
 exports.Importar = Importar;
 
-},{"./declaracao":148}],159:[function(require,module,exports){
+},{"./declaracao":163}],174:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -27351,7 +28645,7 @@ __exportStar(require("./texto-documentacao"), exports);
 __exportStar(require("./var"), exports);
 __exportStar(require("./var-multiplo"), exports);
 
-},{"./ajuda":139,"./bloco":141,"./bloco-pegue":140,"./cabecalho-programa":142,"./classe":143,"./comentario":144,"./const":146,"./const-multiplo":145,"./continua":147,"./declaracao":148,"./enquanto":149,"./escolha":150,"./escreva":152,"./escreva-mesma-linha":151,"./expressao":153,"./extensao":154,"./falhar":155,"./fazer":156,"./funcao":157,"./importar":158,"./inicio-algoritmo":160,"./interface":161,"./para":163,"./para-cada":162,"./propriedade-classe":164,"./retorna":165,"./se":166,"./sustar":167,"./tendo-como":168,"./tente":169,"./texto-documentacao":170,"./var":172,"./var-multiplo":171}],160:[function(require,module,exports){
+},{"./ajuda":154,"./bloco":156,"./bloco-pegue":155,"./cabecalho-programa":157,"./classe":158,"./comentario":159,"./const":161,"./const-multiplo":160,"./continua":162,"./declaracao":163,"./enquanto":164,"./escolha":165,"./escreva":167,"./escreva-mesma-linha":166,"./expressao":168,"./extensao":169,"./falhar":170,"./fazer":171,"./funcao":172,"./importar":173,"./inicio-algoritmo":175,"./interface":176,"./para":178,"./para-cada":177,"./propriedade-classe":179,"./retorna":180,"./se":181,"./sustar":182,"./tendo-como":183,"./tente":184,"./texto-documentacao":185,"./var":187,"./var-multiplo":186}],175:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InicioAlgoritmo = void 0;
@@ -27373,7 +28667,7 @@ class InicioAlgoritmo extends declaracao_1.Declaracao {
 }
 exports.InicioAlgoritmo = InicioAlgoritmo;
 
-},{"./declaracao":148}],161:[function(require,module,exports){
+},{"./declaracao":163}],176:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InterfaceDeclaracao = exports.AssinaturaMetodo = void 0;
@@ -27419,7 +28713,7 @@ class InterfaceDeclaracao extends declaracao_1.Declaracao {
 }
 exports.InterfaceDeclaracao = InterfaceDeclaracao;
 
-},{"./declaracao":148}],162:[function(require,module,exports){
+},{"./declaracao":163}],177:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ParaCada = void 0;
@@ -27441,7 +28735,7 @@ class ParaCada extends declaracao_1.Declaracao {
 }
 exports.ParaCada = ParaCada;
 
-},{"./declaracao":148}],163:[function(require,module,exports){
+},{"./declaracao":163}],178:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Para = void 0;
@@ -27478,7 +28772,7 @@ class Para extends declaracao_1.Declaracao {
 }
 exports.Para = Para;
 
-},{"./declaracao":148}],164:[function(require,module,exports){
+},{"./declaracao":163}],179:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PropriedadeClasse = void 0;
@@ -27504,7 +28798,7 @@ class PropriedadeClasse extends declaracao_1.Declaracao {
 }
 exports.PropriedadeClasse = PropriedadeClasse;
 
-},{"./declaracao":148}],165:[function(require,module,exports){
+},{"./declaracao":163}],180:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Retorna = void 0;
@@ -27530,7 +28824,7 @@ class Retorna extends declaracao_1.Declaracao {
 }
 exports.Retorna = Retorna;
 
-},{"./declaracao":148}],166:[function(require,module,exports){
+},{"./declaracao":163}],181:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Se = void 0;
@@ -27561,7 +28855,7 @@ class Se extends declaracao_1.Declaracao {
 }
 exports.Se = Se;
 
-},{"./declaracao":148}],167:[function(require,module,exports){
+},{"./declaracao":163}],182:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Sustar = void 0;
@@ -27579,7 +28873,7 @@ class Sustar extends declaracao_1.Declaracao {
 }
 exports.Sustar = Sustar;
 
-},{"./declaracao":148}],168:[function(require,module,exports){
+},{"./declaracao":163}],183:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TendoComo = void 0;
@@ -27605,7 +28899,7 @@ class TendoComo extends declaracao_1.Declaracao {
 }
 exports.TendoComo = TendoComo;
 
-},{"./declaracao":148}],169:[function(require,module,exports){
+},{"./declaracao":163}],184:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Tente = void 0;
@@ -27636,7 +28930,7 @@ class Tente extends declaracao_1.Declaracao {
 }
 exports.Tente = Tente;
 
-},{"./declaracao":148}],170:[function(require,module,exports){
+},{"./declaracao":163}],185:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TextoDocumentacao = void 0;
@@ -27658,7 +28952,7 @@ class TextoDocumentacao extends declaracao_1.Declaracao {
 }
 exports.TextoDocumentacao = TextoDocumentacao;
 
-},{"./declaracao":148}],171:[function(require,module,exports){
+},{"./declaracao":163}],186:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VarMultiplo = void 0;
@@ -27684,7 +28978,7 @@ class VarMultiplo extends declaracao_1.Declaracao {
 }
 exports.VarMultiplo = VarMultiplo;
 
-},{"./declaracao":148}],172:[function(require,module,exports){
+},{"./declaracao":163}],187:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Var = void 0;
@@ -27719,7 +29013,7 @@ class Var extends declaracao_1.Declaracao {
 }
 exports.Var = Var;
 
-},{"./declaracao":148}],173:[function(require,module,exports){
+},{"./declaracao":163}],188:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EstilizadorDelegua = void 0;
@@ -27951,7 +29245,7 @@ class EstilizadorDelegua {
 }
 exports.EstilizadorDelegua = EstilizadorDelegua;
 
-},{"../declaracoes":159,"../formatadores":190,"./quebrador-linha":175}],174:[function(require,module,exports){
+},{"../declaracoes":174,"../formatadores":205,"./quebrador-linha":190}],189:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -27972,7 +29266,7 @@ __exportStar(require("./estilizador-delegua"), exports);
 __exportStar(require("./quebrador-linha"), exports);
 __exportStar(require("./regras"), exports);
 
-},{"./estilizador-delegua":173,"./quebrador-linha":175,"./regras":176}],175:[function(require,module,exports){
+},{"./estilizador-delegua":188,"./quebrador-linha":190,"./regras":191}],190:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.QuebradorDeLinha = void 0;
@@ -28170,7 +29464,7 @@ class QuebradorDeLinha {
 }
 exports.QuebradorDeLinha = QuebradorDeLinha;
 
-},{}],176:[function(require,module,exports){
+},{}],191:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -28192,7 +29486,7 @@ __exportStar(require("./regra-convencao-nomenclatura"), exports);
 __exportStar(require("./regra-explicitar-tipos-parametros"), exports);
 __exportStar(require("./regra-paradigma-consistente"), exports);
 
-},{"./regra-convencao-nomenclatura":177,"./regra-explicitar-tipos-parametros":178,"./regra-fortalecer-tipos":179,"./regra-paradigma-consistente":180}],177:[function(require,module,exports){
+},{"./regra-convencao-nomenclatura":192,"./regra-explicitar-tipos-parametros":193,"./regra-fortalecer-tipos":194,"./regra-paradigma-consistente":195}],192:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegraConvencaoNomenclatura = void 0;
@@ -28361,7 +29655,7 @@ class RegraConvencaoNomenclatura {
 }
 exports.RegraConvencaoNomenclatura = RegraConvencaoNomenclatura;
 
-},{"../../declaracoes":159}],178:[function(require,module,exports){
+},{"../../declaracoes":174}],193:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegraExplicitarTiposParametros = void 0;
@@ -28412,7 +29706,7 @@ class RegraExplicitarTiposParametros {
 }
 exports.RegraExplicitarTiposParametros = RegraExplicitarTiposParametros;
 
-},{}],179:[function(require,module,exports){
+},{}],194:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegraFortalecerTipos = void 0;
@@ -28497,7 +29791,7 @@ class RegraFortalecerTipos {
 }
 exports.RegraFortalecerTipos = RegraFortalecerTipos;
 
-},{"../../construtos":109,"../../declaracoes":159,"../../inferenciador":193}],180:[function(require,module,exports){
+},{"../../construtos":124,"../../declaracoes":174,"../../inferenciador":208}],195:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RegraParadigmaConsistente = void 0;
@@ -28587,7 +29881,7 @@ class RegraParadigmaConsistente {
 }
 exports.RegraParadigmaConsistente = RegraParadigmaConsistente;
 
-},{"../../construtos/leia":111,"../../declaracoes":159,"../../lexador/mapeamento-paradigmas":292}],181:[function(require,module,exports){
+},{"../../construtos/leia":126,"../../declaracoes":174,"../../lexador/mapeamento-paradigmas":316}],196:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ErroDeAssertiva = void 0;
@@ -28602,7 +29896,7 @@ class ErroDeAssertiva extends erro_em_tempo_de_execucao_1.ErroEmTempoDeExecucao 
 }
 exports.ErroDeAssertiva = ErroDeAssertiva;
 
-},{"./erro-em-tempo-de-execucao":182}],182:[function(require,module,exports){
+},{"./erro-em-tempo-de-execucao":197}],197:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ErroEmTempoDeExecucao = void 0;
@@ -28617,7 +29911,7 @@ class ErroEmTempoDeExecucao extends Error {
 }
 exports.ErroEmTempoDeExecucao = ErroEmTempoDeExecucao;
 
-},{}],183:[function(require,module,exports){
+},{}],198:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -28638,7 +29932,7 @@ __exportStar(require("./erro-de-assertiva"), exports);
 __exportStar(require("./erro-em-tempo-de-execucao"), exports);
 __exportStar(require("./mensagem-erro"), exports);
 
-},{"./erro-de-assertiva":181,"./erro-em-tempo-de-execucao":182,"./mensagem-erro":184}],184:[function(require,module,exports){
+},{"./erro-de-assertiva":196,"./erro-em-tempo-de-execucao":197,"./mensagem-erro":199}],199:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.obterMensagemErro = obterMensagemErro;
@@ -28670,11 +29964,11 @@ function obterMensagemErro(erro) {
     return String(erro);
 }
 
-},{}],185:[function(require,module,exports){
+},{}],200:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],186:[function(require,module,exports){
+},{}],201:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -28694,7 +29988,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./despachador-ffi-interface"), exports);
 __exportStar(require("./leitor-definicao"), exports);
 
-},{"./despachador-ffi-interface":185,"./leitor-definicao":187}],187:[function(require,module,exports){
+},{"./despachador-ffi-interface":200,"./leitor-definicao":202}],202:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lerMetadadosClasse = lerMetadadosClasse;
@@ -28751,7 +30045,7 @@ function lerMetadadosMetodo(decoradores, nomeMetodo, prefixo) {
     return { simbolo: prefixo + nomeMetodo };
 }
 
-},{"../construtos":109}],188:[function(require,module,exports){
+},{"../construtos":124}],203:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -28760,6 +30054,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FormatadorDelegua = void 0;
 const construtos_1 = require("../construtos");
 const declaracoes_1 = require("../declaracoes");
+const caractere_1 = require("../interpretador/estruturas/caractere");
 const delegua_1 = __importDefault(require("../tipos-de-simbolos/delegua"));
 /**
  * O formatador de código Delégua.
@@ -28773,7 +30068,8 @@ class FormatadorDelegua {
         this.codigoFormatado = '';
         this.devePularLinha = true;
         this.deveIndentar = true;
-        this.delimitadorTexto = opcoes.delimitadorTexto || 'aspas-simples';
+        // Aspas simples são para caracteres, e aspas duplas para textos (issue #1537).
+        this.delimitadorTexto = opcoes.delimitadorTexto || 'aspas-duplas';
     }
     visitarDeclaracaoAjuda(declaracao) {
         this.codigoFormatado += `${' '.repeat(this.indentacaoAtual)}ajuda(`;
@@ -28906,6 +30202,15 @@ class FormatadorDelegua {
         this.formatarDeclaracaoOuConstruto(expressao.expressaoSenao);
     }
     obterDelimitadorTexto(expressao) {
+        // O delimitador define o tipo de um literal de uma letra: `'a'` é um
+        // caractere, e `"a"` é um texto. Por isso, nesses casos, o delimitador
+        // não depende da opção de formatação (issue #1537).
+        if (expressao.tipo === 'caractere') {
+            return "'";
+        }
+        if (typeof expressao.valor === 'string' && (0, caractere_1.ehUmCaractere)(expressao.valor)) {
+            return '"';
+        }
         if (this.delimitadorTexto === 'aspas-duplas') {
             return '"';
         }
@@ -29075,6 +30380,7 @@ class FormatadorDelegua {
                 delegua_1.default.DIVISAO_IGUAL,
                 delegua_1.default.DIVISAO_INTEIRA_IGUAL,
                 delegua_1.default.MODULO_IGUAL,
+                delegua_1.default.EXPONENCIACAO_IGUAL,
             ].includes(expressao.valor.operador.tipo)) {
             this.visitarExpressaoBinaria(expressao.valor);
         }
@@ -29083,6 +30389,22 @@ class FormatadorDelegua {
             this.codigoFormatado += ` = `;
             this.formatarDeclaracaoOuConstruto(expressao.valor);
         }
+        if (this.devePularLinha) {
+            this.codigoFormatado += `${this.quebraLinha}`;
+        }
+    }
+    visitarExpressaoAtribuicaoMultipla(expressao) {
+        expressao.alvos.forEach((alvo, indice) => {
+            if (indice > 0)
+                this.codigoFormatado += ', ';
+            this.formatarDeclaracaoOuConstruto(alvo);
+        });
+        this.codigoFormatado += ' = ';
+        expressao.valores.forEach((valor, indice) => {
+            if (indice > 0)
+                this.codigoFormatado += ', ';
+            this.formatarDeclaracaoOuConstruto(valor);
+        });
         if (this.devePularLinha) {
             this.codigoFormatado += `${this.quebraLinha}`;
         }
@@ -29339,6 +30661,9 @@ class FormatadorDelegua {
                 break;
             case delegua_1.default.EXPONENCIACAO:
                 this.codigoFormatado += ` ** `;
+                break;
+            case delegua_1.default.EXPONENCIACAO_IGUAL:
+                this.codigoFormatado += ` **= `;
                 break;
             case delegua_1.default.IGUAL_IGUAL:
                 this.codigoFormatado += ` == `;
@@ -29627,6 +30952,9 @@ class FormatadorDelegua {
             case construtos_1.ArgumentoReferenciaFuncao:
                 this.visitarExpressaoArgumentoReferenciaFuncao(declaracaoOuConstruto);
                 break;
+            case construtos_1.AtribuicaoMultipla:
+                this.visitarExpressaoAtribuicaoMultipla(declaracaoOuConstruto);
+                break;
             case construtos_1.AtribuicaoPorIndice:
                 this.visitarExpressaoAtribuicaoPorIndice(declaracaoOuConstruto);
                 break;
@@ -29781,7 +31109,7 @@ class FormatadorDelegua {
 }
 exports.FormatadorDelegua = FormatadorDelegua;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],189:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../interpretador/estruturas/caractere":268,"../tipos-de-simbolos/delegua":327}],204:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -30259,7 +31587,7 @@ class FormatadorPitugues {
 }
 exports.FormatadorPitugues = FormatadorPitugues;
 
-},{"../declaracoes":159,"../tipos-de-simbolos/pitugues":307}],190:[function(require,module,exports){
+},{"../declaracoes":174,"../tipos-de-simbolos/pitugues":331}],205:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30279,7 +31607,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./formatador-delegua"), exports);
 __exportStar(require("./formatador-pitugues"), exports);
 
-},{"./formatador-delegua":188,"./formatador-pitugues":189}],191:[function(require,module,exports){
+},{"./formatador-delegua":203,"./formatador-pitugues":204}],206:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.cyrb53 = cyrb53;
@@ -30323,7 +31651,7 @@ function uuidv4() {
     });
 }
 
-},{}],192:[function(require,module,exports){
+},{}],207:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30353,7 +31681,7 @@ __exportStar(require("./interpretador"), exports);
 __exportStar(require("./lexador"), exports);
 __exportStar(require("./tradutores"), exports);
 
-},{"./analisador-semantico":47,"./avaliador-sintatico":63,"./construtos":109,"./declaracoes":159,"./estilizador":174,"./ffi":186,"./formatadores":190,"./geracao-identificadores":191,"./interfaces":223,"./interpretador":268,"./lexador":288,"./tradutores":311}],193:[function(require,module,exports){
+},{"./analisador-semantico":61,"./avaliador-sintatico":77,"./construtos":124,"./declaracoes":174,"./estilizador":189,"./ffi":201,"./formatadores":205,"./geracao-identificadores":206,"./interfaces":238,"./interpretador":286,"./lexador":312,"./tradutores":335}],208:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -30362,7 +31690,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TipoNativoSimbolo = void 0;
 exports.inferirTipoVariavel = inferirTipoVariavel;
 const literal_1 = require("./construtos/literal");
+const tupla_1 = require("./construtos/tupla");
 const vetor_1 = require("./construtos/vetor");
+const caractere_1 = require("./interpretador/estruturas/caractere");
 const classe_1 = require("./declaracoes/classe");
 const delegua_funcao_1 = require("./interpretador/estruturas/delegua-funcao");
 const descritor_tipo_classe_1 = require("./interpretador/estruturas/descritor-tipo-classe");
@@ -30408,6 +31738,8 @@ function inferirVetor(vetor) {
             return 'número[]';
         case 'string':
             return 'texto[]';
+        case caractere_1.Caractere:
+            return 'caractere[]';
         case 'object':
             const tiposObjetosEmVetor = new Set(vetor.map((elemento) => elemento.tipo));
             if (tiposObjetosEmVetor.size > 1) {
@@ -30427,6 +31759,10 @@ function inferirTipoVariavel(variavel) {
     if (variavel === null) {
         return 'nulo';
     }
+    // Qualquer tupla (`TuplaN`, `Dupla`, `Trio` etc.) tem tipo `tupla` (issue #1510).
+    if (variavel instanceof tupla_1.Tupla) {
+        return 'tupla';
+    }
     // Com construtor, compara pela classe (nomes de classes não sobrevivem a
     // empacotadores); sem construtor, pelo `typeof`.
     const tipo = variavel && variavel.constructor ? variavel.constructor : typeof variavel;
@@ -30434,6 +31770,8 @@ function inferirTipoVariavel(variavel) {
         case String:
         case 'string':
             return 'texto';
+        case caractere_1.Caractere:
+            return 'caractere';
         case Number:
         case 'number':
             return 'número';
@@ -30495,7 +31833,7 @@ function inferirTipoVariavel(variavel) {
     }
 }
 
-},{"./construtos/literal":113,"./construtos/vetor":138,"./declaracoes/classe":143,"./interpretador/estruturas/delegua-funcao":255,"./interpretador/estruturas/descritor-tipo-classe":256,"./interpretador/estruturas/funcao-padrao":258,"./interpretador/estruturas/modulo":262,"./interpretador/estruturas/objeto-delegua-classe":264,"./lexador":288,"./tipos-de-dados/delegua":298,"./tipos-de-dados/primitivos":300,"./tipos-de-simbolos/delegua":303}],194:[function(require,module,exports){
+},{"./construtos/literal":128,"./construtos/tupla":140,"./construtos/vetor":153,"./declaracoes/classe":158,"./interpretador/estruturas/caractere":268,"./interpretador/estruturas/delegua-funcao":273,"./interpretador/estruturas/descritor-tipo-classe":274,"./interpretador/estruturas/funcao-padrao":276,"./interpretador/estruturas/modulo":280,"./interpretador/estruturas/objeto-delegua-classe":282,"./lexador":312,"./tipos-de-dados/delegua":322,"./tipos-de-dados/primitivos":324,"./tipos-de-simbolos/delegua":327}],209:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InformacaoElementoSintatico = void 0;
@@ -30513,132 +31851,6 @@ class InformacaoElementoSintatico {
     }
 }
 exports.InformacaoElementoSintatico = InformacaoElementoSintatico;
-
-},{}],195:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],196:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],197:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./avaliador-sintatico-interface"), exports);
-__exportStar(require("./correcao-implementacao-interface"), exports);
-__exportStar(require("./membro-interface-faltando-interface"), exports);
-
-},{"./avaliador-sintatico-interface":195,"./correcao-implementacao-interface":196,"./membro-interface-faltando-interface":198}],198:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],199:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],200:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],201:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],202:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],203:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./caminho-escolha-interface"), exports);
-__exportStar(require("./construto-interface"), exports);
-
-},{"./caminho-escolha-interface":201,"./construto-interface":202}],204:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],205:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./caminho-se-senao-interface"), exports);
-
-},{"./caminho-se-senao-interface":204}],206:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],207:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-
-},{}],208:[function(require,module,exports){
-"use strict";
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
-Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./enquanto-interface"), exports);
-__exportStar(require("./fazer-interface"), exports);
-__exportStar(require("./para-cada-interface"), exports);
-__exportStar(require("./para-interface"), exports);
-
-},{"./enquanto-interface":206,"./fazer-interface":207,"./para-cada-interface":209,"./para-interface":210}],209:[function(require,module,exports){
-"use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
 
 },{}],210:[function(require,module,exports){
 "use strict";
@@ -30665,9 +31877,11 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-__exportStar(require("./retorno-resolvedor-interface"), exports);
+__exportStar(require("./avaliador-sintatico-interface"), exports);
+__exportStar(require("./correcao-implementacao-interface"), exports);
+__exportStar(require("./membro-interface-faltando-interface"), exports);
 
-},{"./retorno-resolvedor-interface":213}],213:[function(require,module,exports){
+},{"./avaliador-sintatico-interface":210,"./correcao-implementacao-interface":211,"./membro-interface-faltando-interface":213}],213:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
@@ -30689,6 +31903,130 @@ Object.defineProperty(exports, "__esModule", { value: true });
 
 },{}],218:[function(require,module,exports){
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./caminho-escolha-interface"), exports);
+__exportStar(require("./construto-interface"), exports);
+
+},{"./caminho-escolha-interface":216,"./construto-interface":217}],219:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],220:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./caminho-se-senao-interface"), exports);
+
+},{"./caminho-se-senao-interface":219}],221:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],222:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],223:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./enquanto-interface"), exports);
+__exportStar(require("./fazer-interface"), exports);
+__exportStar(require("./para-cada-interface"), exports);
+__exportStar(require("./para-interface"), exports);
+
+},{"./enquanto-interface":221,"./fazer-interface":222,"./para-cada-interface":224,"./para-interface":225}],224:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],225:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],226:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],227:[function(require,module,exports){
+"use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+__exportStar(require("./retorno-resolvedor-interface"), exports);
+
+},{"./retorno-resolvedor-interface":228}],228:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],229:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],230:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],231:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],232:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+
+},{}],233:[function(require,module,exports){
+"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DiagnosticoSeveridade = void 0;
 var DiagnosticoSeveridade;
@@ -30699,11 +32037,11 @@ var DiagnosticoSeveridade;
     DiagnosticoSeveridade[DiagnosticoSeveridade["SUGESTAO"] = 3] = "SUGESTAO";
 })(DiagnosticoSeveridade || (exports.DiagnosticoSeveridade = DiagnosticoSeveridade = {}));
 
-},{}],219:[function(require,module,exports){
+},{}],234:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],220:[function(require,module,exports){
+},{}],235:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30725,15 +32063,15 @@ __exportStar(require("./correcao-sugerida-interface"), exports);
 __exportStar(require("./diagnostico-analisador-semantico-interface"), exports);
 __exportStar(require("./erro-interpretador-interface"), exports);
 
-},{"./correcao-implementacao-metodo-interface":216,"./correcao-sugerida-interface":217,"./diagnostico-analisador-semantico-interface":218,"./erro-interpretador-interface":219}],221:[function(require,module,exports){
+},{"./correcao-implementacao-metodo-interface":231,"./correcao-sugerida-interface":232,"./diagnostico-analisador-semantico-interface":233,"./erro-interpretador-interface":234}],236:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],222:[function(require,module,exports){
+},{}],237:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],223:[function(require,module,exports){
+},{}],238:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30782,47 +32120,47 @@ __exportStar(require("./erros"), exports);
 __exportStar(require("./retornos"), exports);
 __exportStar(require("./tradutores"), exports);
 
-},{"./avaliador-sintatico":197,"./componente-modulo-classe-interface":199,"./componente-modulo-funcao-interface":200,"./construtos":203,"./declaracoes":205,"./delegua":208,"./depuracao":211,"./egua-classico":212,"./entrada-tabela-diagnostico-semantico-interface":214,"./entrada-tabela-diagnosticos-sintatico-interface":215,"./erros":220,"./estilizador/estilizador-interface":221,"./formatador-comum-interface":222,"./interpretador-com-depuracao-interface":224,"./interpretador-interface":225,"./iteravel-interface":226,"./lexador-interface":227,"./modulo-interface":228,"./parametro-interface":229,"./pilha-interface":230,"./primitiva-interface":231,"./resolvedor-interface":232,"./resultado-parcial-interpretador-interface":233,"./retornos":234,"./retornos/retorno-execucao-interface":237,"./simbolo-interface":240,"./tradutores":242,"./tradutores/tradutor-interface":243,"./variavel-interface":244,"./visitante-comum-interface":245,"./visitante-delegua-interface":246}],224:[function(require,module,exports){
+},{"./avaliador-sintatico":212,"./componente-modulo-classe-interface":214,"./componente-modulo-funcao-interface":215,"./construtos":218,"./declaracoes":220,"./delegua":223,"./depuracao":226,"./egua-classico":227,"./entrada-tabela-diagnostico-semantico-interface":229,"./entrada-tabela-diagnosticos-sintatico-interface":230,"./erros":235,"./estilizador/estilizador-interface":236,"./formatador-comum-interface":237,"./interpretador-com-depuracao-interface":239,"./interpretador-interface":240,"./iteravel-interface":241,"./lexador-interface":242,"./modulo-interface":243,"./parametro-interface":244,"./pilha-interface":245,"./primitiva-interface":246,"./resolvedor-interface":247,"./resultado-parcial-interpretador-interface":248,"./retornos":249,"./retornos/retorno-execucao-interface":252,"./simbolo-interface":255,"./tradutores":257,"./tradutores/tradutor-interface":258,"./variavel-interface":259,"./visitante-comum-interface":260,"./visitante-delegua-interface":261}],239:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],225:[function(require,module,exports){
+},{}],240:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],226:[function(require,module,exports){
+},{}],241:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],227:[function(require,module,exports){
+},{}],242:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],228:[function(require,module,exports){
+},{}],243:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],229:[function(require,module,exports){
+},{}],244:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],230:[function(require,module,exports){
+},{}],245:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],231:[function(require,module,exports){
+},{}],246:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],232:[function(require,module,exports){
+},{}],247:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],233:[function(require,module,exports){
+},{}],248:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],234:[function(require,module,exports){
+},{}],249:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30845,35 +32183,35 @@ __exportStar(require("./retorno-execucao-interface"), exports);
 __exportStar(require("./retorno-interpretador-interface"), exports);
 __exportStar(require("./retorno-lexador-interface"), exports);
 
-},{"./retorno-analisador-semantico-interface":235,"./retorno-avaliador-sintatico-interface":236,"./retorno-execucao-interface":237,"./retorno-interpretador-interface":238,"./retorno-lexador-interface":239}],235:[function(require,module,exports){
+},{"./retorno-analisador-semantico-interface":250,"./retorno-avaliador-sintatico-interface":251,"./retorno-execucao-interface":252,"./retorno-interpretador-interface":253,"./retorno-lexador-interface":254}],250:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],236:[function(require,module,exports){
+},{}],251:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],237:[function(require,module,exports){
+},{}],252:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],238:[function(require,module,exports){
+},{}],253:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],239:[function(require,module,exports){
+},{}],254:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],240:[function(require,module,exports){
+},{}],255:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],241:[function(require,module,exports){
+},{}],256:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],242:[function(require,module,exports){
+},{}],257:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -30893,23 +32231,23 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./contexto-funcao-interface"), exports);
 __exportStar(require("./tradutor-interface"), exports);
 
-},{"./contexto-funcao-interface":241,"./tradutor-interface":243}],243:[function(require,module,exports){
+},{"./contexto-funcao-interface":256,"./tradutor-interface":258}],258:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],244:[function(require,module,exports){
+},{}],259:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],245:[function(require,module,exports){
+},{}],260:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],246:[function(require,module,exports){
+},{}],261:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],247:[function(require,module,exports){
+},{}],262:[function(require,module,exports){
 "use strict";
 /**
  * Divisão inteira (`\`) e resto (`%`). As duas operações arredondam para baixo, de modo que, para
@@ -30963,7 +32301,78 @@ function resto(esquerdo, direito) {
         : restoTruncado;
 }
 
-},{}],248:[function(require,module,exports){
+},{}],263:[function(require,module,exports){
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.valorCompativelComTipoClasse = valorCompativelComTipoClasse;
+exports.nomeClasseDoValor = nomeClasseDoValor;
+const estruturas_1 = require("./estruturas");
+const delegua_1 = __importDefault(require("../tipos-de-dados/delegua"));
+const tiposPrimitivos = Object.values(delegua_1.default);
+/**
+ * Devolve os nomes de uma classe e de todas as suas superclasses.
+ * @param {DescritorTipoClasse} classe A classe.
+ * @returns {Set<string>} Os nomes da hierarquia.
+ */
+function nomesHierarquiaClasse(classe) {
+    const nomes = new Set();
+    const visitadas = new Set();
+    const pendentes = [classe];
+    while (pendentes.length > 0) {
+        const atual = pendentes.pop();
+        if (!atual || visitadas.has(atual)) {
+            continue;
+        }
+        visitadas.add(atual);
+        if (atual.simboloOriginal) {
+            nomes.add(atual.simboloOriginal.lexema);
+        }
+        pendentes.push(...(atual.superClasses || []));
+    }
+    return nomes;
+}
+/**
+ * Verifica se um valor pode ser atribuído a uma variável cujo tipo anotado é
+ * uma classe (issue #1505). Instâncias da classe e de suas subclasses, e `nulo`,
+ * são aceitas.
+ * @param {string} tipo O tipo anotado.
+ * @param {unknown} valor O valor, já resolvido.
+ * @param {(nome: string) => DescritorTipoClasse | undefined} buscarClasse Encontra a classe pelo nome.
+ * @returns {boolean | undefined} `true` ou `false` quando a regra de classes se aplica;
+ * `undefined` quando o tipo não é de classe, e as demais regras de tipos devem ser usadas.
+ */
+function valorCompativelComTipoClasse(tipo, valor, buscarClasse) {
+    if (valor === null || valor === undefined || tiposPrimitivos.includes(tipo)) {
+        return undefined;
+    }
+    const classeAnotada = buscarClasse(tipo);
+    if (valor instanceof estruturas_1.ObjetoDeleguaClasse) {
+        if (nomesHierarquiaClasse(valor.classe).has(tipo)) {
+            return true;
+        }
+        // Tipos que não são classes conhecidas (por exemplo, interfaces, que não
+        // existem em tempo de execução) não podem ser verificados: o objeto é aceito.
+        return classeAnotada === undefined;
+    }
+    return classeAnotada === undefined ? undefined : false;
+}
+/**
+ * Descreve o tipo de um valor para mensagens de erro: o nome da classe, para
+ * instâncias de classes.
+ * @param {unknown} valor O valor.
+ * @returns {string | undefined} O nome da classe, ou `undefined` se o valor não é instância de classe.
+ */
+function nomeClasseDoValor(valor) {
+    if (valor instanceof estruturas_1.ObjetoDeleguaClasse) {
+        return valor.classe.simboloOriginal?.lexema;
+    }
+    return undefined;
+}
+
+},{"../tipos-de-dados/delegua":322,"./estruturas":277}],264:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -31008,7 +32417,9 @@ const delegua_funcao_1 = require("./estruturas/delegua-funcao");
 const descritor_tipo_classe_1 = require("./estruturas/descritor-tipo-classe");
 const objeto_delegua_classe_1 = require("./estruturas/objeto-delegua-classe");
 const construtos_1 = require("../construtos");
+const tuplas_1 = require("./tuplas");
 const excecoes_1 = require("../excecoes");
+const indices_vetor_1 = require("./indices-vetor");
 const bibliotecaGlobal = __importStar(require("../bibliotecas/biblioteca-global"));
 async function visitarExpressaoAcessoIntervaloVariavel(interpretador, expressao) {
     const resultadoEntidade = await interpretador.avaliar(expressao.entidadeChamada);
@@ -31016,9 +32427,10 @@ async function visitarExpressaoAcessoIntervaloVariavel(interpretador, expressao)
     let tamanho = 0;
     let itens;
     const ehTexto = typeof objeto === 'string';
-    if (objeto instanceof construtos_1.TuplaN) {
-        itens = objeto.elementos;
-        tamanho = objeto.elementos.length;
+    // Qualquer tupla pode ser fatiada: `TuplaN` e as de tamanho fixo (issue #1510).
+    if ((0, tuplas_1.ehTupla)(objeto)) {
+        itens = (0, tuplas_1.construtosDaTupla)(objeto);
+        tamanho = itens.length;
     }
     else if (Array.isArray(objeto) || ehTexto) {
         itens = objeto;
@@ -31027,25 +32439,30 @@ async function visitarExpressaoAcessoIntervaloVariavel(interpretador, expressao)
     else {
         throw new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Acesso por intervalo só é suportado em vetores, textos e tuplas.', expressao.linha);
     }
+    // Limites e passo devem ser inteiros (issue #1502).
+    const avaliarInteiro = async (construto) => {
+        const valor = (0, indices_vetor_1.inteiroDeIntervalo)(interpretador.resolverValor(await interpretador.avaliar(construto)));
+        if (valor === undefined) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Somente inteiros podem ser usados nos limites e no passo de um intervalo.', expressao.linha);
+        }
+        return valor;
+    };
     let passo = 1;
     if (expressao.indicePasso) {
-        const resPasso = await interpretador.avaliar(expressao.indicePasso);
-        passo = interpretador.resolverValor(resPasso);
+        passo = await avaliarInteiro(expressao.indicePasso);
     }
     if (passo === 0) {
         throw new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'O passo do fatiamento não pode ser zero.', expressao.linha);
     }
     let inicio = passo > 0 ? 0 : tamanho - 1;
     if (expressao.indiceInicio) {
-        const resInicio = await interpretador.avaliar(expressao.indiceInicio);
-        inicio = interpretador.resolverValor(resInicio);
+        inicio = await avaliarInteiro(expressao.indiceInicio);
         if (inicio < 0)
             inicio = tamanho + inicio;
     }
     let fim = passo > 0 ? tamanho : -1;
     if (expressao.indiceFim) {
-        const resFim = await interpretador.avaliar(expressao.indiceFim);
-        fim = interpretador.resolverValor(resFim);
+        fim = await avaliarInteiro(expressao.indiceFim);
         if (fim < 0)
             fim = tamanho + fim;
     }
@@ -31065,7 +32482,12 @@ async function visitarExpressaoAcessoIntervaloVariavel(interpretador, expressao)
             }
         }
     }
-    if (objeto instanceof construtos_1.TuplaN) {
+    if ((0, tuplas_1.ehTupla)(objeto)) {
+        // Uma fatia com 2 a 10 elementos de uma tupla de tamanho fixo continua de
+        // tamanho fixo. Nos demais casos, `TuplaN`.
+        if (!(objeto instanceof construtos_1.TuplaN) && resultadoFatiado.length >= 2 && resultadoFatiado.length <= 10) {
+            return new construtos_1.SeletorTuplas(...resultadoFatiado);
+        }
         return new construtos_1.TuplaN(objeto.hashArquivo, objeto.linha, resultadoFatiado);
     }
     if (ehTexto)
@@ -31104,6 +32526,8 @@ function carregarBibliotecasGlobais(pilhaEscoposExecucao) {
     funcaoInteiro.MINIMO = -2147483648;
     funcaoInteiro.MÍNIMO = -2147483648;
     definir('inteiro', funcaoInteiro);
+    definir('logico', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.logico));
+    definir('lógico', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.logico));
     const funcaoLongo = new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.longo);
     funcaoLongo.MAXIMO = globalThis.BigInt('9223372036854775807');
     funcaoLongo.MÁXIMO = globalThis.BigInt('9223372036854775807');
@@ -31137,6 +32561,7 @@ function carregarBibliotecasGlobais(pilhaEscoposExecucao) {
     definir('somar', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.somar));
     definir('tamanho', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.tamanho));
     definir('texto', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.texto));
+    definir('caractere', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.caractere));
     definir('todos', new funcao_padrao_1.FuncaoPadrao(1, bibliotecaGlobal.todos));
     definir('todosEmCondicao', new funcao_padrao_1.FuncaoPadrao(2, bibliotecaGlobal.todosEmCondicao));
     definir('todosEmCondição', new funcao_padrao_1.FuncaoPadrao(2, bibliotecaGlobal.todosEmCondicao));
@@ -31650,7 +33075,366 @@ function obterAjudaFuncaoPadrao(funcaoPadrao) {
     }
 }
 
-},{"../bibliotecas/biblioteca-global":70,"../construtos":109,"../excecoes":183,"./estruturas/delegua-funcao":255,"./estruturas/descritor-tipo-classe":256,"./estruturas/funcao-padrao":258,"./estruturas/objeto-delegua-classe":264}],249:[function(require,module,exports){
+},{"../bibliotecas/biblioteca-global":84,"../construtos":124,"../excecoes":198,"./estruturas/delegua-funcao":273,"./estruturas/descritor-tipo-classe":274,"./estruturas/funcao-padrao":276,"./estruturas/objeto-delegua-classe":282,"./indices-vetor":287,"./tuplas":295}],265:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.tiposVerificaveisEmExecucao = exports.tiposLogicos = exports.tiposNumericos = void 0;
+exports.tiposCompativeis = tiposCompativeis;
+exports.textoUnicoParaCaractere = textoUnicoParaCaractere;
+exports.converterValorParaTipo = converterValorParaTipo;
+exports.valorPadraoParaTipo = valorPadraoParaTipo;
+exports.decomporTipoComposto = decomporTipoComposto;
+exports.ehTipoComposto = ehTipoComposto;
+exports.valorCompativelComTipo = valorCompativelComTipo;
+exports.descreverTipoValor = descreverTipoValor;
+exports.descreverIncompatibilidadeTipoComposto = descreverIncompatibilidadeTipoComposto;
+exports.verificarElementoTipoComposto = verificarElementoTipoComposto;
+const caractere_1 = require("./estruturas/caractere");
+/**
+ * Regras de compatibilidade e conversão de valores para tipos anotados,
+ * compartilhadas entre variáveis com tipo explícito (`var x: inteiro`) e
+ * parâmetros e retornos de funções com tipo anotado.
+ */
+exports.tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
+exports.tiposLogicos = ['logico', 'lógico'];
+/**
+ * Tipos cuja compatibilidade é verificada em tempo de execução para
+ * parâmetros e retornos de funções.
+ */
+exports.tiposVerificaveisEmExecucao = [...exports.tiposNumericos, ...exports.tiposLogicos, 'texto', 'caractere'];
+/**
+ * Verifica se um valor de um tipo pode ser atribuído a um destino de outro tipo.
+ * Tipos numéricos são compatíveis entre si, assim como as grafias de lógico.
+ * @param {string} tipoDestino O tipo anotado do destino.
+ * @param {string} tipoValor O tipo do valor.
+ * @returns {boolean} Verdadeiro se os tipos são compatíveis.
+ */
+function tiposCompativeis(tipoDestino, tipoValor) {
+    if (tipoDestino === tipoValor)
+        return true;
+    if (exports.tiposNumericos.includes(tipoDestino) && exports.tiposNumericos.includes(tipoValor))
+        return true;
+    if (exports.tiposLogicos.includes(tipoDestino) && exports.tiposLogicos.includes(tipoValor))
+        return true;
+    // Um caractere pode ser usado onde se espera um texto (issue #1537).
+    if (tipoDestino === 'texto' && tipoValor === 'caractere')
+        return true;
+    return false;
+}
+/**
+ * Um texto de exatamente um caractere atribuído a um destino do tipo `caractere`
+ * é convertido para `Caractere` (issue #1537). Outros valores não são alterados.
+ * @param {string | undefined} tipoDestino O tipo anotado do destino.
+ * @param {T} valor O valor.
+ * @returns {T | Caractere} O valor, convertido se for o caso.
+ */
+function textoUnicoParaCaractere(tipoDestino, valor) {
+    if (tipoDestino === 'caractere' && typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor)) {
+        return new caractere_1.Caractere(valor);
+    }
+    return valor;
+}
+/**
+ * Converte um valor para o tipo anotado (por exemplo, `1.5` para `inteiro` resulta em `1`).
+ * @param {string} tipo O tipo anotado.
+ * @param {any} valor O valor a ser convertido.
+ * @returns {any} O valor convertido.
+ */
+function converterValorParaTipo(tipo, valor) {
+    // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
+    // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
+    // com retorno do tipo `texto` devolve nulo para indicar falha).
+    if (valor === null || valor === undefined) {
+        return valor;
+    }
+    switch (tipo) {
+        case 'inteiro':
+            return parseInt(valor);
+        case 'longo':
+            if (typeof valor === 'bigint')
+                return valor;
+            if (typeof valor === 'number')
+                return BigInt(Math.floor(valor));
+            // Para textos, remove a parte decimal antes de converter.
+            const textoLongo = String(valor).split('.')[0].trim();
+            return BigInt(textoLongo || '0');
+        case 'logico':
+        case 'lógico':
+            return Boolean(valor);
+        case 'numero':
+        case 'número':
+            // Não converter objetos (ex: instâncias de classe de sobrecarga de operador)
+            // para número, pois resultaria em NaN.
+            if (typeof valor === 'object') {
+                return valor;
+            }
+            return Number(valor);
+        case 'texto':
+            return String(valor);
+        case 'caractere':
+            return textoUnicoParaCaractere(tipo, valor);
+        default:
+            return valor;
+    }
+}
+/**
+ * Valor inicial de uma propriedade de classe declarada sem valor, de acordo
+ * com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
+ * `lógico`/`logico`). Tipos sem valor inicial natural (vetores, dicionários,
+ * objetos, `qualquer`) começam como nulo.
+ * @param {string} tipo O tipo anotado da propriedade.
+ * @returns {any} O valor inicial.
+ */
+function valorPadraoParaTipo(tipo) {
+    switch (tipo) {
+        case 'inteiro':
+        case 'número':
+        case 'numero':
+        case 'real':
+            return 0;
+        case 'longo':
+            return BigInt(0);
+        case 'texto':
+            return '';
+        case 'lógico':
+        case 'logico':
+            return false;
+        default:
+            return null;
+    }
+}
+/**
+ * Decompõe um tipo anotado composto (issue #1507).
+ * @param {string} tipo O tipo anotado.
+ * @returns {DescricaoTipoComposto | undefined} A descrição, ou `undefined` se o tipo não é composto.
+ */
+function decomporTipoComposto(tipo) {
+    if (tipo.endsWith('[]')) {
+        return { categoria: 'vetor', elemento: tipo.slice(0, -2) };
+    }
+    if (tipo === 'vetor') {
+        return { categoria: 'vetor', elemento: 'qualquer' };
+    }
+    if (tipo === 'dicionario' || tipo === 'dicionário') {
+        return { categoria: 'dicionário', chave: 'qualquer', valor: 'qualquer' };
+    }
+    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipo);
+    if (generico) {
+        // Separa chave e valor pela vírgula de primeiro nível, pois o tipo do
+        // valor pode ser outro dicionário: `dicionario<texto, dicionario<texto, inteiro>>`.
+        let profundidade = 0;
+        for (let i = 0; i < generico[1].length; i++) {
+            const caractere = generico[1][i];
+            if (caractere === '<')
+                profundidade++;
+            else if (caractere === '>')
+                profundidade--;
+            else if (caractere === ',' && profundidade === 0) {
+                return {
+                    categoria: 'dicionário',
+                    chave: generico[1].slice(0, i).trim(),
+                    valor: generico[1].slice(i + 1).trim(),
+                };
+            }
+        }
+    }
+    return undefined;
+}
+/**
+ * Verifica se um tipo anotado é composto (vetor ou dicionário).
+ * @param {string | undefined} tipo O tipo anotado.
+ * @returns {boolean} Verdadeiro se o tipo é composto.
+ */
+function ehTipoComposto(tipo) {
+    return tipo !== undefined && decomporTipoComposto(tipo) !== undefined;
+}
+function ehDicionarioEmExecucao(valor) {
+    return (valor !== null &&
+        typeof valor === 'object' &&
+        !Array.isArray(valor) &&
+        valor.constructor === Object);
+}
+/**
+ * Verifica um valor elementar (número, texto, lógico) contra um tipo elementar.
+ * Tipos não elementares (classes, interfaces, funções etc.) não são verificados.
+ */
+function valorElementarCompativel(tipo, valor) {
+    if (exports.tiposNumericos.includes(tipo)) {
+        return typeof valor === 'number' || typeof valor === 'bigint';
+    }
+    if (exports.tiposLogicos.includes(tipo)) {
+        return typeof valor === 'boolean';
+    }
+    if (tipo === 'texto') {
+        return typeof valor === 'string' || valor instanceof caractere_1.Caractere;
+    }
+    if (tipo === 'caractere') {
+        return valor instanceof caractere_1.Caractere || (typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor));
+    }
+    return true;
+}
+/**
+ * Chaves de dicionários são guardadas como texto: `{1: "a"}` guarda a chave "1".
+ * Por isso, a chave é compatível com um tipo numérico se for um número escrito
+ * como texto, e com lógico se for `verdadeiro` ou `falso`.
+ */
+function chaveCompativel(tipo, chave) {
+    if (exports.tiposNumericos.includes(tipo)) {
+        const numero = Number(chave);
+        if (chave.trim() === '' || Number.isNaN(numero))
+            return false;
+        return tipo === 'inteiro' || tipo === 'longo' ? Number.isInteger(numero) : true;
+    }
+    if (exports.tiposLogicos.includes(tipo)) {
+        return chave === 'verdadeiro' || chave === 'falso';
+    }
+    return true;
+}
+/**
+ * Verifica se um valor é compatível com um tipo anotado, inclusive os elementos
+ * de vetores e as chaves e valores de dicionários, em qualquer profundidade
+ * (`inteiro[][]`, `dicionario<texto, inteiro[]>`) (issue #1507). `nulo` é aceito
+ * em qualquer posição.
+ * @param {string} tipo O tipo anotado.
+ * @param {unknown} valor O valor.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências (ex.: ao montão) antes da verificação.
+ * @returns {boolean} Verdadeiro se o valor é compatível.
+ */
+function valorCompativelComTipo(tipo, valor, resolver = (valorOriginal) => valorOriginal) {
+    const valorResolvido = resolver(valor);
+    if (valorResolvido === null || valorResolvido === undefined || tipo === 'qualquer') {
+        return true;
+    }
+    const composto = decomporTipoComposto(tipo);
+    if (composto === undefined) {
+        return valorElementarCompativel(tipo, valorResolvido);
+    }
+    if (composto.categoria === 'vetor') {
+        return (Array.isArray(valorResolvido) &&
+            valorResolvido.every((elemento) => valorCompativelComTipo(composto.elemento, elemento, resolver)));
+    }
+    return (ehDicionarioEmExecucao(valorResolvido) &&
+        Object.entries(valorResolvido).every(([chave, valorDicionario]) => chaveCompativel(composto.chave, chave) &&
+            valorCompativelComTipo(composto.valor, valorDicionario, resolver)));
+}
+/**
+ * Descreve o tipo de um valor para mensagens de erro de tipos compostos, como
+ * `texto[]`, `vetor` (elementos de tipos diferentes) ou `dicionário`.
+ * @param {unknown} valor O valor.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da descrição.
+ * @returns {string} A descrição do tipo.
+ */
+function descreverTipoValor(valor, resolver = (valorOriginal) => valorOriginal) {
+    const valorResolvido = resolver(valor);
+    if (valorResolvido === null || valorResolvido === undefined)
+        return 'nulo';
+    if (Array.isArray(valorResolvido)) {
+        const tiposElementos = new Set(valorResolvido.map((elemento) => descreverTipoValor(elemento, resolver)));
+        return tiposElementos.size === 1 ? `${tiposElementos.values().next().value}[]` : 'vetor';
+    }
+    if (ehDicionarioEmExecucao(valorResolvido))
+        return 'dicionário';
+    if (valorResolvido instanceof caractere_1.Caractere)
+        return 'caractere';
+    switch (typeof valorResolvido) {
+        case 'number':
+            return 'número';
+        case 'bigint':
+            return 'longo';
+        case 'string':
+            return 'texto';
+        case 'boolean':
+            return 'lógico';
+        default:
+            return 'objeto';
+    }
+}
+/**
+ * Procura, num vetor ou dicionário atribuído por inteiro a uma variável de tipo
+ * composto, o primeiro elemento, chave ou valor incompatível, e descreve o problema
+ * com as mesmas mensagens da atribuição por índice, mais a posição ou a chave
+ * (issue #1532). Estruturas aninhadas são percorridas: o nome passa a ser, por
+ * exemplo, `m[1]` ou `d["a"]`.
+ * @param {string} nome O nome da variável, para a mensagem de erro.
+ * @param {string} tipo O tipo composto declarado.
+ * @param {unknown} valor O valor atribuído.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da verificação.
+ * @returns {string | undefined} A mensagem de erro, ou `undefined` se o valor não é
+ * um vetor ou dicionário da categoria do tipo (nesse caso, vale a mensagem geral)
+ * ou se nenhum elemento incompatível foi encontrado.
+ */
+function descreverIncompatibilidadeTipoComposto(nome, tipo, valor, resolver = (valorOriginal) => valorOriginal) {
+    const composto = decomporTipoComposto(tipo);
+    const valorResolvido = resolver(valor);
+    if (composto === undefined) {
+        return undefined;
+    }
+    const descreverElemento = (nomeElemento, tipoElemento, elemento, localizacao) => {
+        if (valorCompativelComTipo(tipoElemento, elemento, resolver)) {
+            return undefined;
+        }
+        // Um vetor ou dicionário aninhado do tipo esperado é percorrido, para
+        // apontar o elemento incompatível lá dentro.
+        const aninhado = descreverIncompatibilidadeTipoComposto(nomeElemento, tipoElemento, elemento, resolver);
+        if (aninhado !== undefined) {
+            return aninhado;
+        }
+        return (`Elementos de '${nome}' devem ser do tipo '${tipoElemento}', ` +
+            `e não '${descreverTipoValor(elemento, resolver)}' (${localizacao}).`);
+    };
+    if (composto.categoria === 'vetor') {
+        if (!Array.isArray(valorResolvido)) {
+            return undefined;
+        }
+        for (let posicao = 0; posicao < valorResolvido.length; posicao++) {
+            const mensagem = descreverElemento(`${nome}[${posicao}]`, composto.elemento, valorResolvido[posicao], `posição ${posicao}`);
+            if (mensagem !== undefined) {
+                return mensagem;
+            }
+        }
+        return undefined;
+    }
+    if (!ehDicionarioEmExecucao(valorResolvido)) {
+        return undefined;
+    }
+    for (const [chave, valorDicionario] of Object.entries(valorResolvido)) {
+        if (!chaveCompativel(composto.chave, chave)) {
+            return (`Chaves de '${nome}' devem ser do tipo '${composto.chave}', ` +
+                `e não '${descreverTipoValor(chave)}' (chave "${chave}").`);
+        }
+        const mensagem = descreverElemento(`${nome}["${chave}"]`, composto.valor, valorDicionario, `chave "${chave}"`);
+        if (mensagem !== undefined) {
+            return mensagem;
+        }
+    }
+    return undefined;
+}
+/**
+ * Verifica a atribuição de um elemento (`v[0] = x`) ou do valor de uma chave
+ * (`d["a"] = x`) em uma variável de tipo composto (issue #1507).
+ * @param {string} nome O nome da variável, para a mensagem de erro.
+ * @param {string} tipo O tipo composto declarado da variável.
+ * @param {unknown} indice O índice ou a chave.
+ * @param {unknown} valor O valor atribuído.
+ * @param {(valor: unknown) => unknown} resolver Resolve referências antes da verificação.
+ * @returns {string | undefined} A mensagem de erro, ou `undefined` se a atribuição é válida.
+ */
+function verificarElementoTipoComposto(nome, tipo, indice, valor, resolver = (valorOriginal) => valorOriginal) {
+    const composto = decomporTipoComposto(tipo);
+    if (composto === undefined) {
+        return undefined;
+    }
+    if (composto.categoria === 'dicionário' && !chaveCompativel(composto.chave, String(indice))) {
+        return `Chaves de '${nome}' devem ser do tipo '${composto.chave}', e não '${descreverTipoValor(indice)}'.`;
+    }
+    const tipoElemento = composto.categoria === 'vetor' ? composto.elemento : composto.valor;
+    if (!valorCompativelComTipo(tipoElemento, valor, resolver)) {
+        return `Elementos de '${nome}' devem ser do tipo '${tipoElemento}', e não '${descreverTipoValor(valor, resolver)}'.`;
+    }
+    return undefined;
+}
+
+},{"./estruturas/caractere":268}],266:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.encadear = encadear;
@@ -31694,7 +33478,7 @@ function encadear(valorOuPromise, continuacao) {
         : continuacao(valorOuPromise);
 }
 
-},{}],250:[function(require,module,exports){
+},{}],267:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EspacoMemoria = void 0;
@@ -31719,7 +33503,55 @@ class EspacoMemoria {
 }
 exports.EspacoMemoria = EspacoMemoria;
 
-},{}],251:[function(require,module,exports){
+},{}],268:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.Caractere = void 0;
+exports.caractereParaTexto = caractereParaTexto;
+exports.ehUmCaractere = ehUmCaractere;
+/**
+ * Valor do tipo `caractere` em tempo de execução: um único caractere, escrito
+ * entre aspas simples (`'a'`) (issue #1537).
+ *
+ * Em operações, um caractere se comporta como um texto de uma letra:
+ * `valueOf()` e `toString()` devolvem o caractere como texto, de modo que
+ * concatenações e comparações do JavaScript funcionam sem conversão explícita.
+ * Quem precisa do texto deve usar `caractereParaTexto()`.
+ */
+class Caractere {
+    constructor(valor) {
+        this.conteudo = valor;
+    }
+    valueOf() {
+        return this.conteudo;
+    }
+    toString() {
+        return this.conteudo;
+    }
+    toJSON() {
+        return this.conteudo;
+    }
+}
+exports.Caractere = Caractere;
+/**
+ * Converte um `Caractere` para texto. Outros valores são devolvidos sem alteração.
+ * @param {T} valor O valor.
+ * @returns {T | string} O texto do caractere, ou o próprio valor.
+ */
+function caractereParaTexto(valor) {
+    return valor instanceof Caractere ? valor.conteudo : valor;
+}
+/**
+ * Verifica se um texto tem exatamente um caractere. Pares substitutos
+ * (como emojis) contam como um único caractere.
+ * @param {string} texto O texto.
+ * @returns {boolean} Se o texto tem exatamente um caractere.
+ */
+function ehUmCaractere(texto) {
+    return Array.from(texto).length === 1;
+}
+
+},{}],269:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Chamavel = void 0;
@@ -31736,7 +33568,7 @@ class Chamavel {
 }
 exports.Chamavel = Chamavel;
 
-},{}],252:[function(require,module,exports){
+},{}],270:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ClasseDeModulo = void 0;
@@ -31757,7 +33589,7 @@ class ClasseDeModulo extends chamavel_1.Chamavel {
 }
 exports.ClasseDeModulo = ClasseDeModulo;
 
-},{"./chamavel":251}],253:[function(require,module,exports){
+},{"./chamavel":269}],271:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ClassePadrao = void 0;
@@ -31798,7 +33630,7 @@ class ClassePadrao extends chamavel_1.Chamavel {
 }
 exports.ClassePadrao = ClassePadrao;
 
-},{"./chamavel":251}],254:[function(require,module,exports){
+},{"./chamavel":269}],272:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DeleguaFuncaoNativa = void 0;
@@ -31841,7 +33673,7 @@ class DeleguaFuncaoNativa extends delegua_funcao_1.DeleguaFuncao {
 }
 exports.DeleguaFuncaoNativa = DeleguaFuncaoNativa;
 
-},{"./delegua-funcao":255}],255:[function(require,module,exports){
+},{"./delegua-funcao":273}],273:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DeleguaFuncao = void 0;
@@ -31849,27 +33681,10 @@ const chamavel_1 = require("./chamavel");
 const espaco_memoria_1 = require("../espaco-memoria");
 const quebras_1 = require("../../quebras");
 const objeto_delegua_classe_1 = require("./objeto-delegua-classe");
-const declaracoes_1 = require("../../declaracoes");
 const inferenciador_1 = require("../../inferenciador");
 const referencia_montao_1 = require("./referencia-montao");
-/**
- * Converte um valor para `BigInt`, seguindo a mesma lógica usada por `longo()`
- * e pela conversão de variáveis com tipo explícito `longo` (ver `converterValor`
- * em `PilhaEscoposExecucao`). Não lança `ErroEmTempoDeExecucao` em caso de
- * texto inválido, apenas deixa `BigInt` lançar seu próprio erro nativo.
- * @param {any} valor O valor a ser convertido.
- * @returns {bigint} O valor convertido para `BigInt`.
- */
-function converterParaLongo(valor) {
-    if (typeof valor === 'bigint')
-        return valor;
-    if (typeof valor === 'number')
-        return globalThis.BigInt(Math.floor(valor));
-    const strValue = String(valor).trim();
-    if (!strValue)
-        return globalThis.BigInt(0);
-    return globalThis.BigInt(strValue.split('.')[0]);
-}
+const excecoes_1 = require("../../excecoes");
+const conversao_tipos_1 = require("../conversao-tipos");
 /**
  * Qualquer função declarada em código é uma DeleguaFuncao.
  */
@@ -31914,10 +33729,9 @@ class DeleguaFuncao extends chamavel_1.Chamavel {
         if (this.declaracao.parametros.length > 0) {
             parametros = `argumentos=<${parametros.slice(0, -2)}>`;
         }
-        const retorna = this.declaracao.corpo.filter((c) => c instanceof declaracoes_1.Retorna)[0];
-        if (retorna instanceof declaracoes_1.Retorna) {
-            const valor = retorna?.valor?.valor;
-            retorno = `retorna=<${typeof valor === 'number' ? valor : `'${valor}'`}>`;
+        // Como nos argumentos, o retorno é descrito pelo seu tipo anotado (issue #1513).
+        if (this.declaracao.tipoExplicito && this.declaracao.tipo) {
+            retorno = `retorna=<${this.declaracao.tipo}>`;
         }
         if (parametros) {
             resultado += ` ${parametros}`;
@@ -31944,6 +33758,110 @@ class DeleguaFuncao extends chamavel_1.Chamavel {
                 : argumentoAtual);
         }
         return argumentosResolvidos;
+    }
+    /**
+     * Verifica se um valor é compatível com um tipo anotado (de parâmetro ou de
+     * retorno) e o converte para esse tipo, com as mesmas regras de variáveis com
+     * tipo explícito. Somente tipos primitivos (números, texto e lógico) são verificados,
+     * e qualquer valor é aceito (e convertido) para texto.
+     * @param visitante O interpretador.
+     * @param tipo O tipo anotado.
+     * @param valor O valor.
+     * @param simbolo O símbolo usado para indicar a posição do erro.
+     * @param mensagemErro Função que monta a mensagem de erro a partir do tipo do valor.
+     * @param nomeAlvo Nome do destino (ex.: o parâmetro), para apontar o elemento
+     * incompatível de um vetor ou dicionário (issue #1532).
+     * @returns O valor convertido.
+     */
+    verificarEConverterTipo(visitante, tipo, valor, simbolo, mensagemErro, nomeAlvo) {
+        // Tipos compostos (`inteiro[]`, `dicionario<texto, inteiro>`): cada elemento,
+        // chave e valor é verificado, sem conversão (issue #1507).
+        if (tipo && (0, conversao_tipos_1.ehTipoComposto)(tipo)) {
+            const resolver = (valorOriginal) => visitante.resolverValor(valorOriginal);
+            if (!(0, conversao_tipos_1.valorCompativelComTipo)(tipo, valor, resolver)) {
+                const mensagemEspecifica = nomeAlvo !== undefined
+                    ? (0, conversao_tipos_1.descreverIncompatibilidadeTipoComposto)(nomeAlvo, tipo, valor, resolver)
+                    : undefined;
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, mensagemEspecifica ?? mensagemErro((0, conversao_tipos_1.descreverTipoValor)(valor, resolver)));
+            }
+            return valor;
+        }
+        if (!tipo || !conversao_tipos_1.tiposVerificaveisEmExecucao.includes(tipo)) {
+            return valor;
+        }
+        if (valor === null || valor === undefined) {
+            return valor;
+        }
+        // Um texto de uma letra é aceito por um destino `caractere` (issue #1537).
+        const valorResolvido = (0, conversao_tipos_1.textoUnicoParaCaractere)(tipo, visitante.resolverValor(valor));
+        if (valorResolvido === null || valorResolvido === undefined) {
+            return valorResolvido;
+        }
+        // Qualquer valor pode ser convertido para texto, como em `var t: texto = 3`.
+        // Usa a representação de Delégua (ex.: `verdadeiro`, e não `true`).
+        if (tipo === 'texto') {
+            return typeof valorResolvido === 'string'
+                ? valorResolvido
+                : visitante.paraTexto(valorResolvido);
+        }
+        const tipoValor = (0, inferenciador_1.inferirTipoVariavel)(valorResolvido);
+        if (!(0, conversao_tipos_1.tiposCompativeis)(tipo, tipoValor)) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, mensagemErro(tipoValor));
+        }
+        return (0, conversao_tipos_1.converterValorParaTipo)(tipo, valorResolvido);
+    }
+    /**
+     * Verifica e converte o valor retornado para o tipo de retorno anotado.
+     * Retornos `longo` também são convertidos quando o tipo foi inferido (issue #1429).
+     * @param visitante O interpretador.
+     * @param valor O valor retornado.
+     * @returns O valor convertido.
+     */
+    verificarEConverterRetorno(visitante, valor) {
+        const tipo = this.declaracao.tipo;
+        if (!this.declaracao.tipoExplicito && tipo !== 'longo') {
+            return valor;
+        }
+        return this.verificarEConverterTipo(visitante, tipo, valor, {
+            linha: this.declaracao.linha,
+            hashArquivo: this.declaracao.hashArquivo,
+        }, (tipoValor) => `A função '${this.nome || 'anônima'}' deve retornar um valor do tipo '${tipo}', ` +
+            `mas retornou um valor do tipo '${tipoValor}'.`);
+    }
+    /**
+     * Tipos de parâmetro que, como em variáveis com tipo explícito, são verificados
+     * e convertidos quando o parâmetro recebe novos valores na função.
+     * @param {string | undefined} tipo O tipo anotado do parâmetro.
+     * @returns {boolean} Se o parâmetro deve ser registrado com tipo explícito.
+     */
+    ehTipoParametroVerificavel(tipo) {
+        return tipo !== undefined && (conversao_tipos_1.tiposVerificaveisEmExecucao.includes(tipo) || (0, conversao_tipos_1.ehTipoComposto)(tipo));
+    }
+    /**
+     * Avalia o valor padrão de um parâmetro. Os parâmetros anteriores, já resolvidos
+     * em `ambiente`, ficam visíveis durante a avaliação, de modo que `funcao g(a, b = a)`
+     * funciona (issue #1530).
+     * @param visitante O interpretador.
+     * @param parametro O parâmetro cujo valor padrão é avaliado.
+     * @param ambiente O espaço de memória com os parâmetros já resolvidos.
+     * @returns O valor padrão avaliado.
+     */
+    async avaliarValorPadrao(visitante, parametro, ambiente) {
+        const pilha = visitante.pilhaEscoposExecucao;
+        pilha.empilhar({
+            declaracoes: [],
+            declaracaoAtual: 0,
+            espacoMemoria: ambiente,
+            finalizado: false,
+            tipo: 'outro',
+            emLacoRepeticao: false,
+        });
+        try {
+            return await visitante.avaliar(parametro.valorPadrao);
+        }
+        finally {
+            pilha.removerUltimo();
+        }
     }
     async resolverAmbiente(visitante, argumentos) {
         const ambiente = new espaco_memoria_1.EspacoMemoria();
@@ -31972,17 +33890,17 @@ class DeleguaFuncao extends chamavel_1.Chamavel {
                     valorFinal = valorExtraido;
                 }
                 else if (parametro.valorPadrao) {
-                    valorFinal = await visitante.avaliar(parametro.valorPadrao);
+                    valorFinal = await this.avaliarValorPadrao(visitante, parametro, ambiente);
                 }
                 else {
                     valorFinal = null;
                 }
-                // Parâmetro anotado como `longo` deve receber o argumento como
-                // `BigInt`, senão a anotação de tipo é apenas decorativa e a
-                // aritmética dentro da função perde precisão (issue #1429).
-                if (parametro.tipoDado === 'longo' && valorFinal !== null) {
-                    valorFinal = converterParaLongo(valorFinal);
-                }
+                // Parâmetro com tipo anotado: o argumento é verificado e convertido
+                // com as mesmas regras de variáveis com tipo explícito. Por exemplo,
+                // `longo` recebe o argumento como `BigInt` (issue #1429), `inteiro`
+                // trunca números e um texto passado para `inteiro` é um erro (issue #1513).
+                valorFinal = this.verificarEConverterTipo(visitante, parametro.tipoDado, valorFinal, parametro.nome, (tipoValor) => `O argumento '${nome}' da função '${this.nome || 'anônima'}' é do tipo ` +
+                    `'${parametro.tipoDado}' e não pode receber um valor do tipo '${tipoValor}'.`, nome);
                 if (parametro.fixo) {
                     // Vetores e dicionários vivem no montão; `valorFinal` é apenas
                     // o ponteiro (`ReferenciaMontao`). É preciso congelar o valor
@@ -31994,11 +33912,33 @@ class DeleguaFuncao extends chamavel_1.Chamavel {
                         valorFinal = congelarProfundamente(valorFinal);
                     }
                 }
+                // Variáveis passadas como argumento com tipo composto chegam ainda
+                // embrulhadas em VariavelInterface (`{ valor, tipo, imutavel }`);
+                // desempacotamos antes de criar o registro do parâmetro para evitar
+                // duplo empacotamento, preservando `ReferenciaMontao`.
+                const valorArmazenado = valorFinal &&
+                    typeof valorFinal === 'object' &&
+                    !(valorFinal instanceof referencia_montao_1.ReferenciaMontao) &&
+                    valorFinal.hasOwnProperty('valor') &&
+                    valorFinal.hasOwnProperty('tipo') &&
+                    valorFinal.hasOwnProperty('imutavel')
+                    ? valorFinal.valor
+                    : valorFinal;
                 if (parametro.imutavel || parametro.fixo) {
                     ambiente.valores[nome] = {
-                        valor: valorFinal,
-                        tipo: (0, inferenciador_1.inferirTipoVariavel)(valorFinal),
+                        valor: valorArmazenado,
+                        tipo: (0, inferenciador_1.inferirTipoVariavel)(valorArmazenado),
                         imutavel: true,
+                    };
+                }
+                else if (this.ehTipoParametroVerificavel(parametro.tipoDado)) {
+                    // Parâmetro com tipo anotado segue as regras de variáveis com tipo
+                    // explícito também quando recebe novos valores na função (issue #1505).
+                    ambiente.valores[nome] = {
+                        valor: valorArmazenado,
+                        tipo: parametro.tipoDado,
+                        imutavel: false,
+                        tipoExplicito: true,
                     };
                 }
                 else {
@@ -32085,17 +34025,23 @@ class DeleguaFuncao extends chamavel_1.Chamavel {
             pilha.definirVariavel(referencia.parametro.nome.lexema, argumentoReferencia.valor);
         }
         if (retornoBloco instanceof quebras_1.RetornoQuebra) {
-            // Tipo de retorno `longo` também deve coagir o valor devolvido,
-            // pelo mesmo motivo do parâmetro (issue #1429).
-            if (this.declaracao.tipo === 'longo' && retornoBloco.valor !== null) {
-                return converterParaLongo(retornoBloco.valor);
-            }
-            return retornoBloco.valor;
+            return this.verificarEConverterRetorno(visitante, retornoBloco.valor);
         }
         if (this.eInicializador) {
             return this.instancia;
         }
-        return retornoBloco;
+        // O resultado do bloco normalmente vem envelopado por `executar()`
+        // (`{ valorRetornado: ... }`), inclusive quando o `retorna` está dentro
+        // de blocos aninhados (`se`, laços, `tente`). Quem chama desenvelopa.
+        if (retornoBloco !== null &&
+            typeof retornoBloco === 'object' &&
+            retornoBloco.valorRetornado instanceof quebras_1.RetornoQuebra) {
+            retornoBloco.valorRetornado.valor = this.verificarEConverterRetorno(visitante, retornoBloco.valorRetornado.valor);
+            return retornoBloco;
+        }
+        // Função sem `retorna` devolve nulo, e não o valor da última
+        // expressão executada (issue #1513).
+        return null;
     }
     funcaoPorMetodoDeClasse(instancia) {
         const funcao = new DeleguaFuncao(this.nome, this.declaracao, instancia, this.eInicializador);
@@ -32157,7 +34103,7 @@ function tipoDeDados(valor) {
     }
 }
 
-},{"../../declaracoes":159,"../../inferenciador":193,"../../quebras":297,"../espaco-memoria":250,"./chamavel":251,"./objeto-delegua-classe":264,"./referencia-montao":266}],256:[function(require,module,exports){
+},{"../../excecoes":198,"../../inferenciador":208,"../../quebras":321,"../conversao-tipos":265,"../espaco-memoria":267,"./chamavel":269,"./objeto-delegua-classe":282,"./referencia-montao":284}],274:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DescritorTipoClasse = void 0;
@@ -32483,7 +34429,7 @@ class DescritorTipoClasse extends chamavel_1.Chamavel {
 }
 exports.DescritorTipoClasse = DescritorTipoClasse;
 
-},{"../../excecoes":183,"./chamavel":251,"./metodo-polimorfico":260,"./objeto-delegua-classe":264}],257:[function(require,module,exports){
+},{"../../excecoes":198,"./chamavel":269,"./metodo-polimorfico":278,"./objeto-delegua-classe":282}],275:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EXCECAO_BASE = void 0;
@@ -32512,7 +34458,7 @@ function criarDescritorExcecao() {
 }
 exports.EXCECAO_BASE = criarDescritorExcecao();
 
-},{"./delegua-funcao-nativa":254,"./descritor-tipo-classe":256,"./objeto-base":263}],258:[function(require,module,exports){
+},{"./delegua-funcao-nativa":272,"./descritor-tipo-classe":274,"./objeto-base":281}],276:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.FuncaoPadrao = void 0;
@@ -32551,7 +34497,7 @@ class FuncaoPadrao extends chamavel_1.Chamavel {
 }
 exports.FuncaoPadrao = FuncaoPadrao;
 
-},{"./chamavel":251}],259:[function(require,module,exports){
+},{"./chamavel":269}],277:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -32584,8 +34530,9 @@ __exportStar(require("./objeto-delegua-classe"), exports);
 __exportStar(require("./objeto-padrao"), exports);
 __exportStar(require("./referencia-montao"), exports);
 __exportStar(require("./super-proxy"), exports);
+__exportStar(require("./caractere"), exports);
 
-},{"./chamavel":251,"./classe-de-modulo":252,"./classe-padrao":253,"./delegua-funcao":255,"./delegua-funcao-nativa":254,"./descritor-tipo-classe":256,"./excecao-base":257,"./funcao-padrao":258,"./metodo-polimorfico":260,"./metodo-primitiva":261,"./modulo":262,"./objeto-base":263,"./objeto-delegua-classe":264,"./objeto-padrao":265,"./referencia-montao":266,"./super-proxy":267}],260:[function(require,module,exports){
+},{"./caractere":268,"./chamavel":269,"./classe-de-modulo":270,"./classe-padrao":271,"./delegua-funcao":273,"./delegua-funcao-nativa":272,"./descritor-tipo-classe":274,"./excecao-base":275,"./funcao-padrao":276,"./metodo-polimorfico":278,"./metodo-primitiva":279,"./modulo":280,"./objeto-base":281,"./objeto-delegua-classe":282,"./objeto-padrao":283,"./referencia-montao":284,"./super-proxy":285}],278:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MetodoPolimorfico = void 0;
@@ -32763,7 +34710,7 @@ class MetodoPolimorfico extends chamavel_1.Chamavel {
 }
 exports.MetodoPolimorfico = MetodoPolimorfico;
 
-},{"../../excecoes":183,"../../inferenciador":193,"./chamavel":251}],261:[function(require,module,exports){
+},{"../../excecoes":198,"../../inferenciador":208,"./chamavel":269}],279:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MetodoPrimitiva = void 0;
@@ -32809,7 +34756,7 @@ class MetodoPrimitiva extends chamavel_1.Chamavel {
 }
 exports.MetodoPrimitiva = MetodoPrimitiva;
 
-},{"./chamavel":251}],262:[function(require,module,exports){
+},{"./chamavel":269}],280:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DeleguaModulo = void 0;
@@ -32835,7 +34782,7 @@ class DeleguaModulo {
 }
 exports.DeleguaModulo = DeleguaModulo;
 
-},{}],263:[function(require,module,exports){
+},{}],281:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OBJETO_BASE = void 0;
@@ -32909,11 +34856,12 @@ function criarDescritorObjeto() {
 }
 exports.OBJETO_BASE = criarDescritorObjeto();
 
-},{"./delegua-funcao-nativa":254,"./descritor-tipo-classe":256}],264:[function(require,module,exports){
+},{"./delegua-funcao-nativa":272,"./descritor-tipo-classe":274}],282:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ObjetoDeleguaClasse = void 0;
 const excecoes_1 = require("../../excecoes");
+const conversao_tipos_1 = require("../conversao-tipos");
 /**
  * A instância de uma classe em Delégua.
  * Possui propriedades e métodos. Propriedades são definidas localmente.
@@ -32921,16 +34869,7 @@ const excecoes_1 = require("../../excecoes");
  */
 class ObjetoDeleguaClasse {
     valorPadraoParaTipo(tipo) {
-        switch (tipo) {
-            case 'numero':
-                return 0;
-            case 'texto':
-                return '';
-            case 'logico':
-                return false;
-            default:
-                return undefined;
-        }
+        return (0, conversao_tipos_1.valorPadraoParaTipo)(tipo);
     }
     constructor(classe) {
         this.classe = classe;
@@ -33019,6 +34958,11 @@ class ObjetoDeleguaClasse {
             this.verificarAcessoLeitura(simbolo.lexema, simbolo, visitante);
             return metodo.funcaoPorMetodoDeClasse(this);
         }
+        // Métodos estáticos também podem ser chamados pela instância, assim
+        // como propriedades estáticas podem ser lidas por ela (issue #1512).
+        if (Object.prototype.hasOwnProperty.call(this.classe.metodosEstaticos, simbolo.lexema)) {
+            return await this.classe.obterEstatico(simbolo.lexema, visitante);
+        }
         throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Método ou propriedade "${simbolo.lexema}" não existe neste objeto.`);
     }
     obterMetodo(nomeMetodo) {
@@ -33091,7 +35035,7 @@ class ObjetoDeleguaClasse {
 }
 exports.ObjetoDeleguaClasse = ObjetoDeleguaClasse;
 
-},{"../../excecoes":183}],265:[function(require,module,exports){
+},{"../../excecoes":198,"../conversao-tipos":265}],283:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ObjetoPadrao = void 0;
@@ -33125,7 +35069,7 @@ class ObjetoPadrao {
 }
 exports.ObjetoPadrao = ObjetoPadrao;
 
-},{}],266:[function(require,module,exports){
+},{}],284:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReferenciaMontao = void 0;
@@ -33150,7 +35094,7 @@ class ReferenciaMontao {
 }
 exports.ReferenciaMontao = ReferenciaMontao;
 
-},{}],267:[function(require,module,exports){
+},{}],285:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SuperProxy = void 0;
@@ -33189,7 +35133,7 @@ class SuperProxy extends chamavel_1.Chamavel {
 }
 exports.SuperProxy = SuperProxy;
 
-},{"./chamavel":251}],268:[function(require,module,exports){
+},{"./chamavel":269}],286:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -33210,19 +35154,60 @@ __exportStar(require("./estruturas"), exports);
 __exportStar(require("./interpretador"), exports);
 __exportStar(require("./interpretador-base"), exports);
 
-},{"./estruturas":259,"./interpretador":270,"./interpretador-base":269}],269:[function(require,module,exports){
+},{"./estruturas":277,"./interpretador":289,"./interpretador-base":288}],287:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.resolverIndiceEscritaVetor = resolverIndiceEscritaVetor;
+exports.inteiroDeIntervalo = inteiroDeIntervalo;
+/**
+ * Resolve o índice de uma escrita em vetor (`v[i] = x`, `v[i] += x`), com as
+ * mesmas regras da leitura (issue #1502): o índice deve ser inteiro, índices
+ * negativos contam a partir do fim, e só posições existentes podem ser escritas.
+ * @param {number} tamanho O tamanho do vetor.
+ * @param {unknown} indice O índice, já resolvido.
+ * @returns {number | string} O índice normalizado, ou a mensagem de erro.
+ */
+function resolverIndiceEscritaVetor(tamanho, indice) {
+    const indiceNumerico = typeof indice === 'bigint' ? Number(indice) : indice;
+    if (typeof indiceNumerico !== 'number' || !Number.isInteger(indiceNumerico)) {
+        return 'Somente inteiros podem ser usados para indexar um vetor.';
+    }
+    const indiceNormalizado = indiceNumerico < 0 ? tamanho + indiceNumerico : indiceNumerico;
+    if (indiceNormalizado < 0 || indiceNormalizado >= tamanho) {
+        return 'Índice do vetor fora do intervalo.';
+    }
+    return indiceNormalizado;
+}
+/**
+ * Verifica um limite ou o passo de um acesso por intervalo (`v[a:b:c]`), que
+ * deve ser inteiro (issue #1502).
+ * @param {unknown} valor O limite ou o passo, já resolvido.
+ * @returns {number | undefined} O valor como número, ou `undefined` se não é inteiro.
+ */
+function inteiroDeIntervalo(valor) {
+    const valorNumerico = typeof valor === 'bigint' ? Number(valor) : valor;
+    return typeof valorNumerico === 'number' && Number.isInteger(valorNumerico) ? valorNumerico : undefined;
+}
+
+},{}],288:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.InterpretadorBase = void 0;
+const conversao_tipos_1 = require("./conversao-tipos");
+const verificacao_tipo_explicito_1 = require("./verificacao-tipo-explicito");
+const texto_objeto_1 = require("./texto-objeto");
+const tuplas_1 = require("./tuplas");
+const pares_dicionario_1 = require("./pares-dicionario");
 const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
 const estruturas_1 = require("./estruturas");
 const construtos_1 = require("../construtos");
 const pilha_escopos_execucao_1 = require("./pilha-escopos-execucao");
 const quebras_1 = require("../quebras");
 const inferenciador_1 = require("../inferenciador");
+const simbolo_1 = require("../lexador/simbolo");
 const metodo_primitiva_1 = require("./estruturas/metodo-primitiva");
 const lexador_1 = require("../lexador");
 const avaliador_sintatico_1 = require("../avaliador-sintatico");
@@ -33231,10 +35216,14 @@ const excecoes_1 = require("../excecoes");
 const encadear_1 = require("./encadear");
 const aritmetica_1 = require("./aritmetica");
 const primitivas_dicionario_1 = __importDefault(require("../bibliotecas/primitivas-dicionario"));
+const primitivas_numero_1 = __importDefault(require("../bibliotecas/primitivas-numero"));
+const primitivas_texto_1 = __importDefault(require("../bibliotecas/primitivas-texto"));
+const primitivas_tupla_1 = __importDefault(require("../bibliotecas/primitivas-tupla"));
 const delegua_1 = __importDefault(require("../tipos-de-simbolos/delegua"));
 const primitivos_1 = __importDefault(require("../tipos-de-dados/primitivos"));
 const delegua_2 = __importDefault(require("../tipos-de-dados/delegua"));
 const primitivas_vetor_1 = __importDefault(require("../bibliotecas/primitivas-vetor"));
+const reordenar_classes_1 = require("./reordenar-classes");
 /**
  * O Interpretador visita todos os elementos complexos gerados pelo avaliador sintático (_parser_),
  * e de fato executa a lógica de programação descrita no código. Este interpretador base é usado
@@ -33350,6 +35339,10 @@ class InterpretadorBase {
      * @see resolverValor
      */
     resolverNomeObjectoAcessado(objetoAcessado) {
+        // Tuplas escritas diretamente, como em `(1, 2).primeiro`, não têm nome (issue #1531).
+        if (objetoAcessado instanceof construtos_1.Tupla) {
+            return '';
+        }
         switch (objetoAcessado.constructor) {
             // Habilitado somente quando vetores forem repassados para o montão.
             /* case AcessoMetodoOuPropriedade:
@@ -33365,6 +35358,7 @@ class InterpretadorBase {
             case construtos_1.AcessoMetodo:
             case construtos_1.AcessoMetodoOuPropriedade:
             case construtos_1.AcessoIndiceVariavel:
+            case construtos_1.AcessoIntervaloVariavel:
             case construtos_1.Binario:
             case construtos_1.Dicionario:
             case construtos_1.Leia:
@@ -33451,30 +35445,15 @@ class InterpretadorBase {
         throw new Error('Método não implementado.');
     }
     async visitarExpressaoTupla(expressao) {
-        // Lista de propriedades válidas para tuplas (ignorar propriedades de controle)
-        const propriedadesValidas = [
-            'primeiro',
-            'segundo',
-            'terceiro',
-            'quarto',
-            'quinto',
-            'sexto',
-            'sétimo',
-            'setimo',
-            'oitavo',
-            'nono',
-            'décimo',
-            'decimo',
-        ];
-        const valores = [];
-        for (let propriedade of propriedadesValidas) {
-            if (expressao.hasOwnProperty(propriedade) &&
-                expressao[propriedade] !== undefined) {
-                const valor = await this.avaliar(expressao[propriedade]);
-                valores.push(valor);
-            }
+        // A sintaxe `[(...)]` produz uma tupla de tamanho fixo (`Dupla`, `Trio` etc.).
+        // Em tempo de execução, o resultado é uma tupla da mesma classe, com os
+        // elementos já avaliados, e não um vetor (issue #1510).
+        const elementos = [];
+        for (const construto of (0, tuplas_1.construtosDaTupla)(expressao)) {
+            const valor = this.resolverValor(await this.avaliar(construto));
+            elementos.push(new construtos_1.Literal(expressao.hashArquivo, expressao.linha, valor));
         }
-        return valores;
+        return new construtos_1.SeletorTuplas(...elementos);
     }
     async visitarExpressaoTuplaN(expressao) {
         const elementos = [];
@@ -33533,7 +35512,12 @@ class InterpretadorBase {
             objetoDelegua = new estruturas_1.ObjetoDeleguaClasse(estruturas_1.EXCECAO_BASE);
             objetoDelegua.propriedades['mensagem'] = mensagem;
         }
-        const mensagem = objetoDelegua.propriedades['mensagem'] ?? '';
+        // Objeto sem a propriedade `mensagem`: a mensagem do erro é a sua
+        // representação como texto, a mesma de `escreva(objeto)` (issue #1512).
+        let mensagem = objetoDelegua.propriedades['mensagem'];
+        if (mensagem === null || mensagem === undefined) {
+            mensagem = await this.paraTextoComMetodoDeClasse(objetoDelegua);
+        }
         const erro = new excecoes_1.ErroEmTempoDeExecucao(expressao.simbolo, mensagem, expressao.linha);
         erro.valorDelegua = objetoDelegua;
         throw erro;
@@ -33591,14 +35575,11 @@ class InterpretadorBase {
             if (valor?.hasOwnProperty && valor.hasOwnProperty('valorRetornado')) {
                 valor = valor.valorRetornado;
             }
-            if (valor?.tipo === delegua_2.default.LOGICO) {
-                textoFinal = textoFinal.replace('${' + elemento.expressaoInterpolacao + '}', this.paraTexto(valor));
-            }
-            else {
-                valor = this.resolverValor(valor);
-                const valorResolvidoComoTexto = this.paraTexto(valor);
-                textoFinal = textoFinal.replace('${' + elemento.expressaoInterpolacao + '}', valorResolvidoComoTexto.replace(/"/g, ''));
-            }
+            // O valor é interpolado exatamente como `escreva` o escreveria,
+            // inclusive com as aspas que houver nele (issue #1509).
+            const valorComoTexto = typeof valor === 'string' ? valor : this.paraTexto(this.resolverValor(valor));
+            // Função de substituição, para que `$` no valor não seja interpretado.
+            textoFinal = textoFinal.replace('${' + elemento.expressaoInterpolacao + '}', () => valorComoTexto);
         }
         return textoFinal;
     }
@@ -33635,22 +35616,21 @@ class InterpretadorBase {
                 });
             }
             let valor = declaracoes.length > 0 ? await this.avaliar(declaracoes[0]) : '';
-            const instancia = valor instanceof estruturas_1.ObjetoDeleguaClasse
-                ? valor
-                : valor?.valor instanceof estruturas_1.ObjetoDeleguaClasse
-                    ? valor.valor
-                    : null;
-            if (instancia) {
-                const metodoParaTexto = instancia.classe.encontrarMetodo('paraTexto');
-                if (metodoParaTexto) {
-                    const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(instancia);
-                    valor = await funcaoBound.chamar(this, []);
-                }
+            if (valor?.hasOwnProperty && valor.hasOwnProperty('valorRetornado')) {
+                valor = valor.valorRetornado;
             }
-            return { expressaoInterpolacao, valor };
+            // Qualquer que seja a forma da expressão (variável, chamada de
+            // função ou de construtor), objetos usam o `paraTexto()` da classe
+            // (issue #1509).
+            const valorComoTexto = await this.paraTextoComMetodoDeClasse(this.resolverValor(valor));
+            return { expressaoInterpolacao, valor: valorComoTexto };
         }));
     }
     visitarExpressaoLiteral(expressao) {
+        // `'a'`: um único caractere entre aspas simples (issue #1537).
+        if (expressao.tipo === 'caractere' && typeof expressao.valor === 'string') {
+            return new estruturas_1.Caractere(expressao.valor);
+        }
         if (this.regexInterpolacao.test(String(expressao.valor))) {
             const valorComoTexto = String(expressao.valor);
             return (0, encadear_1.encadear)(this.resolverInterpolacoes(valorComoTexto, expressao.linha), (interpolacoes) => this.retirarInterpolacao(valorComoTexto, interpolacoes));
@@ -33729,14 +35709,94 @@ class InterpretadorBase {
         }
         return valor;
     }
+    /**
+     * Operações aritméticas unárias (`-x`, `+x`, `++`, `--`) com nulo são erros,
+     * como as operações binárias com nulo (issues #1511 e #1506).
+     * @param {Unario} expressao A expressão unária.
+     * @param {unknown} valor O valor resolvido do operando.
+     */
+    verificarOperandoNuloUnario(expressao, valor) {
+        if (valor === null || valor === undefined) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operando nulo em operação aritmética '${expressao.operador.lexema}'.`, expressao.linha);
+        }
+    }
+    /**
+     * Se atribuições compostas e incrementos em elementos (`v[i] += x`, `v[i]++`)
+     * leem o elemento por `lerElementoPorIndice`, avaliando o objeto e o índice uma
+     * única vez (issue #1501). Interpretadores que têm a própria leitura por índice
+     * (`visitarExpressaoAcessoIndiceVariavel`) mantêm a avaliação anterior.
+     * @returns {boolean} Se a leitura única está disponível.
+     */
+    usaLeituraUnicaDeElemento() {
+        return false;
+    }
+    /**
+     * Incremento ou decremento de elemento (`v[i]++`): o objeto e o índice são
+     * avaliados uma única vez, para a leitura e para a escrita (issue #1501).
+     * Elementos de tuplas não podem ser modificados.
+     */
+    async incrementarOuDecrementarElemento(expressao, acesso) {
+        const objetoAvaliado = await this.avaliar(acesso.entidadeChamada);
+        const indice = this.resolverValor(await this.avaliar(acesso.indice));
+        const objeto = this.resolverValor(objetoAvaliado);
+        if ((0, tuplas_1.ehTupla)(objeto)) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.', expressao.linha);
+        }
+        const valorAtual = this.resolverValor(await this.lerElementoPorIndice(objetoAvaliado, indice, acesso));
+        const novoValor = this.calcularIncrementoOuDecremento(expressao, valorAtual);
+        let indiceEscrita = indice;
+        if (Array.isArray(objeto) && typeof indice === 'number' && indice < 0) {
+            indiceEscrita = indice + objeto.length;
+        }
+        if (objeto !== null && typeof objeto === 'object') {
+            objeto[indiceEscrita] = novoValor;
+        }
+        return expressao.incidenciaOperador === 'ANTES' ? novoValor : valorAtual;
+    }
+    /**
+     * Incremento ou decremento de propriedade (`p.n++`): o novo valor é gravado
+     * na propriedade (issue #1501).
+     */
+    async incrementarOuDecrementarPropriedade(expressao, objetoConstruto, simboloPropriedade) {
+        const valorAtual = this.resolverValor(await this.avaliar(expressao.operando));
+        const novoValor = this.calcularIncrementoOuDecremento(expressao, valorAtual);
+        const objeto = this.resolverValor(await this.avaliar(objetoConstruto));
+        await this.definirPropriedadeObjeto(objeto, simboloPropriedade, novoValor);
+        return expressao.incidenciaOperador === 'ANTES' ? novoValor : valorAtual;
+    }
+    /**
+     * Calcula o valor incrementado ou decrementado, com as verificações de nulo e de texto.
+     */
+    calcularIncrementoOuDecremento(expressao, valor) {
+        this.verificarOperandoNuloUnario(expressao, valor);
+        if (typeof valor === 'string') {
+            throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operador '${expressao.operador.lexema}' não pode ser aplicado a um texto.`, expressao.linha);
+        }
+        return expressao.operador.tipo === delegua_1.default.INCREMENTAR ? valor + 1 : valor - 1;
+    }
     visitarExpressaoUnaria(expressao) {
+        if (expressao.operador.tipo === delegua_1.default.INCREMENTAR ||
+            expressao.operador.tipo === delegua_1.default.DECREMENTAR) {
+            const operando = expressao.operando;
+            if (operando instanceof construtos_1.AcessoIndiceVariavel && this.usaLeituraUnicaDeElemento()) {
+                return this.incrementarOuDecrementarElemento(expressao, operando);
+            }
+            if (operando instanceof construtos_1.AcessoMetodoOuPropriedade) {
+                return this.incrementarOuDecrementarPropriedade(expressao, operando.objeto, operando.simbolo);
+            }
+            if (operando instanceof construtos_1.AcessoPropriedade) {
+                return this.incrementarOuDecrementarPropriedade(expressao, operando.objeto, new simbolo_1.Simbolo(delegua_1.default.IDENTIFICADOR, operando.nomePropriedade, null, operando.linha, operando.hashArquivo));
+            }
+        }
         return (0, encadear_1.encadear)(this.avaliar(expressao.operando), (operando) => {
             let valor = this.resolverValor(operando);
             switch (expressao.operador.tipo) {
                 case delegua_1.default.ADICAO:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     this.verificarOperandoNumero(expressao.operador, valor);
                     return +valor;
                 case delegua_1.default.SUBTRACAO:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     this.verificarOperandoNumero(expressao.operador, valor);
                     return -valor;
                 case delegua_1.default.NEGACAO:
@@ -33753,6 +35813,7 @@ class InterpretadorBase {
                 // Se veio antes e o operando é uma variável, precisamos incrementar/decrementar,
                 // armazenar o valor da variável pra só então devolver o valor.
                 case delegua_1.default.INCREMENTAR:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     if (typeof valor === 'string') {
                         throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operador '${expressao.operador.lexema}' não pode ser aplicado a um texto.`, expressao.linha);
                     }
@@ -33762,6 +35823,7 @@ class InterpretadorBase {
                     const valorAnteriorIncremento = valor;
                     return (0, encadear_1.encadear)(this.atribuirValorAoOperandoUnario(expressao.operando, valor + 1), () => valorAnteriorIncremento);
                 case delegua_1.default.DECREMENTAR:
+                    this.verificarOperandoNuloUnario(expressao, valor);
                     if (typeof valor === 'string') {
                         throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operador '${expressao.operador.lexema}' não pode ser aplicado a um texto.`, expressao.linha);
                     }
@@ -33804,7 +35866,10 @@ class InterpretadorBase {
      * @param direita Outra variável.
      * @returns Verdadeiro se são iguais. Falso em caso contrário.
      */
-    eIgual(esquerda, direita) {
+    eIgual(esquerdaOriginal, direitaOriginal) {
+        // Um caractere é igual ao texto de mesma letra: `'a' == "a"` (issue #1537).
+        const esquerda = (0, estruturas_1.caractereParaTexto)(esquerdaOriginal);
+        const direita = (0, estruturas_1.caractereParaTexto)(direitaOriginal);
         if (esquerda === null && direita === null)
             return true;
         if (esquerda === null)
@@ -33815,6 +35880,14 @@ class InterpretadorBase {
         }
         if (typeof esquerda === 'number' && typeof direita === 'bigint') {
             return BigInt(esquerda) == direita;
+        }
+        // Tuplas são valores imutáveis: duas tuplas são iguais quando têm os
+        // mesmos elementos, na mesma ordem (issue #1510).
+        if ((0, tuplas_1.ehTupla)(esquerda) && (0, tuplas_1.ehTupla)(direita)) {
+            const elementosEsquerda = (0, tuplas_1.elementosDaTupla)(esquerda);
+            const elementosDireita = (0, tuplas_1.elementosDaTupla)(direita);
+            return (elementosEsquerda.length === elementosDireita.length &&
+                elementosEsquerda.every((elemento, indice) => this.eIgual(this.resolverValor(elemento), this.resolverValor(elementosDireita[indice]))));
         }
         // Nomes de tipos devolvidos por `tipo de` são acentuados (ex.: 'lógico'),
         // mas também podem ser escritos sem acento (ex.: 'logico').
@@ -33881,8 +35954,75 @@ class InterpretadorBase {
     converterParaBigInt(valor) {
         return typeof valor === 'bigint' ? valor : BigInt(Math.floor(Number(valor)));
     }
+    /**
+     * Operações aritméticas com um operando nulo são erros, independentemente do
+     * tipo inferido das variáveis envolvidas (issue #1511). A exceção é a
+     * concatenação de texto com `+`, como em `"valor: " + nulo`. Comparações
+     * de ordem (`<`, `<=`, `>`, `>=`) com nulo também são erros (issue #1506).
+     * @param {Binario} expressao A expressão binária.
+     * @param {unknown} valorEsquerdo O valor resolvido do lado esquerdo.
+     * @param {unknown} valorDireito O valor resolvido do lado direito.
+     */
+    verificarOperandoNuloAritmetico(expressao, valorEsquerdo, valorDireito) {
+        const algumNulo = valorEsquerdo === null ||
+            valorEsquerdo === undefined ||
+            valorDireito === null ||
+            valorDireito === undefined;
+        if (!algumNulo) {
+            return;
+        }
+        switch (expressao.operador.tipo) {
+            case delegua_1.default.ADICAO:
+            case delegua_1.default.MAIS_IGUAL:
+                if (typeof valorEsquerdo === 'string' || typeof valorDireito === 'string') {
+                    return;
+                }
+                break;
+            case delegua_1.default.SUBTRACAO:
+            case delegua_1.default.MENOS_IGUAL:
+            case delegua_1.default.MULTIPLICACAO:
+            case delegua_1.default.MULTIPLICACAO_IGUAL:
+            case delegua_1.default.DIVISAO:
+            case delegua_1.default.DIVISAO_IGUAL:
+            case delegua_1.default.DIVISAO_INTEIRA:
+            case delegua_1.default.DIVISAO_INTEIRA_IGUAL:
+            case delegua_1.default.MODULO:
+            case delegua_1.default.MODULO_IGUAL:
+            case delegua_1.default.EXPONENCIACAO:
+            case delegua_1.default.EXPONENCIACAO_IGUAL:
+                break;
+            // Comparações de ordem com nulo também são erros (issue #1506).
+            case delegua_1.default.MAIOR:
+            case delegua_1.default.MAIOR_IGUAL:
+            case delegua_1.default.MENOR:
+            case delegua_1.default.MENOR_IGUAL:
+                throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operando nulo em comparação '${expressao.operador.lexema}'.`, expressao.linha);
+            default:
+                return;
+        }
+        throw new excecoes_1.ErroEmTempoDeExecucao(expressao.operador, `Operando nulo em operação aritmética '${expressao.operador.lexema}'.`, expressao.linha);
+    }
     visitarExpressaoBinaria(expressao) {
         return (0, encadear_1.encadear)(this.avaliar(expressao.esquerda), (esquerda) => (0, encadear_1.encadear)(this.avaliar(expressao.direita), (direita) => this.operarBinario(expressao, esquerda, direita)));
+    }
+    /**
+     * Um caractere é tratado como um texto de uma letra em operações (issue #1537).
+     * Aceita tanto o valor quanto o registro de uma variável (`VariavelInterface`).
+     * @param {VariavelInterface | unknown} operando O operando.
+     * @returns {VariavelInterface | unknown} O operando, com o caractere convertido para texto.
+     */
+    caractereComoTexto(operando) {
+        if (operando instanceof estruturas_1.Caractere) {
+            return operando.conteudo;
+        }
+        if (operando !== null &&
+            typeof operando === 'object' &&
+            Object.prototype.hasOwnProperty.call(operando, 'valor') &&
+            operando.valor instanceof estruturas_1.Caractere) {
+            const variavel = operando;
+            return { ...variavel, valor: variavel.valor.conteudo, tipo: 'texto' };
+        }
+        return operando;
     }
     /**
      * Executa a operação binária depois de os dois lados terem sido avaliados. Também usado pelo
@@ -33892,7 +36032,10 @@ class InterpretadorBase {
      * @param direita O lado direito, já avaliado.
      * @returns O resultado da operação.
      */
-    operarBinario(expressao, esquerda, direita) {
+    operarBinario(expressao, esquerdaOriginal, direitaOriginal) {
+        // Em operações, um caractere se comporta como um texto de uma letra (issue #1537).
+        const esquerda = this.caractereComoTexto(esquerdaOriginal);
+        const direita = this.caractereComoTexto(direitaOriginal);
         const valorEsquerdo = this.resolverValor(esquerda);
         const valorDireito = this.resolverValor(direita);
         // Verificar sobrecarga de operador: se o operando esquerdo é uma instância de classe,
@@ -33920,8 +36063,10 @@ class InterpretadorBase {
         const tipoDireito = direita?.hasOwnProperty('tipo')
             ? direita.tipo
             : (0, inferenciador_1.inferirTipoVariavel)(direita);
+        this.verificarOperandoNuloAritmetico(expressao, valorEsquerdo, valorDireito);
         switch (expressao.operador.tipo) {
             case delegua_1.default.EXPONENCIACAO:
+            case delegua_1.default.EXPONENCIACAO_IGUAL:
                 this.verificarOperandosNumeros(expressao.operador, esquerda, direita);
                 // Auto-promove para BigInt se qualquer operando for BigInt
                 if (typeof valorEsquerdo === 'bigint' || typeof valorDireito === 'bigint') {
@@ -33969,6 +36114,12 @@ class InterpretadorBase {
                 return Number(valorEsquerdo) - Number(valorDireito);
             case delegua_1.default.ADICAO:
             case delegua_1.default.MAIS_IGUAL:
+                // Texto concatenado a objeto de classe: o objeto é convertido pelo
+                // `paraTexto()` da classe, se existir (issue #1509).
+                if ((typeof valorEsquerdo === 'string' && valorDireito instanceof estruturas_1.ObjetoDeleguaClasse) ||
+                    (valorEsquerdo instanceof estruturas_1.ObjetoDeleguaClasse && typeof valorDireito === 'string')) {
+                    return (0, encadear_1.encadear)(this.paraTextoComMetodoDeClasse(valorEsquerdo), (textoEsquerdo) => (0, encadear_1.encadear)(this.paraTextoComMetodoDeClasse(valorDireito), (textoDireito) => textoEsquerdo + textoDireito));
+                }
                 // Se ambos os operandos são vetores, concatená-los
                 if (Array.isArray(valorEsquerdo) && Array.isArray(valorDireito)) {
                     return valorEsquerdo.concat(valorDireito);
@@ -34145,12 +36296,47 @@ class InterpretadorBase {
      * @returns O resultado da chamada do método da primitiva.
      */
     async chamarMetodoPrimitiva(expressao, metodoPrimitivaChamado) {
+        const definicao = this.obterDefinicaoPrimitiva(metodoPrimitivaChamado);
+        if (definicao &&
+            !definicao.variadico &&
+            expressao.argumentos.length > definicao.argumentos.length) {
+            const quantidadeEsperada = definicao.argumentos.length;
+            return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.parentese, `O método '${metodoPrimitivaChamado.nomeMetodo}' aceita no máximo ` +
+                `${quantidadeEsperada} argumento(s), mas recebeu ${expressao.argumentos.length}.`, expressao.linha));
+        }
         const argumentosResolvidos = [];
         for (const argumento of expressao.argumentos) {
             const valorResolvido = await this.avaliar(argumento);
             argumentosResolvidos.push(this.resolverValor(valorResolvido));
         }
         return await metodoPrimitivaChamado.chamar(this, argumentosResolvidos);
+    }
+    /**
+     * Obtém a definição de um método de primitiva do núcleo (texto, vetor, número,
+     * dicionário ou tupla). A identificação é feita pela própria implementação,
+     * de modo que métodos de primitivas de dialetos, que não estão nessas tabelas,
+     * não são verificados.
+     * @param {MetodoPrimitiva} metodoPrimitiva O método da primitiva.
+     * @returns {PrimitivaInterface | undefined} A definição, se encontrada.
+     */
+    obterDefinicaoPrimitiva(metodoPrimitiva) {
+        const tabelas = [
+            primitivas_texto_1.default,
+            primitivas_vetor_1.default,
+            primitivas_numero_1.default,
+            primitivas_dicionario_1.default,
+            primitivas_tupla_1.default,
+        ];
+        for (const tabela of tabelas) {
+            if (!Object.prototype.hasOwnProperty.call(tabela, metodoPrimitiva.nomeMetodo)) {
+                continue;
+            }
+            const definicao = tabela[metodoPrimitiva.nomeMetodo];
+            if (definicao.implementacao === metodoPrimitiva.metodo) {
+                return definicao;
+            }
+        }
+        return undefined;
     }
     async resolverArgumentosChamada(expressao) {
         const argumentos = [];
@@ -34345,7 +36531,29 @@ class InterpretadorBase {
      * @param expressao A expressão.
      * @returns O valor atribuído.
      */
+    /**
+     * Atribuição composta em elemento de variável (`v[i] += x`), com o objeto e o
+     * índice avaliados uma única vez (issue #1501).
+     */
+    async atribuirCompostoEmElemento(expressao, alvo, operacao) {
+        const acesso = operacao.esquerda;
+        const objeto = await this.avaliar(acesso.entidadeChamada);
+        const indice = this.resolverValor(await this.avaliar(acesso.indice));
+        const valor = await this.operarCompostoSobreElemento(operacao, acesso, objeto, indice);
+        this.atribuirVariavel(alvo, valor, indice);
+        return valor;
+    }
     visitarExpressaoDeAtribuicao(expressao) {
+        // Atribuição composta em elemento (`v[p()] += 10`): o índice é avaliado
+        // uma única vez, para a leitura e para a escrita (issue #1501).
+        if (this.usaLeituraUnicaDeElemento() &&
+            expressao.simboloOperador &&
+            expressao.indice &&
+            expressao.alvo instanceof construtos_1.Variavel &&
+            expressao.valor instanceof construtos_1.Binario &&
+            expressao.valor.esquerda instanceof construtos_1.AcessoIndiceVariavel) {
+            return this.atribuirCompostoEmElemento(expressao, expressao.alvo, expressao.valor);
+        }
         return (0, encadear_1.encadear)(this.avaliar(expressao.valor), (valorBruto) => {
             let valor = valorBruto;
             if (valor && valor.hasOwnProperty('valorRetornado')) {
@@ -34369,17 +36577,18 @@ class InterpretadorBase {
                         };
                         if (expressao.simboloOperador) {
                             const valorAtual = this.resolverValor(this.pilhaEscoposExecucao.obterValorVariavel(alvoVariavel.simbolo));
-                            if (typeof valorAtual === 'string') {
+                            if (typeof valorAtual === 'string' || valorAtual instanceof estruturas_1.Caractere) {
                                 const continuarComValorDireito = (valorDireito) => {
                                     if (expressao.simboloOperador.tipo === delegua_1.default.MAIS_IGUAL) {
-                                        if (typeof valorDireito !== 'string') {
+                                        if (typeof valorDireito !== 'string' && !(valorDireito instanceof estruturas_1.Caractere)) {
                                             throw new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloOperador, `Operador '+=' não pode concatenar texto com ${typeof valorDireito}. Use conversão explícita.`, expressao.linha);
                                         }
                                     }
                                     else if ([delegua_1.default.MENOS_IGUAL,
                                         delegua_1.default.MULTIPLICACAO_IGUAL,
                                         delegua_1.default.DIVISAO_IGUAL,
-                                        delegua_1.default.MODULO_IGUAL]
+                                        delegua_1.default.MODULO_IGUAL,
+                                        delegua_1.default.EXPONENCIACAO_IGUAL]
                                         .includes(expressao.simboloOperador.tipo)) {
                                         throw new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloOperador, `Operador '${expressao.simboloOperador.lexema}' não pode ser aplicado a um texto.`, expressao.linha);
                                     }
@@ -34403,6 +36612,27 @@ class InterpretadorBase {
             return continuarComIndice(null);
         });
     }
+    /**
+     * Atribuição múltipla, como em `a, b = 10, 20`. É simultânea: todos os
+     * valores são avaliados antes de qualquer variável receber valor, então
+     * `a, b = b, a` troca os valores (issue #1508).
+     * @param {AtribuicaoMultipla} expressao A atribuição múltipla.
+     * @returns {Promise<unknown[]>} Os valores atribuídos.
+     */
+    async visitarExpressaoAtribuicaoMultipla(expressao) {
+        const valores = [];
+        for (const construtoValor of expressao.valores) {
+            let valor = await this.avaliar(construtoValor);
+            if (valor && valor.hasOwnProperty('valorRetornado')) {
+                valor = valor.valorRetornado;
+            }
+            valores.push(this.resolverValor(valor));
+        }
+        for (const [indice, alvo] of expressao.alvos.entries()) {
+            this.atribuirVariavel(alvo, valores[indice], null);
+        }
+        return valores;
+    }
     procurarVariavel(simbolo) {
         return this.pilhaEscoposExecucao.obterValorVariavel(simbolo);
     }
@@ -34415,13 +36645,17 @@ class InterpretadorBase {
     logicaContemOuEm(esquerda, direita, expressao) {
         const valorEsquerdoResolvido = this.resolverValor(esquerda);
         const valorDireitoResolvido = this.resolverValor(direita);
-        if (Array.isArray(valorDireitoResolvido) ||
-            typeof valorDireitoResolvido === primitivos_1.default.TEXTO) {
-            const avaliacao = valorDireitoResolvido.includes(valorEsquerdoResolvido);
+        if (Array.isArray(valorDireitoResolvido)) {
+            // Usa a igualdade de Delégua, para que `'a' em ["a"]` seja verdadeiro (issue #1537).
+            const avaliacao = valorDireitoResolvido.some((elemento) => this.eIgual(this.resolverValor(elemento), valorEsquerdoResolvido));
+            return expressao.negado ? !avaliacao : avaliacao;
+        }
+        if (typeof valorDireitoResolvido === primitivos_1.default.TEXTO) {
+            const avaliacao = valorDireitoResolvido.includes((0, estruturas_1.caractereParaTexto)(valorEsquerdoResolvido));
             return expressao.negado ? !avaliacao : avaliacao;
         }
         if (valorDireitoResolvido !== null && typeof valorDireitoResolvido === 'object') {
-            const avaliacao = valorEsquerdoResolvido in valorDireitoResolvido;
+            const avaliacao = (0, estruturas_1.caractereParaTexto)(valorEsquerdoResolvido) in valorDireitoResolvido;
             return expressao.negado ? !avaliacao : avaliacao;
         }
         throw new excecoes_1.ErroEmTempoDeExecucao(esquerda, `Tipo de chamada inválida com '${expressao.operador.tipo}'.`, expressao.linha);
@@ -34491,11 +36725,15 @@ class InterpretadorBase {
         });
     }
     async visitarDeclaracaoPara(declaracao) {
-        const declaracaoInicializador = Array.isArray(declaracao.inicializador)
-            ? declaracao.inicializador[0]
-            : declaracao.inicializador;
-        if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
-            await this.avaliar(declaracaoInicializador);
+        // Com declaração múltipla, como em `para (var i, j = 0, 10; ...)`,
+        // o inicializador é uma lista, e todas as declarações são executadas (issue #1508).
+        const declaracoesInicializador = Array.isArray(declaracao.inicializador)
+            ? declaracao.inicializador
+            : [declaracao.inicializador];
+        for (const declaracaoInicializador of declaracoesInicializador) {
+            if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
+                await this.avaliar(declaracaoInicializador);
+            }
         }
         let retornoExecucao = undefined;
         let iteracoes = 0;
@@ -34553,9 +36791,14 @@ class InterpretadorBase {
         const vetorResolvido = await this.avaliar(declaracao.vetorOuDicionario);
         let valorVetorResolvido = this.resolverValor(vetorResolvido);
         // Se até aqui vetor resolvido é um dicionário, converte dicionário
-        // para vetor de duplas com elementos envoltos em Literal, preservando tipo.
-        if (declaracao.vetorOuDicionario.tipo === 'dicionário') {
-            valorVetorResolvido = Object.entries(valorVetorResolvido).map((v) => new construtos_1.Dupla(new construtos_1.Literal(declaracao.hashArquivo, declaracao.linha, v[0], 'texto'), new construtos_1.Literal(declaracao.hashArquivo, declaracao.linha, v[1], (0, inferenciador_1.inferirTipoVariavel)(v[1]))));
+        // para vetor de pares. A verificação é feita pelo valor, e não pelo tipo
+        // inferido pelo avaliador sintático (issue #1511).
+        if ((0, pares_dicionario_1.ehDicionario)(valorVetorResolvido)) {
+            valorVetorResolvido = (0, pares_dicionario_1.paresDoDicionario)(valorVetorResolvido, declaracao.hashArquivo, declaracao.linha);
+        }
+        // Tuplas são percorridas elemento a elemento (issue #1510).
+        if ((0, tuplas_1.ehTupla)(valorVetorResolvido)) {
+            valorVetorResolvido = (0, tuplas_1.elementosDaTupla)(valorVetorResolvido);
         }
         if (!Array.isArray(valorVetorResolvido)) {
             return Promise.reject("Variável ou literal provida em instrução 'para cada' não é um vetor.");
@@ -34572,12 +36815,12 @@ class InterpretadorBase {
                     this.pilhaEscoposExecucao.definirVariavel(declaracao.variavelIteracao.simbolo.lexema, valorVetorResolvido[declaracao.posicaoAtual]);
                 }
                 if (declaracao.variavelIteracao instanceof construtos_1.Dupla) {
-                    const valorComoDupla = valorVetorResolvido[declaracao.posicaoAtual];
+                    const [valorPrimeiro, valorSegundo] = (0, pares_dicionario_1.elementosDoPar)(valorVetorResolvido[declaracao.posicaoAtual]);
                     // Os nomes das variáveis vêm diretamente dos Literais do AST (não precisam ser avaliados).
                     const nomePrimeiro = declaracao.variavelIteracao.primeiro.valor?.toString() ?? '';
                     const nomeSegundo = declaracao.variavelIteracao.segundo.valor?.toString() ?? '';
-                    this.pilhaEscoposExecucao.definirVariavel(nomePrimeiro, this.resolverValor(valorComoDupla.primeiro));
-                    this.pilhaEscoposExecucao.definirVariavel(nomeSegundo, this.resolverValor(valorComoDupla.segundo));
+                    this.pilhaEscoposExecucao.definirVariavel(nomePrimeiro, this.resolverValor(valorPrimeiro));
+                    this.pilhaEscoposExecucao.definirVariavel(nomeSegundo, this.resolverValor(valorSegundo));
                 }
                 retornoExecucao = await this.executar(declaracao.corpo);
                 if ((0, quebras_1.obterQuebra)(retornoExecucao) instanceof quebras_1.SustarQuebra) {
@@ -34660,8 +36903,11 @@ class InterpretadorBase {
             const caminhoPadrao = declaracao.caminhoPadrao;
             for (const caminho of caminhos) {
                 for (const condicao of caminho.condicoes) {
-                    const condicaoAvaliada = await this.avaliar(condicao);
-                    if (condicaoAvaliada === valorCondicaoEscolha) {
+                    // O valor de cada `caso` também é resolvido, para que variáveis
+                    // e constantes casem pelo valor (issue #1504).
+                    const condicaoAvaliada = this.resolverValor(await this.avaliar(condicao));
+                    // Um caractere casa com o texto de mesma letra (issue #1537).
+                    if ((0, estruturas_1.caractereParaTexto)(condicaoAvaliada) === (0, estruturas_1.caractereParaTexto)(valorCondicaoEscolha)) {
                         return await this.executarBloco(caminho.declaracoes);
                     }
                 }
@@ -34825,7 +37071,7 @@ class InterpretadorBase {
         return Promise.reject('Importação de arquivos não suportada por Interpretador Base.');
     }
     async avaliarArgumentosEscreva(argumentos) {
-        let formatoTexto = '';
+        const textos = [];
         for (const argumento of argumentos) {
             let resultadoAvaliacao = await this.avaliar(argumento);
             if (resultadoAvaliacao &&
@@ -34833,23 +37079,21 @@ class InterpretadorBase {
                 resultadoAvaliacao.hasOwnProperty('valorRetornado')) {
                 resultadoAvaliacao = resultadoAvaliacao.valorRetornado;
             }
-            let valor = this.resolverValor(resultadoAvaliacao);
-            if (valor instanceof estruturas_1.ObjetoDeleguaClasse) {
-                const metodoParaTexto = valor.classe.encontrarMetodo('paraTexto');
-                if (metodoParaTexto) {
-                    const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(valor);
-                    let retornoParaTexto = await funcaoBound.chamar(this, []);
-                    // No Interpretador Base, o retorno de `chamar` pode vir envelopado
-                    // como resultado parcial, contendo um `RetornoQuebra`.
-                    if (retornoParaTexto?.valorRetornado instanceof quebras_1.RetornoQuebra) {
-                        retornoParaTexto = retornoParaTexto.valorRetornado.valor;
-                    }
-                    valor = this.resolverValor(retornoParaTexto);
-                }
-            }
-            formatoTexto += `${this.paraTexto(valor)} `;
+            const valor = this.resolverValor(resultadoAvaliacao);
+            textos.push(await this.paraTextoComMetodoDeClasse(valor));
         }
-        return formatoTexto.trimEnd();
+        // Os argumentos são separados por um espaço. Espaços no fim do
+        // último argumento são preservados (issue #1509).
+        return textos.join(' ');
+    }
+    /**
+     * Converte um valor para texto. Para objetos de classes de Delégua, usa o
+     * método `paraTexto()` da classe, se existir.
+     * @param valor O valor já resolvido.
+     * @returns A representação do valor como texto.
+     */
+    async paraTextoComMetodoDeClasse(valor) {
+        return await (0, texto_objeto_1.paraTextoComMetodoDeClasse)(this, valor);
     }
     /**
      * Execução de uma escrita na saída padrão, sem quebras de linha.
@@ -34932,12 +37176,59 @@ class InterpretadorBase {
      */
     visitarDeclaracaoConst(declaracao) {
         return (0, encadear_1.encadear)(this.avaliacaoDeclaracaoVarOuConst(declaracao), (valorFinal) => {
+            this.verificarTipoCompostoDeclarado(declaracao.simbolo, declaracao.tipo, declaracao.tipoExplicito, valorFinal, 'Constante');
             this.pilhaEscoposExecucao.definirConstante(declaracao.simbolo.lexema, valorFinal, declaracao.tipo);
             return {
                 tipo: declaracao.tipo,
                 tipoExplicito: declaracao.tipoExplicito,
             };
         });
+    }
+    /**
+     * Verifica o valor inicial de uma variável ou constante declarada com tipo
+     * explícito: escalar (`inteiro`, `texto`, `lógico`, `caractere` etc., issue #1546),
+     * classe (issue #1505) ou composto (`inteiro[]`, `dicionario<texto, inteiro>`,
+     * issue #1507).
+     * @param {SimboloInterface} simbolo O símbolo da variável ou constante.
+     * @param {string} tipo O tipo declarado.
+     * @param {boolean} tipoExplicito Se o tipo foi declarado explicitamente.
+     * @param {unknown} valor O valor inicial.
+     * @param {string} descricao `Variável` ou `Constante`, para a mensagem de erro.
+     */
+    verificarTipoCompostoDeclarado(simbolo, tipo, tipoExplicito, valor, descricao) {
+        if (!tipoExplicito || tipo === 'qualquer') {
+            return;
+        }
+        if (!(0, conversao_tipos_1.ehTipoComposto)(tipo)) {
+            this.verificarTipoEscalarOuClasseDeclarado(simbolo, tipo, valor, descricao);
+            return;
+        }
+        const resolver = (valorOriginal) => this.resolverValor(valorOriginal);
+        if (!(0, conversao_tipos_1.valorCompativelComTipo)(tipo, valor, resolver)) {
+            // Aponta o elemento, a chave ou o valor incompatível (issue #1532).
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, (0, conversao_tipos_1.descreverIncompatibilidadeTipoComposto)(simbolo.lexema, tipo, valor, resolver) ??
+                `${descricao} '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${(0, conversao_tipos_1.descreverTipoValor)(valor, resolver)}'.`);
+        }
+    }
+    /**
+     * Verifica o valor inicial de uma variável ou constante cujo tipo anotado é
+     * escalar (`inteiro`, `número`, `real`, `longo`, `lógico`, `texto`, `caractere`)
+     * ou uma classe (aceitando instâncias da classe ou de suas subclasses, e `nulo`).
+     */
+    verificarTipoEscalarOuClasseDeclarado(simbolo, tipo, valor, descricao) {
+        const valorResolvido = this.resolverValor(valor);
+        const mensagemErro = (0, verificacao_tipo_explicito_1.descreverIncompatibilidadeTipoExplicito)(simbolo.lexema, tipo, valorResolvido, descricao, (nome) => {
+            try {
+                const elemento = this.pilhaEscoposExecucao.obterVariavelPorNome(nome);
+                return elemento?.valor instanceof estruturas_1.DescritorTipoClasse ? elemento.valor : undefined;
+            }
+            catch (_erro) {
+                return undefined;
+            }
+        }, true);
+        if (mensagemErro !== undefined) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, mensagemErro);
+        }
     }
     /**
      * Executa expressão de definição de múltiplas constantes.
@@ -34968,17 +37259,74 @@ class InterpretadorBase {
     async visitarExpressaoFuncaoConstruto(funcaoConstruto) {
         return new estruturas_1.DeleguaFuncao(null, funcaoConstruto).capturarEscopo(this.pilhaEscoposExecucao);
     }
-    async visitarExpressaoAtribuicaoPorIndice(expressao) {
-        const promises = await Promise.all([
+    /**
+     * Em uma atribuição por índice (`v[0] = x`, `d["a"] = x`) a uma variável
+     * declarada com tipo composto (`inteiro[]`, `dicionario<texto, inteiro>`),
+     * verifica o tipo do elemento atribuído e, em dicionários, o da chave (issue #1507).
+     * @returns {ErroEmTempoDeExecucao | undefined} O erro, se a atribuição é inválida.
+     */
+    verificarElementoAtribuidoPorIndice(expressao, objeto, indice, valor) {
+        if (!(expressao.objeto instanceof construtos_1.Variavel)) {
+            return undefined;
+        }
+        const variavelAlvo = objeto;
+        if (!variavelAlvo?.tipoExplicito || !(0, conversao_tipos_1.ehTipoComposto)(variavelAlvo.tipo)) {
+            return undefined;
+        }
+        const mensagemErro = (0, conversao_tipos_1.verificarElementoTipoComposto)(expressao.objeto.simbolo.lexema, variavelAlvo.tipo, this.resolverValor(indice), valor, (valorOriginal) => this.resolverValor(valorOriginal));
+        if (mensagemErro === undefined) {
+            return undefined;
+        }
+        return new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.simbolo, mensagemErro, expressao.linha);
+    }
+    /**
+     * Avalia o objeto, o índice e o valor de uma atribuição por índice. Em
+     * atribuições compostas (`d["a"][0] += 1`), o objeto e o índice são avaliados
+     * uma única vez, e o valor é a operação sobre o elemento atual (issue #1501).
+     * @param {AtribuicaoPorIndice} expressao A atribuição.
+     * @returns O objeto, o índice e o valor.
+     */
+    async avaliarPartesAtribuicaoPorIndice(expressao) {
+        if (expressao.simboloOperador &&
+            expressao.valor instanceof construtos_1.Binario &&
+            expressao.valor.esquerda instanceof construtos_1.AcessoIndiceVariavel) {
+            const objeto = await this.avaliar(expressao.objeto);
+            const indice = await this.avaliar(expressao.indice);
+            const valor = await this.operarCompostoSobreElemento(expressao.valor, expressao.valor.esquerda, objeto, this.resolverValor(indice));
+            return [objeto, indice, valor];
+        }
+        return await Promise.all([
             this.avaliar(expressao.objeto),
             this.avaliar(expressao.indice),
             this.avaliar(expressao.valor),
         ]);
+    }
+    /**
+     * Calcula o novo valor de um elemento em atribuição composta (`v[i] += x`):
+     * lê o elemento atual pelo objeto e pelo índice já avaliados, avalia o lado
+     * direito e aplica o operador (issue #1501).
+     * @param {Binario} operacao A operação, cujo lado esquerdo é o elemento.
+     * @param {AcessoIndiceVariavel} acesso O acesso ao elemento, para posições de erro.
+     * @param {unknown} objeto O objeto, já avaliado.
+     * @param {unknown} indice O índice, já resolvido.
+     * @returns O novo valor do elemento, resolvido.
+     */
+    async operarCompostoSobreElemento(operacao, acesso, objeto, indice) {
+        const atual = await this.lerElementoPorIndice(objeto, indice, acesso);
+        const direita = await this.avaliar(operacao.direita);
+        return this.resolverValor(await this.operarBinario(operacao, atual, direita));
+    }
+    async visitarExpressaoAtribuicaoPorIndice(expressao) {
+        const promises = await this.avaliarPartesAtribuicaoPorIndice(expressao);
         let objeto = promises[0];
         let indice = promises[1];
         const valor = promises[2];
         if (objeto.tipo === delegua_2.default.TUPLA) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.simbolo.lexema, 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.', expressao.linha));
+        }
+        const erroTipoComposto = this.verificarElementoAtribuidoPorIndice(expressao, objeto, indice, valor);
+        if (erroTipoComposto !== undefined) {
+            return Promise.reject(erroTipoComposto);
         }
         objeto = this.resolverValor(objeto);
         indice = this.resolverValor(indice);
@@ -35003,16 +37351,28 @@ class InterpretadorBase {
         else {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.nome, 'Somente listas, dicionários, classes e objetos podem ser mudados por índice.', expressao.linha));
         }
+        // Atribuição por índice usada como valor devolve o valor atribuído (issue #1500).
+        return this.resolverValor(valor);
     }
     async visitarExpressaoAcessoIndiceVariavel(expressao) {
         const promises = await Promise.all([
             this.avaliar(expressao.entidadeChamada),
             this.avaliar(expressao.indice),
         ]);
-        const variavelObjeto = promises[0];
-        const indice = promises[1];
-        const objeto = this.resolverValor(variavelObjeto);
-        let valorIndice = this.resolverValor(indice);
+        return this.lerElementoPorIndice(promises[0], promises[1], expressao);
+    }
+    /**
+     * Lê o elemento de um objeto já avaliado (vetor, dicionário, tupla, texto etc.)
+     * pelo índice já avaliado. Separado da visita para que atribuições compostas e
+     * incrementos avaliem o alvo e o índice uma única vez (issue #1501).
+     * @param {unknown} objetoAvaliado O objeto, já avaliado.
+     * @param {unknown} indiceAvaliado O índice, já avaliado.
+     * @param {AcessoIndiceVariavel} expressao O acesso, para posições de erro.
+     * @returns O elemento.
+     */
+    async lerElementoPorIndice(objetoAvaliado, indiceAvaliado, expressao) {
+        const objeto = this.resolverValor(objetoAvaliado);
+        let valorIndice = this.resolverValor(indiceAvaliado);
         if (Array.isArray(objeto)) {
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Somente inteiros podem ser usados para indexar um vetor.', expressao.linha));
@@ -35027,17 +37387,20 @@ class InterpretadorBase {
             }
             return objeto[valorIndice];
         }
-        if (objeto instanceof construtos_1.TuplaN || objeto.constructor === construtos_1.TuplaN) {
+        // Qualquer tupla pode ser indexada: as de tamanho fixo (`Dupla`, `Trio` etc.,
+        // criadas pela sintaxe `[(...)]` e por `paraTupla()`) e `TuplaN` (issue #1510).
+        if ((0, tuplas_1.ehTupla)(objeto)) {
+            const construtos = (0, tuplas_1.construtosDaTupla)(objeto);
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Somente inteiros podem ser usados para indexar uma tupla.', expressao.linha));
             }
-            if (valorIndice < 0 && objeto.elementos.length !== 0) {
-                valorIndice += objeto.elementos.length;
+            if (valorIndice < 0 && construtos.length !== 0) {
+                valorIndice += construtos.length;
             }
-            if (valorIndice >= objeto.elementos.length || valorIndice < 0) {
+            if (valorIndice >= construtos.length || valorIndice < 0) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Índice da tupla fora de intervalo.', expressao.linha));
             }
-            const elemento = objeto.elementos[valorIndice];
+            const elemento = construtos[valorIndice];
             if (elemento instanceof construtos_1.Literal) {
                 return elemento.valor;
             }
@@ -35407,6 +37770,7 @@ class InterpretadorBase {
             if (tipoResolvido.startsWith('função<') && tipoResolvido.endsWith('>')) {
                 tipoResolvido = tipoResolvido.slice('função<'.length, -1);
             }
+            this.verificarTipoCompostoDeclarado(declaracao.simbolo, declaracao.tipo, declaracao.tipoExplicito, valorFinal, 'Variável');
             if (!declaracao.tipoExplicito && tipoResolvido === delegua_2.default.QUALQUER && valorFinal instanceof Array) {
                 tipoResolvido = (0, inferenciador_1.inferirTipoVariavel)(valorFinal);
             }
@@ -35767,6 +38131,8 @@ class InterpretadorBase {
         this.emDeclaracaoTente = false;
         this.linhaDeclaracaoAtual = -1;
         this.hashArquivoDeclaracaoAtual = -1;
+        // Classes podem ser declaradas antes das classes das quais herdam (issue #1512).
+        declaracoes = (0, reordenar_classes_1.reordenarClassesPorHeranca)(declaracoes);
         const escopoExecucao = {
             declaracoes: declaracoes,
             declaracaoAtual: 0,
@@ -35816,13 +38182,18 @@ InterpretadorBase.grafiasNomesTipos = {
     número: 'numero',
 };
 
-},{"../avaliador-sintatico":63,"../bibliotecas/primitivas-dicionario":72,"../bibliotecas/primitivas-vetor":76,"../construtos":109,"../excecoes":183,"../inferenciador":193,"../lexador":288,"../quebras":297,"../tipos-de-dados/delegua":298,"../tipos-de-dados/primitivos":300,"../tipos-de-simbolos/delegua":303,"./aritmetica":247,"./encadear":249,"./espaco-memoria":250,"./estruturas":259,"./estruturas/metodo-primitiva":261,"./pilha-escopos-execucao":272,"browser-process-hrtime":509}],270:[function(require,module,exports){
+},{"../avaliador-sintatico":77,"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-tupla":89,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../excecoes":198,"../inferenciador":208,"../lexador":312,"../lexador/simbolo":320,"../quebras":321,"../tipos-de-dados/delegua":322,"../tipos-de-dados/primitivos":324,"../tipos-de-simbolos/delegua":327,"./aritmetica":262,"./conversao-tipos":265,"./encadear":266,"./espaco-memoria":267,"./estruturas":277,"./estruturas/metodo-primitiva":279,"./pares-dicionario":291,"./pilha-escopos-execucao":292,"./reordenar-classes":293,"./texto-objeto":294,"./tuplas":295,"./verificacao-tipo-explicito":296,"browser-process-hrtime":533}],289:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Interpretador = void 0;
+const indices_vetor_1 = require("./indices-vetor");
+const conversao_tipos_1 = require("./conversao-tipos");
+const tuplas_1 = require("./tuplas");
+const pares_dicionario_1 = require("./pares-dicionario");
+const conversao_tipos_2 = require("./conversao-tipos");
 const construtos_1 = require("../construtos");
 const estruturas_1 = require("./estruturas");
 const interpretador_base_1 = require("./interpretador-base");
@@ -35852,6 +38223,12 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         super(diretorioBase, performance, funcaoDeRetorno, funcaoDeRetornoMesmaLinha);
         this.acumularRetornos = false;
         this.registroTestes = new registro_testes_1.RegistroTestes();
+        /**
+         * Aspas usadas na escrita de textos dentro de vetores. Delégua usa aspas
+         * duplas, como em tuplas e dicionários (issue #1533). Dialetos que seguem
+         * a escrita do Python (Pituguês) usam aspas simples.
+         */
+        this.delimitadorTextoEmVetor = '"';
         this.montao = new montao_1.Montao();
         this.pontoInicializacaoBibliotecasGlobais();
     }
@@ -35864,20 +38241,37 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
     }
     atribuirVariavel(alvoVariavel, valorResolvido, indice) {
         const variavelResolvida = this.pilhaEscoposExecucao.obterValorVariavel(alvoVariavel.simbolo);
-        if (variavelResolvida.valor instanceof estruturas_1.ReferenciaMontao) {
-            const referenciaMontao = this.montao.obterReferencia(this.hashArquivoDeclaracaoAtual, this.linhaDeclaracaoAtual, variavelResolvida.valor.endereco);
-            referenciaMontao[indice] = valorResolvido;
+        // Sem índice, a variável recebe um novo valor por inteiro.
+        if (indice === null || indice === undefined) {
+            super.atribuirVariavel(alvoVariavel, valorResolvido, indice);
+            return;
+        }
+        const ehReferenciaMontao = variavelResolvida.valor instanceof estruturas_1.ReferenciaMontao;
+        const conteiner = ehReferenciaMontao
+            ? this.montao.obterReferencia(this.hashArquivoDeclaracaoAtual, this.linhaDeclaracaoAtual, variavelResolvida.valor.endereco)
+            : variavelResolvida.valor;
+        // Vetores: mesmas regras da leitura, inclusive índices negativos em
+        // atribuições compostas como `v[-1] += 5` (issue #1502).
+        let indiceEscrita = indice;
+        if (Array.isArray(conteiner)) {
+            const indiceResolvido = (0, indices_vetor_1.resolverIndiceEscritaVetor)(conteiner.length, indice);
+            if (typeof indiceResolvido === 'string') {
+                throw new excecoes_1.ErroEmTempoDeExecucao(alvoVariavel.simbolo, indiceResolvido, alvoVariavel.linha);
+            }
+            indiceEscrita = indiceResolvido;
+        }
+        if (ehReferenciaMontao) {
+            conteiner[indiceEscrita] = valorResolvido;
         }
         else {
-            // Se não for montão, usa o comportamento padrão da Pilha
-            super.atribuirVariavel(alvoVariavel, valorResolvido, indice);
+            super.atribuirVariavel(alvoVariavel, valorResolvido, indiceEscrita);
         }
     }
     async avaliarArgumentosEscreva(argumentos) {
         if (this.constructor !== Interpretador) {
             return await super.avaliarArgumentosEscreva(argumentos);
         }
-        let formatoTexto = '';
+        const textos = [];
         for (const argumento of argumentos) {
             let resultadoAvaliacao = await this.avaliar(argumento);
             if (resultadoAvaliacao &&
@@ -35886,13 +38280,17 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                 resultadoAvaliacao = resultadoAvaliacao.valorRetornado;
             }
             if (argumento instanceof construtos_1.Atribuir || argumento instanceof construtos_1.AtribuicaoPorIndice) {
-                formatoTexto += `${argumento.paraTexto()} `;
+                textos.push(argumento.paraTexto());
                 continue;
             }
+            // Objetos de classes são escritos pelo `paraTexto()` da classe, se
+            // existir (issue #1509).
             const valor = this.resolverValor(resultadoAvaliacao);
-            formatoTexto += `${this.paraTexto(valor)} `;
+            textos.push(await this.paraTextoComMetodoDeClasse(valor));
         }
-        return formatoTexto.replace(/\s+$/, '');
+        // Os argumentos são separados por um espaço. Espaços no fim do
+        // último argumento são preservados (issue #1509).
+        return textos.join(' ');
     }
     resolverReferenciaMontao(referenciaMontao) {
         const valorMontao = this.montao.obterReferencia(this.hashArquivoDeclaracaoAtual, this.linhaDeclaracaoAtual, referenciaMontao.endereco);
@@ -35927,8 +38325,42 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         }
         return objeto;
     }
-    serializarSemEspacos(objeto) {
-        return JSON.stringify(objeto).replace(/,\s+/g, ',').replace(/:\s+/g, ':');
+    serializarSemEspacos(objeto, visitados = new Set()) {
+        return this.serializarComTuplas(objeto, visitados, (texto) => texto.replace(/,\s+/g, ',').replace(/:\s+/g, ':'));
+    }
+    /**
+     * Escreve uma tupla, qualquer que seja sua espécie (`TuplaN`, `Dupla`,
+     * `Trio` etc.). Textos são escritos entre aspas, como em `("a", 1)` (issue #1509).
+     * @param {Tupla} tupla A tupla.
+     * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
+     * @returns {string} A tupla como texto.
+     */
+    paraTextoTupla(tupla, visitados) {
+        const elementosTexto = (0, tuplas_1.elementosDaTupla)(tupla).map((elemento) => typeof elemento === 'string'
+            ? `"${elemento}"`
+            : elemento instanceof estruturas_1.Caractere
+                ? `'${elemento.conteudo}'`
+                : this.paraTexto(elemento, visitados));
+        return `(${elementosTexto.join(', ')})`;
+    }
+    /**
+     * Serializa um objeto como JSON, mas com tuplas em sua forma de escrita,
+     * `(1, 2)`, e não com sua estrutura interna (issue #1509).
+     * @param {unknown} objeto O objeto.
+     * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
+     * @param {(texto: string) => string} ajustarJson Ajuste opcional do JSON, antes de as tuplas serem inseridas.
+     * @returns {string} O objeto como texto.
+     */
+    serializarComTuplas(objeto, visitados, ajustarJson = (texto) => texto) {
+        const tuplas = [];
+        const json = JSON.stringify(objeto, (_chave, valor) => {
+            if ((0, tuplas_1.ehTupla)(valor)) {
+                tuplas.push(this.paraTextoTupla(valor, visitados));
+                return `\u0000tupla${tuplas.length - 1}\u0000`;
+            }
+            return valor;
+        });
+        return ajustarJson(json).replace(/"\\u0000tupla(\d+)\\u0000"/g, (_trecho, indice) => tuplas[Number(indice)]);
     }
     paraTexto(objeto, visitados = new Set()) {
         if (objeto === null || objeto === undefined)
@@ -35941,8 +38373,12 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         }
         if (objeto.valor instanceof estruturas_1.ObjetoPadrao)
             return objeto.valor.paraTexto();
-        if (objeto instanceof construtos_1.Literal || objeto instanceof construtos_1.Tupla)
+        if (objeto instanceof construtos_1.Literal)
             return objeto.paraTextoSaida();
+        if (objeto instanceof construtos_1.Tupla)
+            return this.paraTextoTupla(objeto, visitados);
+        if (objeto instanceof estruturas_1.Caractere)
+            return objeto.conteudo;
         if (objeto instanceof estruturas_1.ObjetoDeleguaClasse ||
             objeto instanceof estruturas_1.DeleguaFuncao ||
             objeto instanceof estruturas_1.DescritorTipoClasse)
@@ -35982,7 +38418,12 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                     elemento = this.resolverValor(elemento);
                 }
                 if (elemento instanceof construtos_1.Tupla) {
-                    retornoVetor += elemento.paraTextoSaida() + ', ';
+                    retornoVetor += this.paraTextoTupla(elemento, visitados) + ', ';
+                    continue;
+                }
+                // Caracteres dentro de estruturas são escritos entre aspas simples (issue #1537).
+                if (elemento instanceof estruturas_1.Caractere) {
+                    retornoVetor += `'${elemento.conteudo}', `;
                     continue;
                 }
                 // Se o elemento é um array (incluindo arrays resolvidos de referências),
@@ -35991,13 +38432,22 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                     retornoVetor += this.paraTexto(elemento, visitados) + ', ';
                     continue;
                 }
+                if (elemento instanceof estruturas_1.ObjetoDeleguaClasse ||
+                    elemento instanceof estruturas_1.DeleguaFuncao ||
+                    elemento instanceof estruturas_1.DescritorTipoClasse ||
+                    elemento instanceof estruturas_1.MetodoPrimitiva ||
+                    elemento instanceof estruturas_1.FuncaoPadrao ||
+                    elemento instanceof estruturas_1.ObjetoPadrao) {
+                    retornoVetor += `${elemento.paraTexto()}, `;
+                    continue;
+                }
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${this.serializarSemEspacos(elemento)}, `;
+                    retornoVetor += `${this.serializarSemEspacos(elemento, visitados)}, `;
                     continue;
                 }
                 retornoVetor +=
                     typeof elemento === 'string'
-                        ? `'${elemento}', `
+                        ? `${this.delimitadorTextoEmVetor}${elemento}${this.delimitadorTextoEmVetor}, `
                         : `${this.paraTexto(elemento, visitados)}, `;
             }
             if (retornoVetor.length > 1) {
@@ -36020,7 +38470,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                 }
                 objetoEscrita[propriedade] = valor;
             }
-            return JSON.stringify(objetoEscrita);
+            return this.serializarComTuplas(objetoEscrita, visitados);
         }
         switch (objeto.constructor) {
             case Object:
@@ -36276,9 +38726,9 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         return this.logicaComumExecucaoFazer(declaracao, false);
     }
     logicaComumExecucaoPara(para, acumularRetornos) {
-        const declaracaoInicializador = Array.isArray(para.inicializador)
-            ? para.inicializador[0]
-            : para.inicializador;
+        // Com declaração múltipla, como em `para (var i, j = 0, 10; ...)`,
+        // o inicializador é uma lista, e todas as declarações são executadas (issue #1508).
+        const declaracoesInicializador = (Array.isArray(para.inicializador) ? para.inicializador : [para.inicializador]).filter((declaracao) => declaracao !== null && declaracao !== undefined);
         const retornos = [];
         let retornoExecucao = undefined;
         let iteracoes = 0;
@@ -36326,8 +38776,14 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             }
             return continuarAposCondicao();
         };
-        if (declaracaoInicializador !== null && declaracaoInicializador !== undefined) {
-            return (0, encadear_1.encadear)(this.avaliar(declaracaoInicializador), () => proximaIteracao());
+        const avaliarInicializadores = (indice) => {
+            if (indice >= declaracoesInicializador.length) {
+                return proximaIteracao();
+            }
+            return (0, encadear_1.encadear)(this.avaliar(declaracoesInicializador[indice]), () => avaliarInicializadores(indice + 1));
+        };
+        if (declaracoesInicializador.length > 0) {
+            return avaliarInicializadores(0);
         }
         return proximaIteracao();
     }
@@ -36344,11 +38800,12 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         else if (variavelIteracao instanceof construtos_1.Dupla) {
             const nomePrimeiro = variavelIteracao.primeiro?.valor?.toString?.() ?? variavelIteracao.primeiro?.lexema;
             const nomeSegundo = variavelIteracao.segundo?.valor?.toString?.() ?? variavelIteracao.segundo?.lexema;
+            const [valorPrimeiro, valorSegundo] = (0, pares_dicionario_1.elementosDoPar)(valorElemento);
             if (nomePrimeiro) {
-                this.pilhaEscoposExecucao.definirVariavel(nomePrimeiro, valorElemento.primeiro?.valor ?? valorElemento.primeiro, 'qualquer');
+                this.pilhaEscoposExecucao.definirVariavel(nomePrimeiro, valorPrimeiro, 'qualquer');
             }
             if (nomeSegundo) {
-                this.pilhaEscoposExecucao.definirVariavel(nomeSegundo, valorElemento.segundo?.valor ?? valorElemento.segundo, 'qualquer');
+                this.pilhaEscoposExecucao.definirVariavel(nomeSegundo, valorSegundo, 'qualquer');
             }
         }
     }
@@ -36366,13 +38823,22 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         const vetorOuDicionarioResolvido = await this.avaliar(paraCada.vetorOuDicionario);
         let valorVetorOuDicionarioResolvido = this.resolverValor(vetorOuDicionarioResolvido);
         // Se até aqui vetor resolvido é um dicionário, converte dicionário
-        // para vetor de duplas.
-        if (paraCada.vetorOuDicionario.tipo === 'dicionário') {
-            valorVetorOuDicionarioResolvido = Object.entries(valorVetorOuDicionarioResolvido).map((v) => new construtos_1.Dupla(new construtos_1.Literal(paraCada.hashArquivo, paraCada.linha, v[0], 'texto'), new construtos_1.Literal(paraCada.hashArquivo, paraCada.linha, v[1], (0, inferenciador_1.inferirTipoVariavel)(v[1]))));
+        // para vetor de pares. A verificação é feita pelo valor, e não pelo tipo
+        // inferido pelo avaliador sintático, para que dicionários vindos de
+        // funções ou de propriedades também funcionem (issue #1511).
+        if ((0, pares_dicionario_1.ehDicionario)(valorVetorOuDicionarioResolvido)) {
+            valorVetorOuDicionarioResolvido = (0, pares_dicionario_1.paresDoDicionario)(valorVetorOuDicionarioResolvido, paraCada.hashArquivo, paraCada.linha);
+        }
+        // Tuplas são percorridas elemento a elemento (issue #1510).
+        if ((0, tuplas_1.ehTupla)(valorVetorOuDicionarioResolvido)) {
+            valorVetorOuDicionarioResolvido = (0, tuplas_1.elementosDaTupla)(valorVetorOuDicionarioResolvido);
         }
         if (paraCada.vetorOuDicionario.tipo === 'texto' ||
             typeof valorVetorOuDicionarioResolvido === 'string') {
-            valorVetorOuDicionarioResolvido = valorVetorOuDicionarioResolvido.split('');
+            // Cada elemento de um texto é um caractere (issue #1537).
+            valorVetorOuDicionarioResolvido = valorVetorOuDicionarioResolvido
+                .split('')
+                .map((letra) => new estruturas_1.Caractere(letra));
         }
         if (!Array.isArray(valorVetorOuDicionarioResolvido)) {
             return Promise.reject("Variável ou literal provida em instrução 'para cada' não é um vetor.");
@@ -36443,10 +38909,17 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             this.avaliar(expressao.entidadeChamada),
             this.avaliar(expressao.indice),
         ]);
-        const variavelObjeto = promises[0];
-        const indice = promises[1];
-        const objeto = this.resolverValor(variavelObjeto);
-        let valorIndice = this.resolverValor(indice);
+        return this.lerElementoPorIndice(promises[0], promises[1], expressao);
+    }
+    usaLeituraUnicaDeElemento() {
+        // Dialetos que estendem este interpretador e têm a própria leitura por
+        // índice mantêm a avaliação anterior (issue #1501).
+        return (this.visitarExpressaoAcessoIndiceVariavel ===
+            Interpretador.prototype.visitarExpressaoAcessoIndiceVariavel);
+    }
+    async lerElementoPorIndice(objetoAvaliado, indiceAvaliado, expressao) {
+        const objeto = this.resolverValor(objetoAvaliado);
+        let valorIndice = this.resolverValor(indiceAvaliado);
         if (Array.isArray(objeto)) {
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Somente inteiros podem ser usados para indexar um vetor.', expressao.linha));
@@ -36459,17 +38932,20 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             }
             return objeto[valorIndice];
         }
-        if (objeto instanceof construtos_1.TuplaN || objeto.constructor === construtos_1.TuplaN) {
+        // Qualquer tupla pode ser indexada: as de tamanho fixo (`Dupla`, `Trio` etc.,
+        // criadas pela sintaxe `[(...)]` e por `paraTupla()`) e `TuplaN` (issue #1510).
+        if ((0, tuplas_1.ehTupla)(objeto)) {
+            const construtos = (0, tuplas_1.construtosDaTupla)(objeto);
             if (!Number.isInteger(valorIndice)) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Somente inteiros podem ser usados para indexar uma tupla.', expressao.linha));
             }
-            if (valorIndice < 0 && objeto.elementos.length !== 0) {
-                valorIndice += objeto.elementos.length;
+            if (valorIndice < 0 && construtos.length !== 0) {
+                valorIndice += construtos.length;
             }
-            if (valorIndice >= objeto.elementos.length || valorIndice < 0) {
+            if (valorIndice >= construtos.length || valorIndice < 0) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Índice da tupla fora de intervalo.', expressao.linha));
             }
-            const elemento = objeto.elementos[valorIndice];
+            const elemento = construtos[valorIndice];
             if (elemento instanceof construtos_1.Literal) {
                 return elemento.valor;
             }
@@ -36478,12 +38954,19 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (objeto instanceof construtos_1.Vetor) {
             return objeto.valores[valorIndice];
         }
-        if (objeto.constructor === Object ||
-            objeto instanceof estruturas_1.ObjetoDeleguaClasse ||
+        // Dicionário: chave ausente resulta em nulo (e não em `undefined`), e
+        // somente as chaves do próprio dicionário são consideradas (issue #1511).
+        if ((0, pares_dicionario_1.ehDicionario)(objeto)) {
+            return Object.prototype.hasOwnProperty.call(objeto, valorIndice)
+                ? objeto[valorIndice]
+                : null;
+        }
+        if (objeto instanceof estruturas_1.ObjetoDeleguaClasse ||
             objeto instanceof estruturas_1.DeleguaFuncao ||
             objeto instanceof estruturas_1.DescritorTipoClasse ||
             objeto instanceof estruturas_1.DeleguaModulo) {
-            return objeto[valorIndice];
+            const valor = objeto[valorIndice];
+            return valor === undefined ? null : valor;
         }
         if (typeof objeto === primitivos_1.default.TEXTO) {
             if (!Number.isInteger(valorIndice)) {
@@ -36495,7 +38978,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             if (valorIndice >= objeto.length || valorIndice < 0) {
                 return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.simboloFechamento, 'Índice fora do tamanho.', expressao.linha));
             }
-            return objeto.charAt(valorIndice);
+            // O elemento de um texto é um caractere (issue #1537).
+            return new estruturas_1.Caractere(objeto.charAt(valorIndice));
         }
         return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao({
             hashArquivo: this.hashArquivoDeclaracaoAtual,
@@ -36563,7 +39047,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         const membrosEstaticos = {};
         for (const prop of declaracao.propriedades) {
             if (prop.estatico || declaracao.classeEstatica) {
-                membrosEstaticos[prop.nome.lexema] = undefined;
+                // Propriedade estática sem valor começa com o valor padrão do tipo (issue #1512).
+                membrosEstaticos[prop.nome.lexema] = (0, conversao_tipos_2.valorPadraoParaTipo)(prop.tipo);
             }
             if (prop.acesso && prop.acesso !== 'publico') {
                 acessoPropriedades[prop.nome.lexema] = prop.acesso;
@@ -36680,7 +39165,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (variavelObjeto && variavelObjeto.constructor === quebras_1.RetornoQuebra) {
             variavelObjeto = variavelObjeto.valor;
         }
-        const objeto = this.resolverValor(variavelObjeto);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = (0, estruturas_1.caractereParaTexto)(this.resolverValor(variavelObjeto));
         if (objeto === null || objeto === undefined) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(undefined, `Não é possível acessar a propriedade '${expressao.nomeMetodo}' de um valor nulo.`, expressao.linha));
         }
@@ -36697,6 +39183,10 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             }
         }
         if (objeto instanceof construtos_1.TuplaN || objeto.constructor === construtos_1.TuplaN || objeto instanceof construtos_1.Tupla) {
+            const posicaoNomeada = (0, tuplas_1.posicaoElementoNomeadoTupla)(expressao.nomeMetodo);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.nomeMetodo, expressao.linha);
+            }
             const metodoDePrimitivaTupla = primitivas_tupla_1.default[expressao.nomeMetodo];
             if (metodoDePrimitivaTupla) {
                 return new estruturas_1.MetodoPrimitiva(nomeObjeto, objeto, metodoDePrimitivaTupla.implementacao, expressao.nomeMetodo, 'tupla');
@@ -36733,7 +39223,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (objeto instanceof estruturas_1.DeleguaModulo) {
             return expressao.nomeMetodo in objeto.componentes ? objeto.componentes[expressao.nomeMetodo] : null;
         }
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === delegua_1.default.QUALQUER) {
@@ -36837,7 +39327,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             const retornoQuebra = variavelObjeto;
             variavelObjeto = retornoQuebra.valor;
         }
-        const objeto = this.resolverValor(variavelObjeto, true);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = (0, estruturas_1.caractereParaTexto)(this.resolverValor(variavelObjeto, true));
         if (objeto === null || objeto === undefined) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(undefined, `Não é possível acessar a propriedade '${expressao.simbolo.lexema}' de um valor nulo.`, expressao.linha));
         }
@@ -36896,6 +39387,10 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             }
         }
         if (objeto instanceof construtos_1.TuplaN || objeto.constructor === construtos_1.TuplaN || objeto instanceof construtos_1.Tupla) {
+            const posicaoNomeada = (0, tuplas_1.posicaoElementoNomeadoTupla)(expressao.simbolo.lexema);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.simbolo.lexema, expressao.linha);
+            }
             const metodoDePrimitivaTupla = primitivas_tupla_1.default[expressao.simbolo.lexema];
             if (metodoDePrimitivaTupla) {
                 return new estruturas_1.MetodoPrimitiva(nomeObjeto, objeto, metodoDePrimitivaTupla.implementacao, expressao.simbolo.lexema, 'tupla');
@@ -36927,7 +39422,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (objeto instanceof estruturas_1.DeleguaModulo) {
             return expressao.simbolo.lexema in objeto.componentes ? objeto.componentes[expressao.simbolo.lexema] : null;
         }
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === delegua_1.default.QUALQUER) {
@@ -37018,6 +39513,22 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             return funcaoExtObjeto.funcaoPorExtensao(objeto);
         return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(undefined, `Método ou propriedade para objeto ou primitiva não encontrado: ${expressao.simbolo.lexema}.`, expressao.linha));
     }
+    /**
+     * Obtém o elemento de uma tupla pelo nome (`primeiro`, `segundo` etc.), o mesmo
+     * que o acesso por índice (issue #1531).
+     * @param {Tupla} tupla A tupla.
+     * @param {number} posicao A posição correspondente ao nome.
+     * @param {string} nome O nome acessado, para a mensagem de erro.
+     * @param {number} linha A linha, para a mensagem de erro.
+     * @returns {unknown} O elemento.
+     */
+    elementoNomeadoDaTupla(tupla, posicao, nome, linha) {
+        const elementos = (0, tuplas_1.elementosDaTupla)(tupla);
+        if (posicao >= elementos.length) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(undefined, `A tupla possui ${elementos.length} elementos e não tem o elemento '${nome}'.`, linha);
+        }
+        return elementos[posicao];
+    }
     async visitarExpressaoAcessoPropriedade(expressao) {
         const nomeObjeto = this.resolverNomeObjectoAcessado(expressao.objeto);
         let variavelObjeto = await this.avaliar(expressao.objeto);
@@ -37028,7 +39539,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (variavelObjeto && variavelObjeto.constructor === quebras_1.RetornoQuebra) {
             variavelObjeto = variavelObjeto.valor;
         }
-        const objeto = this.resolverValor(variavelObjeto);
+        // Métodos de um caractere são os de texto (issue #1537).
+        const objeto = (0, estruturas_1.caractereParaTexto)(this.resolverValor(variavelObjeto));
         if (objeto === null || objeto === undefined) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(undefined, `Não é possível acessar a propriedade '${expressao.nomePropriedade}' de um valor nulo.`, expressao.linha));
         }
@@ -37037,6 +39549,10 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             return objeto.obterMetodo(expressao.nomePropriedade) || null;
         }
         if (objeto instanceof construtos_1.TuplaN || objeto.constructor === construtos_1.TuplaN || objeto instanceof construtos_1.Tupla) {
+            const posicaoNomeada = (0, tuplas_1.posicaoElementoNomeadoTupla)(expressao.nomePropriedade);
+            if (posicaoNomeada >= 0) {
+                return this.elementoNomeadoDaTupla(objeto, posicaoNomeada, expressao.nomePropriedade, expressao.linha);
+            }
             const metodoPrimitivaTupla = primitivas_tupla_1.default[expressao.nomePropriedade];
             if (metodoPrimitivaTupla) {
                 return new estruturas_1.MetodoPrimitiva(nomeObjeto, objeto, metodoPrimitivaTupla.implementacao, expressao.nomePropriedade, 'tupla');
@@ -37067,7 +39583,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         if (objeto instanceof estruturas_1.DeleguaModulo) {
             return expressao.nomePropriedade in objeto.componentes ? objeto.componentes[expressao.nomePropriedade] : null;
         }
-        let tipoObjeto = variavelObjeto.tipo;
+        let tipoObjeto = variavelObjeto.tipo === 'caractere' ? 'texto' : variavelObjeto.tipo;
         // Variáveis de iteração de 'para cada' (e argumentos vindos delas) são
         // definidas como 'qualquer': o tipo real vem do valor.
         if (tipoObjeto === null || tipoObjeto === undefined || tipoObjeto === delegua_1.default.QUALQUER) {
@@ -37094,19 +39610,23 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         return (0, comum_1.pontoEntradaAjuda)(expressao.funcao, expressao.valor);
     }
     async visitarExpressaoAtribuicaoPorIndice(expressao) {
-        const promises = await Promise.all([
-            this.avaliar(expressao.objeto),
-            this.avaliar(expressao.indice),
-            this.avaliar(expressao.valor),
-        ]);
+        const promises = await this.avaliarPartesAtribuicaoPorIndice(expressao);
         let objeto = promises[0];
         let indice = promises[1];
         const valor = promises[2];
         if (objeto.tipo === delegua_1.default.TUPLA) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.simbolo, 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.', expressao.linha));
         }
+        const erroTipoComposto = this.verificarElementoAtribuidoPorIndice(expressao, objeto, indice, valor);
+        if (erroTipoComposto !== undefined) {
+            return Promise.reject(erroTipoComposto);
+        }
         objeto = this.resolverValor(objeto);
         indice = this.resolverValor(indice);
+        // Tupla obtida de outra expressão (ex.: `w[0][1] = 7`, com `w` um vetor de tuplas).
+        if ((0, tuplas_1.ehTupla)(objeto)) {
+            return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao({ linha: expressao.linha, hashArquivo: expressao.hashArquivo }, 'Não é possível modificar uma tupla. As tuplas são estruturas de dados imutáveis.', expressao.linha));
+        }
         if (objeto && typeof objeto === 'object' && Object.isFrozen(objeto)) {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.simbolo, 'Não é possível mutar um valor fixo.', expressao.linha));
         }
@@ -37121,16 +39641,13 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             }
         }
         if (Array.isArray(objeto)) {
-            if (indice < 0 && objeto.length !== 0) {
-                while (indice < 0) {
-                    indice += objeto.length;
-                }
+            // Mesmas regras da leitura: índice inteiro, negativos a partir do fim,
+            // e só posições existentes (issue #1502).
+            const indiceEscrita = (0, indices_vetor_1.resolverIndiceEscritaVetor)(objeto.length, indice);
+            if (typeof indiceEscrita === 'string') {
+                return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.simbolo, indiceEscrita, expressao.linha));
             }
-            while (objeto.length < indice) {
-                objeto.push(null);
-            }
-            objeto[indice] = valor;
-            // this.pilhaEscoposExecucao.atribuirVariavel((expressao.objeto as any).simbolo, objeto);
+            objeto[indiceEscrita] = valor;
         }
         else if ((objeto && objeto.constructor === Object) ||
             objeto instanceof estruturas_1.ObjetoDeleguaClasse ||
@@ -37142,6 +39659,8 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         else {
             return Promise.reject(new excecoes_1.ErroEmTempoDeExecucao(expressao.objeto.nome, 'Somente listas, dicionários, classes e objetos podem ser mudados por índice.', expressao.linha));
         }
+        // Atribuição por índice usada como valor devolve o valor atribuído (issue #1500).
+        return this.resolverValor(valor);
     }
     /**
      * Em Delégua e Pituguês, comentários não são importantes para a interpretação.
@@ -37235,6 +39754,9 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
     async visitarExpressaoListaCompreensao(listaCompreensao) {
         const vetorVariavelIteracao = await this.avaliar(listaCompreensao.referenciaVariavelIteracao);
         let valorVetorVariavelIteracao = this.resolverValor(vetorVariavelIteracao);
+        if ((0, tuplas_1.ehTupla)(valorVetorVariavelIteracao)) {
+            valorVetorVariavelIteracao = (0, tuplas_1.elementosDaTupla)(valorVetorVariavelIteracao);
+        }
         if (!Array.isArray(valorVetorVariavelIteracao)) {
             return Promise.reject("Variável ou literal provida em instrução 'para cada' não é um vetor.");
         }
@@ -37283,10 +39805,41 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         }
         return this.avaliar(expressao.expressaoSenao);
     }
+    /**
+     * Para `tipo de` em variável sem tipo explícito: se o tipo deduzido na análise
+     * é escalar (número, texto ou lógico) e o valor atual é de outro tipo escalar
+     * incompatível (por exemplo, `var a = 1` seguido de `a = "x"`), devolve o tipo
+     * do valor atual (issue #1505). Nos demais casos, devolve `undefined`.
+     */
+    tipoEmExecucaoParaTipoDe(variavel) {
+        const tiposEscalares = ['número', 'numero', 'inteiro', 'real', 'longo', 'texto', 'caractere', 'lógico', 'logico'];
+        if (!tiposEscalares.includes(variavel.tipo)) {
+            return undefined;
+        }
+        let registro;
+        try {
+            registro = this.pilhaEscoposExecucao.obterValorVariavel(variavel.simbolo);
+        }
+        catch (_erro) {
+            return undefined;
+        }
+        if (!registro || typeof registro !== 'object' || !('valor' in registro) || registro.tipoExplicito) {
+            return undefined;
+        }
+        if (registro.valor === null || registro.valor === undefined) {
+            return undefined;
+        }
+        const tipoValor = (0, inferenciador_1.inferirTipoVariavel)(registro.valor);
+        if (!tiposEscalares.includes(tipoValor) || (0, conversao_tipos_1.tiposCompativeis)(variavel.tipo, tipoValor)) {
+            return undefined;
+        }
+        return tipoValor;
+    }
     async visitarExpressaoTipoDe(expressao) {
         let valorTipoDe = expressao.valor;
         switch (valorTipoDe.constructor) {
             case construtos_1.AcessoIndiceVariavel:
+            case construtos_1.AcessoIntervaloVariavel:
             case construtos_1.Agrupamento:
             case construtos_1.Binario:
             case construtos_1.Chamada:
@@ -37319,6 +39872,12 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                 const alvoTipoDe = await this.avaliar(valorTipoDe);
                 return `tipo de<${alvoTipoDe}>`;
             case construtos_1.Variavel:
+                // Variáveis sem tipo explícito assumem o tipo de cada novo valor
+                // (issue #1505): o tipo em execução prevalece sobre o deduzido na análise.
+                const tipoEmExecucao = this.tipoEmExecucaoParaTipoDe(valorTipoDe);
+                if (tipoEmExecucao !== undefined) {
+                    return tipoEmExecucao;
+                }
                 const tipoEstatico = valorTipoDe.tipo;
                 if (tipoEstatico !== 'qualquer')
                     return tipoEstatico;
@@ -37481,7 +40040,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
 }
 exports.Interpretador = Interpretador;
 
-},{"../bibliotecas/primitivas-dicionario":72,"../bibliotecas/primitivas-numero":73,"../bibliotecas/primitivas-texto":74,"../bibliotecas/primitivas-tupla":75,"../bibliotecas/primitivas-vetor":76,"../bibliotecas/testes/modulo-testes":78,"../bibliotecas/testes/registro-testes":79,"../construtos":109,"../declaracoes":159,"../excecoes":183,"../inferenciador":193,"../quebras":297,"../tipos-de-dados/delegua":298,"../tipos-de-dados/primitivos":300,"../tipos-de-simbolos/delegua":303,"./comum":248,"./encadear":249,"./estruturas":259,"./interpretador-base":269,"./montao":271}],271:[function(require,module,exports){
+},{"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-tupla":89,"../bibliotecas/primitivas-vetor":90,"../bibliotecas/testes/modulo-testes":92,"../bibliotecas/testes/registro-testes":93,"../construtos":124,"../declaracoes":174,"../excecoes":198,"../inferenciador":208,"../quebras":321,"../tipos-de-dados/delegua":322,"../tipos-de-dados/primitivos":324,"../tipos-de-simbolos/delegua":327,"./comum":264,"./conversao-tipos":265,"./encadear":266,"./estruturas":277,"./indices-vetor":287,"./interpretador-base":288,"./montao":290,"./pares-dicionario":291,"./tuplas":295}],290:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Montao = void 0;
@@ -37538,7 +40097,61 @@ class Montao {
 }
 exports.Montao = Montao;
 
-},{"../excecoes":183,"../geracao-identificadores":191}],272:[function(require,module,exports){
+},{"../excecoes":198,"../geracao-identificadores":206}],291:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ehDicionario = ehDicionario;
+exports.paresDoDicionario = paresDoDicionario;
+exports.elementosDoPar = elementosDoPar;
+const construtos_1 = require("../construtos");
+/**
+ * Verifica se um valor, já resolvido, é um dicionário de Delégua
+ * (internamente, um objeto simples de JavaScript).
+ * @param {unknown} valor O valor resolvido.
+ * @returns {boolean} Verdadeiro se o valor é um dicionário.
+ */
+function ehDicionario(valor) {
+    return (valor !== null &&
+        typeof valor === 'object' &&
+        !Array.isArray(valor) &&
+        valor.constructor === Object);
+}
+/**
+ * Converte um dicionário em um vetor de pares (chave, valor). Cada par é uma
+ * `Dupla`, a tupla de tamanho fixo da sintaxe `[(...)]`, de modo que pode ser
+ * indexada (`par[0]`). Textos são escritos entre aspas, como em `("a", 1)`.
+ * @param {Record<string, unknown>} dicionario O dicionário.
+ * @param {number} hashArquivo O hash do arquivo, para os construtos criados.
+ * @param {number} linha A linha, para os construtos criados.
+ * @returns {Dupla[]} Os pares do dicionário.
+ */
+function paresDoDicionario(dicionario, hashArquivo, linha) {
+    const tipoElemento = (elemento) => typeof elemento === 'string' ? 'texto' : 'qualquer';
+    return Object.entries(dicionario).map(([chave, valor]) => new construtos_1.Dupla(new construtos_1.Literal(hashArquivo, linha, chave, 'texto'), new construtos_1.Literal(hashArquivo, linha, valor, tipoElemento(valor))));
+}
+/**
+ * Obtém os dois primeiros elementos de um par, seja ele uma `Dupla`,
+ * uma tupla (`TuplaN`) ou um vetor, para desestruturação em
+ * `para cada {chave, valor} em ...`. Elementos envoltos em `Literal`
+ * são desembrulhados.
+ * @param {unknown} par O par.
+ * @returns {[unknown, unknown]} Os dois elementos.
+ */
+function elementosDoPar(par) {
+    const desembrulhar = (elemento) => elemento instanceof construtos_1.Literal ? elemento.valor : elemento;
+    if (par instanceof construtos_1.Dupla) {
+        return [desembrulhar(par.primeiro), desembrulhar(par.segundo)];
+    }
+    if (par instanceof construtos_1.TuplaN) {
+        return [desembrulhar(par.elementos[0]), desembrulhar(par.elementos[1])];
+    }
+    if (Array.isArray(par)) {
+        return [par[0], par[1]];
+    }
+    return [undefined, undefined];
+}
+
+},{"../construtos":124}],292:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -37546,12 +40159,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PilhaEscoposExecucao = void 0;
 const estruturas_1 = require("./estruturas");
+const verificacao_tipo_explicito_1 = require("./verificacao-tipo-explicito");
 const excecoes_1 = require("../excecoes");
 const lexador_1 = require("../lexador");
 const inferenciador_1 = require("../inferenciador");
 const delegua_1 = __importDefault(require("../tipos-de-dados/delegua"));
-const tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
-const tiposLogicos = ['logico', 'lógico'];
+const conversao_tipos_1 = require("./conversao-tipos");
 class PilhaEscoposExecucao {
     constructor() {
         this.pilha = [];
@@ -37579,49 +40192,10 @@ class PilhaEscoposExecucao {
         return this.pilha.pop();
     }
     tiposCompativeis(tipoVariavel, tipoValor) {
-        if (tipoVariavel === tipoValor)
-            return true;
-        if (tiposNumericos.includes(tipoVariavel) && tiposNumericos.includes(tipoValor))
-            return true;
-        if (tiposLogicos.includes(tipoVariavel) && tiposLogicos.includes(tipoValor))
-            return true;
-        return false;
+        return (0, conversao_tipos_1.tiposCompativeis)(tipoVariavel, tipoValor);
     }
     converterValor(tipo, valor) {
-        // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
-        // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
-        // com retorno do tipo `texto` devolve nulo para indicar falha).
-        if (valor === null || valor === undefined) {
-            return valor;
-        }
-        switch (tipo) {
-            case 'inteiro':
-                return parseInt(valor);
-            case 'longo':
-                // Converte para BigInt
-                if (typeof valor === 'bigint')
-                    return valor;
-                if (typeof valor === 'number')
-                    return BigInt(Math.floor(valor));
-                // Para strings, remove parte decimal antes de converter
-                const strValue = String(valor).split('.')[0].trim();
-                return BigInt(strValue || '0');
-            case 'logico':
-            case 'lógico':
-                return Boolean(valor);
-            case 'numero':
-            case 'número':
-                // Não converter objetos (ex: instâncias de classe de sobrecarga de operador)
-                // para número, pois resultaria em NaN.
-                if (typeof valor === 'object' && valor !== null) {
-                    return valor;
-                }
-                return Number(valor);
-            case 'texto':
-                return String(valor);
-            default:
-                return valor;
-        }
+        return (0, conversao_tipos_1.converterValorParaTipo)(tipo, valor);
     }
     definirConstante(nomeConstante, valor, tipo) {
         const constante = this.pilha[this.pilha.length - 1].espacoMemoria.valores[nomeConstante];
@@ -37664,13 +40238,10 @@ class PilhaEscoposExecucao {
         this.pilha[this.pilha.length - 1].espacoMemoria.valores[nomeConstante] = elementoAlvo;
     }
     definirVariavel(nomeVariavel, valor, tipo, tipoExplicito) {
-        const variavel = this.pilha[this.pilha.length - 1].espacoMemoria.valores[nomeVariavel];
+        // Uma redeclaração no mesmo escopo substitui a anterior, inclusive o tipo (issue #1505).
         let tipoVariavel;
         let subtipo = undefined;
-        if (variavel && variavel.hasOwnProperty('tipo')) {
-            tipoVariavel = variavel.tipo;
-        }
-        else if (valor && valor.constructor === estruturas_1.DeleguaFuncao) {
+        if (valor && valor.constructor === estruturas_1.DeleguaFuncao) {
             tipoVariavel = 'função';
             if (tipo !== undefined) {
                 tipoVariavel = `função<${tipo}>`;
@@ -37718,20 +40289,89 @@ class PilhaEscoposExecucao {
         if (variavel.imutavel) {
             throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Constante '${simbolo.lexema}' não pode receber novos valores.`);
         }
-        if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
-            const tipoDoValor = (0, inferenciador_1.inferirTipoVariavel)(valor);
-            if (!this.tiposCompativeis(variavel.tipo, tipoDoValor)) {
-                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`);
+        espacoMemoriaAncestral.valores[simbolo.lexema] = this.novoValorVariavel(simbolo, variavel, valor);
+    }
+    /**
+     * Procura uma classe declarada pelo nome, do escopo mais interno ao mais externo.
+     * @param {string} nome O nome da classe.
+     * @returns {DescritorTipoClasse | undefined} A classe, ou `undefined` se o nome não é de uma classe.
+     */
+    buscarClasse(nome) {
+        for (let i = 1; i <= this.pilha.length; i++) {
+            const elemento = this.pilha[this.pilha.length - i].espacoMemoria.valores[nome];
+            if (elemento === undefined) {
+                continue;
+            }
+            if (elemento instanceof estruturas_1.DescritorTipoClasse) {
+                return elemento;
+            }
+            return elemento?.valor instanceof estruturas_1.DescritorTipoClasse ? elemento.valor : undefined;
+        }
+        return undefined;
+    }
+    /**
+     * Verifica um valor atribuído a uma variável com tipo explícito escalar ou de classe.
+     */
+    verificarAtribuicaoTipoExplicito(simbolo, tipo, valor) {
+        const mensagemErro = (0, verificacao_tipo_explicito_1.descreverIncompatibilidadeTipoExplicito)(simbolo.lexema, tipo, valor, 'Variável', (nome) => this.buscarClasse(nome));
+        if (mensagemErro !== undefined) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, mensagemErro);
+        }
+    }
+    /**
+     * Monta o novo registro de uma variável que recebe um valor por inteiro (sem índice).
+     * Com tipo explícito, o valor é verificado e convertido para o tipo, e `nulo` é
+     * sempre aceito. Sem tipo explícito, a variável passa a ter o tipo do novo valor,
+     * sem conversão (issue #1505).
+     */
+    novoValorVariavel(simbolo, variavel, valor) {
+        if (!variavel.tipoExplicito || variavel.tipo === 'qualquer') {
+            return {
+                valor,
+                tipo: (0, inferenciador_1.inferirTipoVariavel)(valor),
+                imutavel: false,
+                tipoExplicito: variavel.tipoExplicito,
+            };
+        }
+        if (valor === null || valor === undefined) {
+            return { valor: null, tipo: variavel.tipo, imutavel: false, tipoExplicito: true };
+        }
+        if ((0, conversao_tipos_1.ehTipoComposto)(variavel.tipo)) {
+            // Vetores e dicionários: verifica também elementos, chaves e
+            // valores, em qualquer profundidade (issue #1507).
+            this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, undefined);
+        }
+        else {
+            this.verificarAtribuicaoTipoExplicito(simbolo, variavel.tipo, valor);
+        }
+        return {
+            valor: this.converterValor(variavel.tipo, valor),
+            tipo: variavel.tipo,
+            imutavel: false,
+            tipoExplicito: true,
+        };
+    }
+    /**
+     * Verifica uma atribuição a variável de tipo composto. Sem índice, o valor
+     * substitui a variável e é verificado por inteiro. Com índice, o valor é um
+     * elemento (de vetor) ou o valor de uma chave (de dicionário).
+     */
+    verificarAtribuicaoTipoComposto(simbolo, tipo, valor, indice) {
+        let mensagemErro;
+        if (indice === undefined || indice === null) {
+            if (!(0, conversao_tipos_1.valorCompativelComTipo)(tipo, valor)) {
+                // Aponta o elemento, a chave ou o valor incompatível (issue #1532).
+                mensagemErro =
+                    (0, conversao_tipos_1.descreverIncompatibilidadeTipoComposto)(simbolo.lexema, tipo, valor) ??
+                        `Variável '${simbolo.lexema}' é do tipo '${tipo}' e não pode receber um valor do tipo '${(0, conversao_tipos_1.descreverTipoValor)(valor)}'.`;
             }
         }
-        espacoMemoriaAncestral.valores[simbolo.lexema] = {
-            valor,
-            tipo: variavel.tipo === 'nulo' && !variavel.tipoExplicito
-                ? (0, inferenciador_1.inferirTipoVariavel)(valor)
-                : variavel.tipo || (0, inferenciador_1.inferirTipoVariavel)(valor),
-            imutavel: false,
-            tipoExplicito: variavel.tipoExplicito,
-        };
+        else {
+            mensagemErro = (0, conversao_tipos_1.verificarElementoTipoComposto)(simbolo.lexema, tipo, indice, valor);
+        }
+        if (mensagemErro !== undefined) {
+            throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, mensagemErro);
+        }
     }
     atribuirVariavel(simbolo, valor, indice) {
         for (let i = 1; i <= this.pilha.length; i++) {
@@ -37741,33 +40381,21 @@ class PilhaEscoposExecucao {
                 if (variavel.imutavel) {
                     throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Constante '${simbolo.lexema}' não pode receber novos valores.`);
                 }
-                if (variavel.tipoExplicito && variavel.tipo !== 'qualquer') {
-                    const tipoDoValor = (0, inferenciador_1.inferirTipoVariavel)(valor);
-                    if (!this.tiposCompativeis(variavel.tipo, tipoDoValor)) {
-                        throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`);
-                    }
+                if (indice === undefined || indice === null) {
+                    espacoMemoria.valores[simbolo.lexema] = this.novoValorVariavel(simbolo, variavel, valor);
+                    return;
                 }
-                const tipoAtual = variavel && variavel.hasOwnProperty('tipo') ? variavel.tipo : null;
-                const deveLiberarTipo = tipoAtual === 'nulo' && !variavel.tipoExplicito;
-                const tipoInferido = tipoAtual && !deveLiberarTipo ? tipoAtual : (0, inferenciador_1.inferirTipoVariavel)(valor);
-                const tipo = (tipoInferido || 'objeto').toLowerCase();
-                const valorResolvido = this.converterValor(tipo, valor);
-                if (indice !== undefined && indice !== null) {
-                    let variavelValor = variavel.valor;
-                    if (variavelValor instanceof Array || variavelValor instanceof Object) {
-                        variavelValor[indice] = valorResolvido;
-                    }
-                    else {
-                        throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, 'Variável não é um vetor ou dicionário.');
-                    }
+                // Atribuição por índice (`v[0] = x`): em tipos compostos, verifica
+                // apenas o elemento atribuído (issue #1507).
+                if (variavel.tipoExplicito && (0, conversao_tipos_1.ehTipoComposto)(variavel.tipo)) {
+                    this.verificarAtribuicaoTipoComposto(simbolo, variavel.tipo, valor, indice);
+                }
+                const variavelValor = variavel.valor;
+                if (variavelValor instanceof Array || variavelValor instanceof Object) {
+                    variavelValor[indice] = valor;
                 }
                 else {
-                    espacoMemoria.valores[simbolo.lexema] = {
-                        valor: valorResolvido,
-                        tipo,
-                        imutavel: false,
-                        tipoExplicito: variavel.tipoExplicito,
-                    };
+                    throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, 'Variável não é um vetor ou dicionário.');
                 }
                 return;
             }
@@ -37885,7 +40513,270 @@ class PilhaEscoposExecucao {
 }
 exports.PilhaEscoposExecucao = PilhaEscoposExecucao;
 
-},{"../excecoes":183,"../inferenciador":193,"../lexador":288,"../tipos-de-dados/delegua":298,"./estruturas":259}],273:[function(require,module,exports){
+},{"../excecoes":198,"../inferenciador":208,"../lexador":312,"../tipos-de-dados/delegua":322,"./conversao-tipos":265,"./estruturas":277,"./verificacao-tipo-explicito":296}],293:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.reordenarClassesPorHeranca = reordenarClassesPorHeranca;
+const declaracoes_1 = require("../declaracoes");
+/**
+ * Obtém o nome de uma referência a classe usada em `herda` ou `mistura`.
+ * @param referencia A referência (normalmente um construto `Variavel`).
+ * @returns O nome da classe, ou `undefined` se não puder ser determinado.
+ */
+function nomeReferenciaClasse(referencia) {
+    if (!referencia)
+        return undefined;
+    if (typeof referencia === 'string')
+        return referencia;
+    return referencia.simbolo?.lexema ?? referencia.lexema;
+}
+/**
+ * Reordena declarações de classes para que cada classe seja definida depois
+ * das classes das quais herda ou que mistura, quando essas estão declaradas
+ * mais adiante no mesmo bloco (por exemplo, `classe A herda B { }` antes de
+ * `classe B { }`). As demais declarações mantêm sua ordem original, e cada
+ * classe só é movida para imediatamente antes da primeira classe que depende dela.
+ *
+ * Dependências circulares não são resolvidas: a ordem original é mantida e o
+ * erro aparece em tempo de execução.
+ * @param declaracoes As declarações de um bloco.
+ * @returns As declarações reordenadas, ou o próprio vetor se nada mudou.
+ */
+function reordenarClassesPorHeranca(declaracoes) {
+    if (!declaracoes || declaracoes.length < 2) {
+        return declaracoes;
+    }
+    const classesPorNome = new Map();
+    for (const declaracao of declaracoes) {
+        if (declaracao instanceof declaracoes_1.Classe && !classesPorNome.has(declaracao.simbolo.lexema)) {
+            classesPorNome.set(declaracao.simbolo.lexema, declaracao);
+        }
+    }
+    if (classesPorNome.size < 2) {
+        return declaracoes;
+    }
+    const emitidas = new Set();
+    const emVisita = new Set();
+    const resultado = [];
+    let houveMudanca = false;
+    const emitirClasse = (classe) => {
+        if (emitidas.has(classe) || emVisita.has(classe)) {
+            return;
+        }
+        emVisita.add(classe);
+        const dependencias = [...(classe.superClasses || []), ...(classe.mesclas || [])];
+        for (const dependencia of dependencias) {
+            const nome = nomeReferenciaClasse(dependencia);
+            const classeDependencia = nome ? classesPorNome.get(nome) : undefined;
+            if (classeDependencia && !emitidas.has(classeDependencia)) {
+                houveMudanca = true;
+                emitirClasse(classeDependencia);
+            }
+        }
+        emVisita.delete(classe);
+        emitidas.add(classe);
+        resultado.push(classe);
+    };
+    for (const declaracao of declaracoes) {
+        if (emitidas.has(declaracao)) {
+            continue;
+        }
+        if (declaracao instanceof declaracoes_1.Classe) {
+            emitirClasse(declaracao);
+        }
+        else {
+            emitidas.add(declaracao);
+            resultado.push(declaracao);
+        }
+    }
+    return houveMudanca ? resultado : declaracoes;
+}
+
+},{"../declaracoes":174}],294:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.paraTextoComMetodoDeClasse = paraTextoComMetodoDeClasse;
+const quebras_1 = require("../quebras");
+const objeto_delegua_classe_1 = require("./estruturas/objeto-delegua-classe");
+/**
+ * Converte um valor, já resolvido, para texto. Para objetos de classes de
+ * Delégua, usa o método `paraTexto()` da classe, se existir. É a conversão
+ * usada por `escreva`, pela interpolação de textos, pela concatenação com
+ * texto e por `texto()` (issue #1509).
+ * @param {InterpretadorInterface} interpretador O interpretador.
+ * @param {unknown} valor O valor já resolvido.
+ * @returns {Promise<string>} A representação do valor como texto.
+ */
+async function paraTextoComMetodoDeClasse(interpretador, valor) {
+    if (valor instanceof objeto_delegua_classe_1.ObjetoDeleguaClasse) {
+        const metodoParaTexto = valor.classe.encontrarMetodo('paraTexto');
+        if (metodoParaTexto) {
+            const funcaoBound = metodoParaTexto.funcaoPorMetodoDeClasse(valor);
+            let retornoParaTexto = await funcaoBound.chamar(interpretador, []);
+            // O retorno de `chamar` pode vir envelopado como resultado parcial,
+            // contendo um `RetornoQuebra`.
+            if (retornoParaTexto?.valorRetornado instanceof quebras_1.RetornoQuebra) {
+                retornoParaTexto = retornoParaTexto.valorRetornado.valor;
+            }
+            return interpretador.paraTexto(interpretador.resolverValor(retornoParaTexto));
+        }
+    }
+    return interpretador.paraTexto(valor);
+}
+
+},{"../quebras":321,"./estruturas/objeto-delegua-classe":282}],295:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.mapaPropriedadesTuplas = void 0;
+exports.ehTupla = ehTupla;
+exports.construtosDaTupla = construtosDaTupla;
+exports.elementosDaTupla = elementosDaTupla;
+exports.posicaoElementoNomeadoTupla = posicaoElementoNomeadoTupla;
+const construtos_1 = require("../construtos");
+/**
+ * Nomes das propriedades das tuplas de tamanho fixo (`Dupla`, `Trio` etc.), na ordem dos elementos.
+ */
+exports.mapaPropriedadesTuplas = new Map([
+    [construtos_1.Dupla, ['primeiro', 'segundo']],
+    [construtos_1.Trio, ['primeiro', 'segundo', 'terceiro']],
+    [construtos_1.Quarteto, ['primeiro', 'segundo', 'terceiro', 'quarto']],
+    [construtos_1.Quinteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto']],
+    [construtos_1.Sexteto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto']],
+    [construtos_1.Septeto, ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo']],
+    [
+        construtos_1.Octeto,
+        ['primeiro', 'segundo', 'terceiro', 'quarto', 'quinto', 'sexto', 'setimo', 'oitavo'],
+    ],
+    [
+        construtos_1.Noneto,
+        [
+            'primeiro',
+            'segundo',
+            'terceiro',
+            'quarto',
+            'quinto',
+            'sexto',
+            'setimo',
+            'oitavo',
+            'nono',
+        ],
+    ],
+    [
+        construtos_1.Deceto,
+        [
+            'primeiro',
+            'segundo',
+            'terceiro',
+            'quarto',
+            'quinto',
+            'sexto',
+            'setimo',
+            'oitavo',
+            'nono',
+            'decimo',
+        ],
+    ],
+]);
+/**
+ * Verifica se um valor, já resolvido, é uma tupla (`TuplaN` ou de tamanho fixo).
+ * @param {unknown} valor O valor resolvido.
+ * @returns {boolean} Verdadeiro se o valor é uma tupla.
+ */
+function ehTupla(valor) {
+    return valor instanceof construtos_1.Tupla;
+}
+/**
+ * Obtém os construtos dos elementos de uma tupla, na ordem, sem desembrulhá-los.
+ * @param {Tupla} tupla A tupla.
+ * @returns {unknown[]} Os elementos.
+ */
+function construtosDaTupla(tupla) {
+    if (tupla instanceof construtos_1.TuplaN) {
+        return tupla.elementos;
+    }
+    const propriedades = exports.mapaPropriedadesTuplas.get(tupla.constructor) || [];
+    const tuplaComoRegistro = tupla;
+    return propriedades.map((propriedade) => tuplaComoRegistro[propriedade]);
+}
+/**
+ * Obtém os valores dos elementos de uma tupla, na ordem. Elementos envoltos
+ * em `Literal` são desembrulhados.
+ * @param {Tupla} tupla A tupla.
+ * @returns {unknown[]} Os valores dos elementos.
+ */
+function elementosDaTupla(tupla) {
+    return construtosDaTupla(tupla).map((elemento) => elemento instanceof construtos_1.Literal ? elemento.valor : elemento);
+}
+/**
+ * Nomes dos elementos de uma tupla, na ordem: `t.primeiro` equivale a `t[0]`
+ * (issue #1531). Valem para qualquer tupla, de tamanho fixo ou `TuplaN`.
+ * Elementos depois do décimo são acessados apenas por índice.
+ */
+const nomesElementosTupla = [
+    ['primeiro'],
+    ['segundo'],
+    ['terceiro'],
+    ['quarto'],
+    ['quinto'],
+    ['sexto'],
+    ['setimo', 'sétimo'],
+    ['oitavo'],
+    ['nono'],
+    ['decimo', 'décimo'],
+];
+/**
+ * Obtém a posição do elemento de tupla correspondente a um nome (`primeiro` é 0).
+ * @param {string} nome O nome acessado.
+ * @returns {number} A posição, ou -1 se o nome não é de elemento de tupla.
+ */
+function posicaoElementoNomeadoTupla(nome) {
+    return nomesElementosTupla.findIndex((nomes) => nomes.includes(nome));
+}
+
+},{"../construtos":124}],296:[function(require,module,exports){
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.descreverIncompatibilidadeTipoExplicito = descreverIncompatibilidadeTipoExplicito;
+const inferenciador_1 = require("../inferenciador");
+const compatibilidade_classes_1 = require("./compatibilidade-classes");
+const conversao_tipos_1 = require("./conversao-tipos");
+/**
+ * Verifica se um valor (já resolvido) é compatível com um tipo explícito escalar
+ * ou de classe (issues #1505, #1537, #1546). Retorna a mensagem de erro se houver
+ * incompatibilidade, ou `undefined` se o valor for aceito.
+ * @param {string} nomeAlvo O nome da variável ou constante.
+ * @param {string} tipo O tipo anotado.
+ * @param {unknown} valor O valor, já resolvido.
+ * @param {'Variável' | 'Constante'} descricao Descrição usada na mensagem de erro.
+ * @param {(nome: string) => DescritorTipoClasse | undefined} buscarClasse Encontra uma classe pelo nome.
+ * @param {boolean} apenasTiposVerificaveisEmExecucao Se verdadeiro, ignora tipos que não são classes nem estão em `tiposVerificaveisEmExecucao`.
+ * @returns {string | undefined} A mensagem de erro, ou `undefined` se compatível.
+ */
+function descreverIncompatibilidadeTipoExplicito(nomeAlvo, tipo, valor, descricao, buscarClasse, apenasTiposVerificaveisEmExecucao = false) {
+    if (valor === null || valor === undefined || tipo === 'qualquer') {
+        return undefined;
+    }
+    const compativelComClasse = (0, compatibilidade_classes_1.valorCompativelComTipoClasse)(tipo, valor, buscarClasse);
+    if (compativelComClasse === true) {
+        return undefined;
+    }
+    if (compativelComClasse === false) {
+        const tipoDoValor = (0, compatibilidade_classes_1.nomeClasseDoValor)(valor) ?? (0, inferenciador_1.inferirTipoVariavel)(valor);
+        return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
+    }
+    if (apenasTiposVerificaveisEmExecucao && !conversao_tipos_1.tiposVerificaveisEmExecucao.includes(tipo)) {
+        return undefined;
+    }
+    // Um texto de uma letra é aceito por uma variável `caractere` (issue #1537).
+    const valorVerificado = (0, conversao_tipos_1.textoUnicoParaCaractere)(tipo, valor);
+    const tipoDoValor = (0, compatibilidade_classes_1.nomeClasseDoValor)(valorVerificado) ?? (0, inferenciador_1.inferirTipoVariavel)(valorVerificado);
+    if (!(0, conversao_tipos_1.tiposCompativeis)(tipo, tipoDoValor)) {
+        return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
+    }
+    return undefined;
+}
+
+},{"../inferenciador":208,"./compatibilidade-classes":263,"./conversao-tipos":265}],297:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -37910,7 +40801,7 @@ __exportStar(require("./lexador-portugol-ipt"), exports);
 __exportStar(require("./lexador-prisma"), exports);
 __exportStar(require("./lexador-tenda"), exports);
 
-},{"./lexador-calango":274,"./lexador-egua-classico":275,"./lexador-guarani":276,"./lexador-pitugues":277,"./lexador-portugol-ipt":278,"./lexador-prisma":279,"./lexador-tenda":280}],274:[function(require,module,exports){
+},{"./lexador-calango":298,"./lexador-egua-classico":299,"./lexador-guarani":300,"./lexador-pitugues":301,"./lexador-portugol-ipt":302,"./lexador-prisma":303,"./lexador-tenda":304}],298:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -38225,7 +41116,7 @@ class LexadorCalango {
 }
 exports.LexadorCalango = LexadorCalango;
 
-},{"../../tipos-de-simbolos/calango":301,"../simbolo":296,"./palavras-reservadas/calango":281}],275:[function(require,module,exports){
+},{"../../tipos-de-simbolos/calango":325,"../simbolo":320,"./palavras-reservadas/calango":305}],299:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -38518,7 +41409,7 @@ class LexadorEguaClassico {
 }
 exports.LexadorEguaClassico = LexadorEguaClassico;
 
-},{"../../tipos-de-simbolos/egua-classico":304,"../simbolo":296,"./palavras-reservadas/egua-classico":282}],276:[function(require,module,exports){
+},{"../../tipos-de-simbolos/egua-classico":328,"../simbolo":320,"./palavras-reservadas/egua-classico":306}],300:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -38637,7 +41528,7 @@ class LexadorGuarani extends lexador_base_1.LexadorBase {
 }
 exports.LexadorGuarani = LexadorGuarani;
 
-},{"../../tipos-de-simbolos/guarani":305,"../lexador-base":290,"./palavras-reservadas/guarani":283}],277:[function(require,module,exports){
+},{"../../tipos-de-simbolos/guarani":329,"../lexador-base":314,"./palavras-reservadas/guarani":307}],301:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -39190,7 +42081,7 @@ class LexadorPitugues {
 }
 exports.LexadorPitugues = LexadorPitugues;
 
-},{"../../tipos-de-simbolos/pitugues":307,"../simbolo":296,"./palavras-reservadas/pitugues":284,"browser-process-hrtime":509}],278:[function(require,module,exports){
+},{"../../tipos-de-simbolos/pitugues":331,"../simbolo":320,"./palavras-reservadas/pitugues":308,"browser-process-hrtime":533}],302:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -39500,7 +42391,7 @@ class LexadorPortugolIpt {
 }
 exports.LexadorPortugolIpt = LexadorPortugolIpt;
 
-},{"../../tipos-de-simbolos/portugol-ipt":308,"../simbolo":296,"./palavras-reservadas/portugol-ipt":285}],279:[function(require,module,exports){
+},{"../../tipos-de-simbolos/portugol-ipt":332,"../simbolo":320,"./palavras-reservadas/portugol-ipt":309}],303:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -39906,7 +42797,7 @@ class LexadorPrisma {
 }
 exports.LexadorPrisma = LexadorPrisma;
 
-},{"../../tipos-de-simbolos/prisma":309,"../simbolo":296,"./palavras-reservadas/prisma":286,"browser-process-hrtime":509}],280:[function(require,module,exports){
+},{"../../tipos-de-simbolos/prisma":333,"../simbolo":320,"./palavras-reservadas/prisma":310,"browser-process-hrtime":533}],304:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40299,7 +43190,7 @@ class LexadorTenda {
 }
 exports.LexadorTenda = LexadorTenda;
 
-},{"../../tipos-de-simbolos/tenda":310,"../simbolo":296,"./palavras-reservadas/tenda":287,"browser-process-hrtime":509}],281:[function(require,module,exports){
+},{"../../tipos-de-simbolos/tenda":334,"../simbolo":320,"./palavras-reservadas/tenda":311,"browser-process-hrtime":533}],305:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40347,7 +43238,7 @@ exports.default = {
     verdadeiro: calango_1.default.VERDADEIRO,
 };
 
-},{"../../../tipos-de-simbolos/calango":301}],282:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/calango":325}],306:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40388,7 +43279,7 @@ exports.palavrasReservadas = {
     verdadeiro: egua_classico_1.default.VERDADEIRO,
 };
 
-},{"../../../tipos-de-simbolos/egua-classico":304}],283:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/egua-classico":328}],307:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40400,7 +43291,7 @@ exports.palavrasReservadas = {
     hai: guarani_1.default.HAI,
 };
 
-},{"../../../tipos-de-simbolos/guarani":305}],284:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/guarani":329}],308:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40462,7 +43353,7 @@ exports.palavrasReservadasMicroGramatica = {
     verdadeiro: pitugues_1.default.VERDADEIRO,
 };
 
-},{"../../../tipos-de-simbolos/pitugues":307}],285:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/pitugues":331}],309:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40522,7 +43413,7 @@ exports.palavrasReservadas = {
     não: portugol_ipt_1.default.NAO,
 };
 
-},{"../../../tipos-de-simbolos/portugol-ipt":308}],286:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/portugol-ipt":332}],310:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40573,7 +43464,7 @@ exports.palavrasReservadas = {
     verdadeiro: prisma_1.default.VERDADEIRO,
 };
 
-},{"../../../tipos-de-simbolos/prisma":309}],287:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/prisma":333}],311:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -40631,7 +43522,7 @@ exports.palavrasReservadas = {
     Texto: tenda_1.default.BIBLIOTECA_GLOBAL,
 };
 
-},{"../../../tipos-de-simbolos/tenda":310}],288:[function(require,module,exports){
+},{"../../../tipos-de-simbolos/tenda":334}],312:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -40654,7 +43545,7 @@ __exportStar(require("./lexador-base-linha-unica"), exports);
 __exportStar(require("./micro-lexador"), exports);
 __exportStar(require("./simbolo"), exports);
 
-},{"./dialetos":273,"./lexador":291,"./lexador-base-linha-unica":289,"./micro-lexador":294,"./simbolo":296}],289:[function(require,module,exports){
+},{"./dialetos":297,"./lexador":315,"./lexador-base-linha-unica":313,"./micro-lexador":318,"./simbolo":320}],313:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LexadorBaseLinhaUnica = void 0;
@@ -40744,7 +43635,7 @@ class LexadorBaseLinhaUnica {
 }
 exports.LexadorBaseLinhaUnica = LexadorBaseLinhaUnica;
 
-},{"./simbolo":296}],290:[function(require,module,exports){
+},{"./simbolo":320}],314:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LexadorBase = void 0;
@@ -40890,7 +43781,7 @@ class LexadorBase {
 }
 exports.LexadorBase = LexadorBase;
 
-},{"./simbolo":296}],291:[function(require,module,exports){
+},{"./simbolo":320}],315:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -41222,7 +44113,12 @@ class Lexador extends lexador_base_1.LexadorBase {
             case '*':
                 this.avancar();
                 if (this.verificarEAvancar('*')) {
-                    this.adicionarSimbolo(delegua_1.default.EXPONENCIACAO, '**');
+                    if (this.verificarEAvancar('=')) {
+                        this.adicionarSimbolo(delegua_1.default.EXPONENCIACAO_IGUAL, '**=');
+                    }
+                    else {
+                        this.adicionarSimbolo(delegua_1.default.EXPONENCIACAO, '**');
+                    }
                 }
                 else if (this.verificarEAvancar('=')) {
                     this.adicionarSimbolo(delegua_1.default.MULTIPLICACAO_IGUAL, '*=');
@@ -41370,7 +44266,7 @@ class Lexador extends lexador_base_1.LexadorBase {
 }
 exports.Lexador = Lexador;
 
-},{"../tipos-de-simbolos/delegua":303,"./lexador-base":290,"./palavras-reservadas":295,"./simbolo":296,"browser-process-hrtime":509}],292:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":327,"./lexador-base":314,"./palavras-reservadas":319,"./simbolo":320,"browser-process-hrtime":533}],316:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -41553,7 +44449,7 @@ function pertenceAoParadigma(lexema, paradigma) {
     return paradigmaLexema === paradigma;
 }
 
-},{"../tipos-de-simbolos/delegua":303}],293:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":327}],317:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -41774,7 +44670,7 @@ class MicroLexadorPitugues {
 }
 exports.MicroLexadorPitugues = MicroLexadorPitugues;
 
-},{"../tipos-de-simbolos/pitugues":307,"./palavras-reservadas":295,"./simbolo":296}],294:[function(require,module,exports){
+},{"../tipos-de-simbolos/pitugues":331,"./palavras-reservadas":319,"./simbolo":320}],318:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -42089,7 +44985,7 @@ class MicroLexador {
 }
 exports.MicroLexador = MicroLexador;
 
-},{"../tipos-de-simbolos/microgramaticas/delegua":306,"./palavras-reservadas":295,"./simbolo":296}],295:[function(require,module,exports){
+},{"../tipos-de-simbolos/microgramaticas/delegua":330,"./palavras-reservadas":319,"./simbolo":320}],319:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -42190,7 +45086,7 @@ exports.palavrasReservadasMicroGramatica = {
     verdadeiro: delegua_1.default.VERDADEIRO,
 };
 
-},{"../tipos-de-simbolos/delegua":303}],296:[function(require,module,exports){
+},{"../tipos-de-simbolos/delegua":327}],320:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Simbolo = void 0;
@@ -42212,7 +45108,7 @@ class Simbolo {
 }
 exports.Simbolo = Simbolo;
 
-},{}],297:[function(require,module,exports){
+},{}],321:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ContinuarQuebra = exports.SustarQuebra = exports.RetornoQuebra = exports.Quebra = void 0;
@@ -42250,10 +45146,11 @@ function obterQuebra(resultado) {
     return undefined;
 }
 
-},{}],298:[function(require,module,exports){
+},{}],322:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
+    CARACTERE: 'caractere',
     DICIONARIO: 'dicionario',
     DICIONÁRIO: 'dicionário',
     FUNCAO: 'funcao',
@@ -42274,6 +45171,7 @@ exports.default = {
     TUPLA: 'tupla',
     VAZIO: 'vazio',
     VETOR: 'vetor',
+    VETOR_CARACTERE: 'caractere[]',
     VETOR_INTEIRO: 'inteiro[]',
     VETOR_LOGICO: 'logico[]',
     VETOR_LÓGICO: 'lógico[]',
@@ -42284,7 +45182,7 @@ exports.default = {
     VETOR_TEXTO: 'texto[]',
 };
 
-},{}],299:[function(require,module,exports){
+},{}],323:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42310,7 +45208,7 @@ exports.default = {
     VETOR_TEXTO: 'texto[]',
 };
 
-},{}],300:[function(require,module,exports){
+},{}],324:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42329,7 +45227,7 @@ exports.default = {
     TEXTO: 'string',
 };
 
-},{}],301:[function(require,module,exports){
+},{}],325:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42401,7 +45299,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],302:[function(require,module,exports){
+},{}],326:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42428,7 +45326,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],303:[function(require,module,exports){
+},{}],327:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42473,6 +45371,7 @@ exports.default = {
     ESCOLHA: 'ESCOLHA',
     ESCREVA: 'ESCREVA',
     EXPONENCIACAO: 'EXPONENCIACAO',
+    EXPONENCIACAO_IGUAL: 'EXPONENCIACAO_IGUAL',
     EXPRESSAO_REGULAR: 'EXPRESSAO_REGULAR',
     FALHAR: 'FALHAR',
     FALSO: 'FALSO',
@@ -42544,7 +45443,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],304:[function(require,module,exports){
+},{}],328:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42622,7 +45521,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],305:[function(require,module,exports){
+},{}],329:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42639,7 +45538,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],306:[function(require,module,exports){
+},{}],330:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42692,7 +45591,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],307:[function(require,module,exports){
+},{}],331:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42787,7 +45686,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],308:[function(require,module,exports){
+},{}],332:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42866,7 +45765,7 @@ exports.default = {
     VARIAVEL: 'VARIAVEL',
 };
 
-},{}],309:[function(require,module,exports){
+},{}],333:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.default = {
@@ -42950,7 +45849,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],310:[function(require,module,exports){
+},{}],334:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 // Em Tenda, isto é implementado em https://github.com/gabrielbrunop/tenda/blob/main/crates/scanner/src/token.rs#L42.
@@ -43045,7 +45944,7 @@ exports.default = {
     VIRGULA: 'VIRGULA',
 };
 
-},{}],311:[function(require,module,exports){
+},{}],335:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -43074,7 +45973,7 @@ __exportStar(require("./tradutor-reverso-python"), exports);
 __exportStar(require("./tradutor-reverso-tenda"), exports);
 __exportStar(require("./tradutor-ruby"), exports);
 
-},{"./tradutor-assemblyscript":320,"./tradutor-elixir":321,"./tradutor-javascript":322,"./tradutor-mermaidjs":323,"./tradutor-portugol-ipt":324,"./tradutor-python":325,"./tradutor-reverso-calango":326,"./tradutor-reverso-javascript":327,"./tradutor-reverso-python":328,"./tradutor-reverso-tenda":329,"./tradutor-ruby":330}],312:[function(require,module,exports){
+},{"./tradutor-assemblyscript":344,"./tradutor-elixir":345,"./tradutor-javascript":346,"./tradutor-mermaidjs":347,"./tradutor-portugol-ipt":348,"./tradutor-python":349,"./tradutor-reverso-calango":350,"./tradutor-reverso-javascript":351,"./tradutor-reverso-python":352,"./tradutor-reverso-tenda":353,"./tradutor-ruby":354}],336:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ArestaFluxograma = void 0;
@@ -43086,7 +45985,7 @@ class ArestaFluxograma {
 }
 exports.ArestaFluxograma = ArestaFluxograma;
 
-},{}],313:[function(require,module,exports){
+},{}],337:[function(require,module,exports){
 "use strict";
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
     if (k2 === undefined) k2 = k;
@@ -43109,7 +46008,7 @@ __exportStar(require("./subgrafo-funcao"), exports);
 __exportStar(require("./subgrafo-metodo"), exports);
 __exportStar(require("./vertice-fluxograma"), exports);
 
-},{"./aresta-fluxograma":312,"./subgrafo-classe":314,"./subgrafo-funcao":315,"./subgrafo-metodo":316,"./vertice-fluxograma":317}],314:[function(require,module,exports){
+},{"./aresta-fluxograma":336,"./subgrafo-classe":338,"./subgrafo-funcao":339,"./subgrafo-metodo":340,"./vertice-fluxograma":341}],338:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SubgrafoClasse = void 0;
@@ -43155,7 +46054,7 @@ class SubgrafoClasse {
 }
 exports.SubgrafoClasse = SubgrafoClasse;
 
-},{}],315:[function(require,module,exports){
+},{}],339:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SubgrafoFuncao = void 0;
@@ -43170,7 +46069,7 @@ class SubgrafoFuncao {
 }
 exports.SubgrafoFuncao = SubgrafoFuncao;
 
-},{}],316:[function(require,module,exports){
+},{}],340:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SubgrafoMetodo = void 0;
@@ -43187,7 +46086,7 @@ class SubgrafoMetodo {
 }
 exports.SubgrafoMetodo = SubgrafoMetodo;
 
-},{}],317:[function(require,module,exports){
+},{}],341:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.VerticeFluxograma = void 0;
@@ -43204,7 +46103,7 @@ class VerticeFluxograma {
 }
 exports.VerticeFluxograma = VerticeFluxograma;
 
-},{}],318:[function(require,module,exports){
+},{}],342:[function(require,module,exports){
 "use strict";
 // Generated from fontes\tradutores\python\Python3.g4 by ANTLR 4.9.0-SNAPSHOT
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
@@ -44444,7 +47343,7 @@ __decorate([
     Decorators_1.Override
 ], Python3Lexer.prototype, "nextToken", null);
 
-},{"./python3-parser":319,"antlr4ts/CommonToken":340,"antlr4ts/Decorators":344,"antlr4ts/Lexer":352,"antlr4ts/Token":369,"antlr4ts/VocabularyImpl":375,"antlr4ts/atn/ATNDeserializer":381,"antlr4ts/atn/LexerATNSimulator":402,"antlr4ts/misc/Utils":463}],319:[function(require,module,exports){
+},{"./python3-parser":343,"antlr4ts/CommonToken":364,"antlr4ts/Decorators":368,"antlr4ts/Lexer":376,"antlr4ts/Token":393,"antlr4ts/VocabularyImpl":399,"antlr4ts/atn/ATNDeserializer":405,"antlr4ts/atn/LexerATNSimulator":426,"antlr4ts/misc/Utils":487}],343:[function(require,module,exports){
 "use strict";
 // Generated from fontes\tradutores\python\Python3.g4 by ANTLR 4.9.0-SNAPSHOT
 var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
@@ -55691,7 +58590,7 @@ class Yield_argContext extends ParserRuleContext_1.ParserRuleContext {
 }
 exports.Yield_argContext = Yield_argContext;
 
-},{"antlr4ts/FailedPredicateException":348,"antlr4ts/NoViableAltException":356,"antlr4ts/Parser":357,"antlr4ts/ParserRuleContext":360,"antlr4ts/RecognitionException":363,"antlr4ts/Token":369,"antlr4ts/VocabularyImpl":375,"antlr4ts/atn/ATN":377,"antlr4ts/atn/ATNDeserializer":381,"antlr4ts/atn/ParserATNSimulator":418,"antlr4ts/misc/Utils":463}],320:[function(require,module,exports){
+},{"antlr4ts/FailedPredicateException":372,"antlr4ts/NoViableAltException":380,"antlr4ts/Parser":381,"antlr4ts/ParserRuleContext":384,"antlr4ts/RecognitionException":387,"antlr4ts/Token":393,"antlr4ts/VocabularyImpl":399,"antlr4ts/atn/ATN":401,"antlr4ts/atn/ATNDeserializer":405,"antlr4ts/atn/ParserATNSimulator":442,"antlr4ts/misc/Utils":487}],344:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -55726,6 +58625,7 @@ class TradutorAssemblyScript {
             [construtos_1.Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
             [construtos_1.ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
             [construtos_1.AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+            [construtos_1.AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
             [construtos_1.Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
             [construtos_1.Binario, this.traduzirConstrutoBinario.bind(this)],
             [construtos_1.Chamada, this.traduzirConstrutoChamada.bind(this)],
@@ -55941,6 +58841,8 @@ class TradutorAssemblyScript {
                 return argumentos.length > 0 ? `Math.trunc(${argumentos[0]})` : null;
             case 'numero':
                 return argumentos.length > 0 ? `Number(${argumentos[0]})` : null;
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return argumentos.length > 0 ? `String(${argumentos[0]})` : null;
             case 'longo':
@@ -56019,6 +58921,8 @@ class TradutorAssemblyScript {
     }
     resolveTipoDeclaracaoVarEContante(tipo) {
         switch (tipo) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return ': string';
             case 'inteiro':
@@ -56787,6 +59691,21 @@ class TradutorAssemblyScript {
                 return `${esquerda} ${this.traduzirSimboloOperador(binario.operador)} ${direita}`;
         }
     }
+    /**
+     * Atribuição múltipla: AssemblyScript não tem desestruturação, então os
+     * valores são guardados em constantes temporárias antes das atribuições,
+     * preservando a semântica simultânea de Delégua (`a, b = b, a` troca os valores).
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao) {
+        const partes = [];
+        atribuicao.valores.forEach((valor, indice) => {
+            partes.push(`const __atribuicaoMultipla${indice} = ${this.dicionarioConstrutos.get(valor.constructor)(valor)};`);
+        });
+        atribuicao.alvos.forEach((alvo, indice) => {
+            partes.push(`${this.dicionarioConstrutos.get(alvo.constructor)(alvo)} = __atribuicaoMultipla${indice};`);
+        });
+        return `{ ${partes.join(' ')} }`;
+    }
     traduzirConstrutoAtribuir(atribuir) {
         // Atribuição composta: o valor é um `Binario` cujo lado esquerdo é o alvo completo,
         // inclusive com o índice, se houver.
@@ -56937,7 +59856,7 @@ class TradutorAssemblyScript {
 }
 exports.TradutorAssemblyScript = TradutorAssemblyScript;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],321:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327}],345:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -56955,6 +59874,7 @@ const OPERADORES_COMPOSTOS = {
     [delegua_1.default.DIVISAO_IGUAL]: { tipo: delegua_1.default.DIVISAO, lexema: '/' },
     [delegua_1.default.DIVISAO_INTEIRA_IGUAL]: { tipo: delegua_1.default.DIVISAO_INTEIRA, lexema: '\\' },
     [delegua_1.default.MODULO_IGUAL]: { tipo: delegua_1.default.MODULO, lexema: '%' },
+    [delegua_1.default.EXPONENCIACAO_IGUAL]: { tipo: delegua_1.default.EXPONENCIACAO, lexema: '**' },
 };
 /**
  * Tradutor que converte código Delégua para Elixir.
@@ -57023,6 +59943,8 @@ class TradutorElixir {
     }
     mapearTipoParaTypespec(tipo) {
         switch (tipo) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return 'String.t()';
             case 'numero':
@@ -57595,6 +60517,21 @@ class TradutorElixir {
         throw new Error('Método não implementado: visitarDeclaracaoVarMultiplo');
     }
     // ========== EXPRESSÕES ==========
+    /**
+     * Atribuição múltipla: `a, b = b, a` vira `{a, b} = {b, a}`. Como em
+     * Delégua, todo o lado direito é avaliado antes das atribuições.
+     */
+    async visitarExpressaoAtribuicaoMultipla(expressao) {
+        const alvos = [];
+        for (const alvo of expressao.alvos) {
+            alvos.push(await alvo.aceitar(this));
+        }
+        const valores = [];
+        for (const valor of expressao.valores) {
+            valores.push(await valor.aceitar(this));
+        }
+        return `{${alvos.join(', ')}} = {${valores.join(', ')}}`;
+    }
     async visitarExpressaoDeAtribuicao(expressao) {
         const alvo = await expressao.alvo.aceitar(this);
         // Elixir não tem atribuição composta: `a += b` vira `a = a + b`.
@@ -57716,8 +60653,12 @@ class TradutorElixir {
         const conteudo = await expressao.expressao.aceitar(this);
         return Promise.resolve(`(${conteudo})`);
     }
-    visitarExpressaoArgumentoReferenciaFuncao(expressao) {
-        throw new Error('Método não implementado: visitarExpressaoArgumentoReferenciaFuncao');
+    /**
+     * Referência a uma função que só é conhecida em tempo de execução, como um
+     * parâmetro que recebe uma função. Traduzida pelo nome da variável.
+     */
+    async visitarExpressaoArgumentoReferenciaFuncao(expressao) {
+        return Promise.resolve(this.converterIdentificador(expressao.simboloFuncao.lexema));
     }
     visitarExpressaoAtribuicaoPorIndice(expressao) {
         throw new Error('Método não implementado: visitarExpressaoAtribuicaoPorIndice');
@@ -57819,6 +60760,11 @@ class TradutorElixir {
             }
         }
         const entidadeChamada = await expressao.entidadeChamada.aceitar(this);
+        // Em Elixir, uma função guardada em variável (como um parâmetro que
+        // recebe uma função) é chamada com `.(...)`.
+        if (expressao.entidadeChamada instanceof construtos_1.ArgumentoReferenciaFuncao) {
+            return Promise.resolve(`${entidadeChamada}.(${argumentos.join(', ')})`);
+        }
         return Promise.resolve(`${entidadeChamada}(${argumentos.join(', ')})`);
     }
     visitarExpressaoDefinirValor(expressao) {
@@ -58012,7 +60958,7 @@ class TradutorElixir {
 }
 exports.TradutorElixir = TradutorElixir;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],322:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327}],346:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -58045,6 +60991,7 @@ class TradutorJavaScript {
             [construtos_1.Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
             [construtos_1.ArgumentoReferenciaFuncao, this.traduzirExpressaoArgumentoReferenciaFuncao.bind(this)],
             [construtos_1.AtribuicaoPorIndice, this.traduzirExpressaoAtribuicaoPorIndice.bind(this)],
+            [construtos_1.AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
             [construtos_1.Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
             [construtos_1.Binario, this.traduzirConstrutoBinario.bind(this)],
             [construtos_1.ComentarioComoConstruto, this.traduzirDeclaracaoComentario.bind(this)],
@@ -58197,6 +61144,16 @@ class TradutorJavaScript {
         this.usaFuncaoResto = true;
         return `restoDelegua(${esquerda}, ${direita})`;
     }
+    /**
+     * Atribuição múltipla: `a, b = b, a` vira `;[a, b] = [b, a]`. A
+     * desestruturação de JavaScript também avalia todo o lado direito antes
+     * das atribuições. O `;` inicial evita que a linha se junte à anterior.
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao) {
+        const alvos = atribuicao.alvos.map((alvo) => this.dicionarioConstrutos.get(alvo.constructor)(alvo));
+        const valores = atribuicao.valores.map((valor) => this.dicionarioConstrutos.get(valor.constructor)(valor));
+        return `;[${alvos.join(', ')}] = [${valores.join(', ')}]`;
+    }
     traduzirConstrutoAtribuir(atribuir) {
         // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
         // por várias razões, sendo a mais importante delas a lógica de interpretação.
@@ -58311,6 +61268,8 @@ class TradutorJavaScript {
         let textoArgumentos = argumentosResolvidos.reduce((atual, proximo) => (atual += proximo + ', '), '');
         textoArgumentos = textoArgumentos.slice(0, -2);
         switch (variavel.simbolo.lexema) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return `String(${textoArgumentos})`;
             case 'real':
@@ -58820,7 +61779,7 @@ class TradutorJavaScript {
 }
 exports.TradutorJavaScript = TradutorJavaScript;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],323:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327}],347:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -59439,6 +62398,8 @@ class TradutorMermaidJs {
         switch (expressao.tipo) {
             case 'lógico':
                 return Promise.resolve(expressao.valor ? 'verdadeiro' : 'falso');
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return Promise.resolve(`\\'${expressao.valor}\\'`);
             default:
@@ -59667,7 +62628,7 @@ class TradutorMermaidJs {
 }
 exports.TradutorMermaidJs = TradutorMermaidJs;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303,"./mermaid":313}],324:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327,"./mermaid":337}],348:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -60049,7 +63010,7 @@ class TradutorPortugolIpt {
 }
 exports.TradutorPortugolIpt = TradutorPortugolIpt;
 
-},{"../avaliador-sintatico/dialetos":59,"../construtos":109,"../declaracoes":159,"../lexador/dialetos":273,"../tipos-de-simbolos/portugol-ipt":308}],325:[function(require,module,exports){
+},{"../avaliador-sintatico/dialetos":73,"../construtos":124,"../declaracoes":174,"../lexador/dialetos":297,"../tipos-de-simbolos/portugol-ipt":332}],349:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -60071,6 +63032,7 @@ class TradutorPython {
             [construtos_1.Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
             [construtos_1.ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
             [construtos_1.AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+            [construtos_1.AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
             [construtos_1.Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
             [construtos_1.Binario, this.traduzirConstrutoBinario.bind(this)],
             [construtos_1.Chamada, this.traduzirConstrutoChamada.bind(this)],
@@ -60342,6 +63304,15 @@ class TradutorPython {
         const valor = this.dicionarioConstrutos.get(atribuicaoPorIndice.valor.constructor)(atribuicaoPorIndice.valor);
         return `${objeto}[${indice}] = ${valor}`;
     }
+    /**
+     * Atribuição múltipla: `a, b = b, a`, com a mesma semântica de Delégua
+     * (Python avalia todo o lado direito antes das atribuições).
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao) {
+        const alvos = atribuicao.alvos.map((alvo) => this.dicionarioConstrutos.get(alvo.constructor)(alvo));
+        const valores = atribuicao.valores.map((valor) => this.dicionarioConstrutos.get(valor.constructor)(valor));
+        return `${alvos.join(', ')} = ${valores.join(', ')}`;
+    }
     traduzirConstrutoAtribuir(atribuir) {
         // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
         // por várias razões, sendo a mais importante delas a lógica de interpretação.
@@ -60480,6 +63451,8 @@ class TradutorPython {
         let textoArgumentos = argumentosResolvidos.reduce((atual, proximo) => (atual += proximo + ', '), '');
         textoArgumentos = textoArgumentos.slice(0, -2);
         switch (variavel.simbolo.lexema) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return `str(${textoArgumentos})`;
             case 'real':
@@ -60796,7 +63769,7 @@ class TradutorPython {
 }
 exports.TradutorPython = TradutorPython;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],326:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327}],350:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -61152,7 +64125,7 @@ class TradutorReversoCalango {
 }
 exports.TradutorReversoCalango = TradutorReversoCalango;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/calango":301}],327:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/calango":325}],351:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TradutorReversoJavaScript = void 0;
@@ -61580,7 +64553,7 @@ class TradutorReversoJavaScript {
 }
 exports.TradutorReversoJavaScript = TradutorReversoJavaScript;
 
-},{}],328:[function(require,module,exports){
+},{}],352:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TradutorReversoPython = void 0;
@@ -62233,7 +65206,7 @@ class TradutorReversoPython extends AbstractParseTreeVisitor_1.AbstractParseTree
 }
 exports.TradutorReversoPython = TradutorReversoPython;
 
-},{"./python/python3-lexer":318,"./python/python3-parser":319,"antlr4ts":446,"antlr4ts/tree/AbstractParseTreeVisitor":464}],329:[function(require,module,exports){
+},{"./python/python3-lexer":342,"./python/python3-parser":343,"antlr4ts":470,"antlr4ts/tree/AbstractParseTreeVisitor":488}],353:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -62817,7 +65790,7 @@ class TradutorReversoTenda {
 }
 exports.TradutorReversoTenda = TradutorReversoTenda;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/tenda":310}],330:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/tenda":334}],354:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -62839,6 +65812,7 @@ class TradutorRuby {
             [construtos_1.Agrupamento, this.traduzirConstrutoAgrupamento.bind(this)],
             [construtos_1.ArgumentoReferenciaFuncao, this.traduzirConstrutoArgumentoReferenciaFuncao.bind(this)],
             [construtos_1.AtribuicaoPorIndice, this.traduzirConstrutoAtribuicaoPorIndice.bind(this)],
+            [construtos_1.AtribuicaoMultipla, this.traduzirConstrutoAtribuicaoMultipla.bind(this)],
             [construtos_1.Atribuir, this.traduzirConstrutoAtribuir.bind(this)],
             [construtos_1.Binario, this.traduzirConstrutoBinario.bind(this)],
             [construtos_1.Chamada, this.traduzirConstrutoChamada.bind(this)],
@@ -63099,6 +66073,15 @@ class TradutorRuby {
         const valor = this.dicionarioConstrutos.get(atribuicaoPorIndice.valor.constructor)(atribuicaoPorIndice.valor);
         return `${objeto}[${indice}] = ${valor}`;
     }
+    /**
+     * Atribuição múltipla: `a, b = b, a`, com a mesma semântica de Delégua
+     * (Ruby avalia todo o lado direito antes das atribuições).
+     */
+    traduzirConstrutoAtribuicaoMultipla(atribuicao) {
+        const alvos = atribuicao.alvos.map((alvo) => this.dicionarioConstrutos.get(alvo.constructor)(alvo));
+        const valores = atribuicao.valores.map((valor) => this.dicionarioConstrutos.get(valor.constructor)(valor));
+        return `${alvos.join(', ')} = ${valores.join(', ')}`;
+    }
     traduzirConstrutoAtribuir(atribuir) {
         // Em Delégua, atribuições com operações embutidas devolvem um construto `Binario` no valor
         // por várias razões, sendo a mais importante delas a lógica de interpretação.
@@ -63246,6 +66229,8 @@ class TradutorRuby {
         let textoArgumentos = argumentosResolvidos.reduce((atual, proximo) => (atual += proximo + ', '), '');
         textoArgumentos = textoArgumentos.slice(0, -2);
         switch (variavel.simbolo.lexema) {
+            // Caractere (issue #1537).
+            case 'caractere':
             case 'texto':
                 return `(${textoArgumentos}).to_s`;
             case 'real':
@@ -63535,7 +66520,7 @@ class TradutorRuby {
 }
 exports.TradutorRuby = TradutorRuby;
 
-},{"../construtos":109,"../declaracoes":159,"../tipos-de-simbolos/delegua":303}],331:[function(require,module,exports){
+},{"../construtos":124,"../declaracoes":174,"../tipos-de-simbolos/delegua":327}],355:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -63543,7 +66528,7 @@ exports.TradutorRuby = TradutorRuby;
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],332:[function(require,module,exports){
+},{}],356:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -63551,7 +66536,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],333:[function(require,module,exports){
+},{}],357:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -63713,7 +66698,7 @@ __decorate([
 ], ANTLRInputStream.prototype, "toString", null);
 exports.ANTLRInputStream = ANTLRInputStream;
 
-},{"./Decorators":344,"./IntStream":350,"assert":501}],334:[function(require,module,exports){
+},{"./Decorators":368,"./IntStream":374,"assert":525}],358:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -63796,7 +66781,7 @@ __decorate([
 ], BailErrorStrategy.prototype, "sync", null);
 exports.BailErrorStrategy = BailErrorStrategy;
 
-},{"./Decorators":344,"./DefaultErrorStrategy":345,"./InputMismatchException":349,"./misc/ParseCancellationException":461}],335:[function(require,module,exports){
+},{"./Decorators":368,"./DefaultErrorStrategy":369,"./InputMismatchException":373,"./misc/ParseCancellationException":485}],359:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -64286,7 +67271,7 @@ BufferedTokenStream = __decorate([
 ], BufferedTokenStream);
 exports.BufferedTokenStream = BufferedTokenStream;
 
-},{"./CommonToken":340,"./Decorators":344,"./Lexer":352,"./Token":369,"./misc/Interval":456,"assert":501}],336:[function(require,module,exports){
+},{"./CommonToken":364,"./Decorators":368,"./Lexer":376,"./Token":393,"./misc/Interval":480,"assert":525}],360:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -64294,7 +67279,7 @@ exports.BufferedTokenStream = BufferedTokenStream;
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],337:[function(require,module,exports){
+},{}],361:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -64428,7 +67413,7 @@ var CharStreams;
     // }
 })(CharStreams = exports.CharStreams || (exports.CharStreams = {}));
 
-},{"./CodePointBuffer":338,"./CodePointCharStream":339,"./IntStream":350}],338:[function(require,module,exports){
+},{"./CodePointBuffer":362,"./CodePointCharStream":363,"./IntStream":374}],362:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -64663,7 +67648,7 @@ exports.CodePointBuffer = CodePointBuffer;
     CodePointBuffer.Builder = Builder;
 })(CodePointBuffer = exports.CodePointBuffer || (exports.CodePointBuffer = {}));
 
-},{"./misc/Character":452,"assert":501}],339:[function(require,module,exports){
+},{"./misc/Character":476,"assert":525}],363:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -64813,7 +67798,7 @@ __decorate([
 ], CodePointCharStream.prototype, "getText", null);
 exports.CodePointCharStream = CodePointCharStream;
 
-},{"./Decorators":344,"./IntStream":350,"./misc/Interval":456,"assert":501}],340:[function(require,module,exports){
+},{"./Decorators":368,"./IntStream":374,"./misc/Interval":480,"assert":525}],364:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -65043,7 +68028,7 @@ CommonToken = __decorate([
 ], CommonToken);
 exports.CommonToken = CommonToken;
 
-},{"./Decorators":344,"./Token":369,"./misc/Interval":456}],341:[function(require,module,exports){
+},{"./Decorators":368,"./Token":393,"./misc/Interval":480}],365:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -65107,7 +68092,7 @@ exports.CommonTokenFactory = CommonTokenFactory;
     CommonTokenFactory.DEFAULT = new CommonTokenFactory();
 })(CommonTokenFactory = exports.CommonTokenFactory || (exports.CommonTokenFactory = {}));
 
-},{"./CommonToken":340,"./Decorators":344,"./misc/Interval":456}],342:[function(require,module,exports){
+},{"./CommonToken":364,"./Decorators":368,"./misc/Interval":480}],366:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -65234,7 +68219,7 @@ CommonTokenStream = __decorate([
 ], CommonTokenStream);
 exports.CommonTokenStream = CommonTokenStream;
 
-},{"./BufferedTokenStream":335,"./Decorators":344,"./Token":369}],343:[function(require,module,exports){
+},{"./BufferedTokenStream":359,"./Decorators":368,"./Token":393}],367:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -65268,7 +68253,7 @@ exports.ConsoleErrorListener = ConsoleErrorListener;
  */
 ConsoleErrorListener.INSTANCE = new ConsoleErrorListener();
 
-},{}],344:[function(require,module,exports){
+},{}],368:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -65295,7 +68280,7 @@ function SuppressWarnings(options) {
 }
 exports.SuppressWarnings = SuppressWarnings;
 
-},{}],345:[function(require,module,exports){
+},{}],369:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66109,7 +69094,7 @@ __decorate([
 ], DefaultErrorStrategy.prototype, "consumeUntil", null);
 exports.DefaultErrorStrategy = DefaultErrorStrategy;
 
-},{"./Decorators":344,"./FailedPredicateException":348,"./InputMismatchException":349,"./NoViableAltException":356,"./Token":369,"./atn/ATNState":383,"./atn/ATNStateType":384,"./atn/PredictionContext":424,"./misc/IntervalSet":457}],346:[function(require,module,exports){
+},{"./Decorators":368,"./FailedPredicateException":372,"./InputMismatchException":373,"./NoViableAltException":380,"./Token":393,"./atn/ATNState":407,"./atn/ATNStateType":408,"./atn/PredictionContext":448,"./misc/IntervalSet":481}],370:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66185,7 +69170,7 @@ var Dependents;
     Dependents[Dependents["FOLLOWING"] = 9] = "FOLLOWING";
 })(Dependents = exports.Dependents || (exports.Dependents = {}));
 
-},{}],347:[function(require,module,exports){
+},{}],371:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66333,7 +69318,7 @@ __decorate([
 ], DiagnosticErrorListener.prototype, "getConflictingAlts", null);
 exports.DiagnosticErrorListener = DiagnosticErrorListener;
 
-},{"./Decorators":344,"./misc/BitSet":451,"./misc/Interval":456}],348:[function(require,module,exports){
+},{"./Decorators":368,"./misc/BitSet":475,"./misc/Interval":480}],372:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66398,7 +69383,7 @@ FailedPredicateException = __decorate([
 ], FailedPredicateException);
 exports.FailedPredicateException = FailedPredicateException;
 
-},{"./Decorators":344,"./RecognitionException":363,"./atn/PredicateTransition":423}],349:[function(require,module,exports){
+},{"./Decorators":368,"./RecognitionException":387,"./atn/PredicateTransition":447}],373:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66438,7 +69423,7 @@ InputMismatchException = __decorate([
 ], InputMismatchException);
 exports.InputMismatchException = InputMismatchException;
 
-},{"./Decorators":344,"./RecognitionException":363}],350:[function(require,module,exports){
+},{"./Decorators":368,"./RecognitionException":387}],374:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66461,7 +69446,7 @@ var IntStream;
     IntStream.UNKNOWN_SOURCE_NAME = "<unknown>";
 })(IntStream = exports.IntStream || (exports.IntStream = {}));
 
-},{}],351:[function(require,module,exports){
+},{}],375:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66508,7 +69493,7 @@ __decorate([
 ], InterpreterRuleContext.prototype, "ruleIndex", null);
 exports.InterpreterRuleContext = InterpreterRuleContext;
 
-},{"./Decorators":344,"./ParserRuleContext":360}],352:[function(require,module,exports){
+},{"./Decorators":368,"./ParserRuleContext":384}],376:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66844,7 +69829,7 @@ __decorate([
 ], Lexer.prototype, "charPositionInLine", null);
 exports.Lexer = Lexer;
 
-},{"./CommonTokenFactory":341,"./Decorators":344,"./IntStream":350,"./LexerNoViableAltException":354,"./Recognizer":364,"./Token":369,"./atn/LexerATNSimulator":402,"./misc/IntegerStack":455,"./misc/Interval":456}],353:[function(require,module,exports){
+},{"./CommonTokenFactory":365,"./Decorators":368,"./IntStream":374,"./LexerNoViableAltException":378,"./Recognizer":388,"./Token":393,"./atn/LexerATNSimulator":426,"./misc/IntegerStack":479,"./misc/Interval":480}],377:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66924,7 +69909,7 @@ LexerInterpreter = __decorate([
 ], LexerInterpreter);
 exports.LexerInterpreter = LexerInterpreter;
 
-},{"./Decorators":344,"./Lexer":352,"./atn/LexerATNSimulator":402}],354:[function(require,module,exports){
+},{"./Decorators":368,"./Lexer":376,"./atn/LexerATNSimulator":426}],378:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -66981,7 +69966,7 @@ LexerNoViableAltException = __decorate([
 ], LexerNoViableAltException);
 exports.LexerNoViableAltException = LexerNoViableAltException;
 
-},{"./Decorators":344,"./RecognitionException":363,"./misc/Interval":456,"./misc/Utils":463}],355:[function(require,module,exports){
+},{"./Decorators":368,"./RecognitionException":387,"./misc/Interval":480,"./misc/Utils":487}],379:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -67191,7 +70176,7 @@ ListTokenSource = __decorate([
 ], ListTokenSource);
 exports.ListTokenSource = ListTokenSource;
 
-},{"./CommonTokenFactory":341,"./Decorators":344,"./Token":369}],356:[function(require,module,exports){
+},{"./CommonTokenFactory":365,"./Decorators":368,"./Token":393}],380:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -67246,7 +70231,7 @@ __decorate([
 ], NoViableAltException.prototype, "_startToken", void 0);
 exports.NoViableAltException = NoViableAltException;
 
-},{"./Decorators":344,"./Parser":357,"./RecognitionException":363}],357:[function(require,module,exports){
+},{"./Decorators":368,"./Parser":381,"./RecognitionException":387}],381:[function(require,module,exports){
 (function (process){(function (){
 "use strict";
 /*!
@@ -68092,7 +71077,7 @@ __decorate([
 exports.Parser = Parser;
 
 }).call(this)}).call(this,require('_process'))
-},{"./Decorators":344,"./DefaultErrorStrategy":345,"./Lexer":352,"./ProxyParserErrorListener":362,"./Recognizer":364,"./Token":369,"./atn/ATNDeserializationOptions":380,"./atn/ATNDeserializer":381,"./atn/ParseInfo":417,"./atn/ParserATNSimulator":418,"./atn/ProfilingATNSimulator":427,"./misc/IntegerStack":455,"./misc/Utils":463,"./tree/ErrorNode":465,"./tree/TerminalNode":467,"./tree/pattern/ParseTreePatternMatcher":472,"_process":677}],358:[function(require,module,exports){
+},{"./Decorators":368,"./DefaultErrorStrategy":369,"./Lexer":376,"./ProxyParserErrorListener":386,"./Recognizer":388,"./Token":393,"./atn/ATNDeserializationOptions":404,"./atn/ATNDeserializer":405,"./atn/ParseInfo":441,"./atn/ParserATNSimulator":442,"./atn/ProfilingATNSimulator":451,"./misc/IntegerStack":479,"./misc/Utils":487,"./tree/ErrorNode":489,"./tree/TerminalNode":491,"./tree/pattern/ParseTreePatternMatcher":496,"_process":699}],382:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -68100,7 +71085,7 @@ exports.Parser = Parser;
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],359:[function(require,module,exports){
+},{}],383:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -68508,7 +71493,7 @@ ParserInterpreter = __decorate([
 ], ParserInterpreter);
 exports.ParserInterpreter = ParserInterpreter;
 
-},{"./Decorators":344,"./FailedPredicateException":348,"./InputMismatchException":349,"./InterpreterRuleContext":351,"./Parser":357,"./RecognitionException":363,"./Token":369,"./atn/ATNState":383,"./atn/ATNStateType":384,"./atn/LoopEndState":414,"./atn/ParserATNSimulator":418,"./atn/StarLoopEntryState":436,"./misc/BitSet":451}],360:[function(require,module,exports){
+},{"./Decorators":368,"./FailedPredicateException":372,"./InputMismatchException":373,"./InterpreterRuleContext":375,"./Parser":381,"./RecognitionException":387,"./Token":393,"./atn/ATNState":407,"./atn/ATNStateType":408,"./atn/LoopEndState":438,"./atn/ParserATNSimulator":442,"./atn/StarLoopEntryState":460,"./misc/BitSet":475}],384:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -68809,7 +71794,7 @@ __decorate([
 ], ParserRuleContext.prototype, "sourceInterval", null);
 exports.ParserRuleContext = ParserRuleContext;
 
-},{"./Decorators":344,"./RuleContext":365,"./misc/Interval":456,"./tree/ErrorNode":465,"./tree/TerminalNode":467}],361:[function(require,module,exports){
+},{"./Decorators":368,"./RuleContext":389,"./misc/Interval":480,"./tree/ErrorNode":489,"./tree/TerminalNode":491}],385:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -68859,7 +71844,7 @@ __decorate([
 ], ProxyErrorListener.prototype, "syntaxError", null);
 exports.ProxyErrorListener = ProxyErrorListener;
 
-},{"./Decorators":344}],362:[function(require,module,exports){
+},{"./Decorators":368}],386:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -68918,7 +71903,7 @@ __decorate([
 ], ProxyParserErrorListener.prototype, "reportContextSensitivity", null);
 exports.ProxyParserErrorListener = ProxyParserErrorListener;
 
-},{"./Decorators":344,"./ProxyErrorListener":361}],363:[function(require,module,exports){
+},{"./Decorators":368,"./ProxyErrorListener":385}],387:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69023,7 +72008,7 @@ class RecognitionException extends Error {
 }
 exports.RecognitionException = RecognitionException;
 
-},{}],364:[function(require,module,exports){
+},{}],388:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69242,7 +72227,7 @@ __decorate([
 ], Recognizer.prototype, "getErrorListeners", null);
 exports.Recognizer = Recognizer;
 
-},{"./ConsoleErrorListener":343,"./Decorators":344,"./ProxyErrorListener":361,"./Token":369,"./misc/Utils":463}],365:[function(require,module,exports){
+},{"./ConsoleErrorListener":367,"./Decorators":368,"./ProxyErrorListener":385,"./Token":393,"./misc/Utils":487}],389:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69459,7 +72444,7 @@ __decorate([
 ], RuleContext.prototype, "toStringTree", null);
 exports.RuleContext = RuleContext;
 
-},{"./Decorators":344,"./ParserRuleContext":360,"./Recognizer":364,"./atn/ATN":377,"./misc/Interval":456,"./tree/RuleNode":466,"./tree/Trees":468}],366:[function(require,module,exports){
+},{"./Decorators":368,"./ParserRuleContext":384,"./Recognizer":388,"./atn/ATN":401,"./misc/Interval":480,"./tree/RuleNode":490,"./tree/Trees":492}],390:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69510,7 +72495,7 @@ __decorate([
 ], RuleContextWithAltNum.prototype, "altNumber", null);
 exports.RuleContextWithAltNum = RuleContextWithAltNum;
 
-},{"./Decorators":344,"./ParserRuleContext":360,"./atn/ATN":377}],367:[function(require,module,exports){
+},{"./Decorators":368,"./ParserRuleContext":384,"./atn/ATN":401}],391:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69533,7 +72518,7 @@ function RuleDependency(dependency) {
 }
 exports.RuleDependency = RuleDependency;
 
-},{}],368:[function(require,module,exports){
+},{}],392:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69552,7 +72537,7 @@ function RuleVersion(version) {
 }
 exports.RuleVersion = RuleVersion;
 
-},{}],369:[function(require,module,exports){
+},{}],393:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69592,7 +72577,7 @@ var Token;
     Token.MIN_USER_CHANNEL_VALUE = 2;
 })(Token = exports.Token || (exports.Token = {}));
 
-},{"./IntStream":350}],370:[function(require,module,exports){
+},{"./IntStream":374}],394:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69600,7 +72585,7 @@ var Token;
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],371:[function(require,module,exports){
+},{}],395:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69608,7 +72593,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],372:[function(require,module,exports){
+},{}],396:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -69616,7 +72601,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],373:[function(require,module,exports){
+},{}],397:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -70124,7 +73109,7 @@ __decorate([
     Decorators_1.Override
 ], ReplaceOp.prototype, "toString", null);
 
-},{"./Decorators":344,"./Token":369,"./misc/Interval":456}],374:[function(require,module,exports){
+},{"./Decorators":368,"./Token":393,"./misc/Interval":480}],398:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -70132,7 +73117,7 @@ __decorate([
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],375:[function(require,module,exports){
+},{}],399:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -70252,7 +73237,7 @@ __decorate([
 ], VocabularyImpl, "EMPTY_VOCABULARY", void 0);
 exports.VocabularyImpl = VocabularyImpl;
 
-},{"./Decorators":344,"./Token":369}],376:[function(require,module,exports){
+},{"./Decorators":368,"./Token":393}],400:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -70260,7 +73245,7 @@ exports.VocabularyImpl = VocabularyImpl;
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 
-},{}],377:[function(require,module,exports){
+},{}],401:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -70482,7 +73467,7 @@ exports.ATN = ATN;
 })(ATN = exports.ATN || (exports.ATN = {}));
 exports.ATN = ATN;
 
-},{"../Decorators":344,"../Token":369,"../dfa/DFA":442,"../misc/Array2DHashMap":447,"../misc/IntervalSet":457,"../misc/ObjectEqualityComparator":460,"./InvalidState":400,"./LL1Analyzer":401,"./PredictionContext":424,"assert":501}],378:[function(require,module,exports){
+},{"../Decorators":368,"../Token":393,"../dfa/DFA":466,"../misc/Array2DHashMap":471,"../misc/IntervalSet":481,"../misc/ObjectEqualityComparator":484,"./InvalidState":424,"./LL1Analyzer":425,"./PredictionContext":448,"assert":525}],402:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -71007,7 +73992,7 @@ ActionSemanticContextATNConfig = __decorate([
     __param(1, Decorators_1.NotNull), __param(2, Decorators_1.NotNull)
 ], ActionSemanticContextATNConfig);
 
-},{"../Decorators":344,"../misc/Array2DHashMap":447,"../misc/MurmurHash":459,"../misc/ObjectEqualityComparator":460,"./DecisionState":397,"./PredictionContext":424,"./SemanticContext":432,"assert":501}],379:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashMap":471,"../misc/MurmurHash":483,"../misc/ObjectEqualityComparator":484,"./DecisionState":421,"./PredictionContext":448,"./SemanticContext":456,"assert":525}],403:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -71454,7 +74439,7 @@ __decorate([
 ], ATNConfigSet.prototype, "hashCode", null);
 exports.ATNConfigSet = ATNConfigSet;
 
-},{"../Decorators":344,"../misc/Array2DHashMap":447,"../misc/Array2DHashSet":448,"../misc/ArrayEqualityComparator":449,"../misc/BitSet":451,"../misc/ObjectEqualityComparator":460,"../misc/Utils":463,"./ATN":377,"./ATNConfig":378,"./PredictionContext":424,"./PredictionContextCache":425,"./SemanticContext":432,"assert":501}],380:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashMap":471,"../misc/Array2DHashSet":472,"../misc/ArrayEqualityComparator":473,"../misc/BitSet":475,"../misc/ObjectEqualityComparator":484,"../misc/Utils":487,"./ATN":401,"./ATNConfig":402,"./PredictionContext":448,"./PredictionContextCache":449,"./SemanticContext":456,"assert":525}],404:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -71533,7 +74518,7 @@ __decorate([
 ], ATNDeserializationOptions, "defaultOptions", null);
 exports.ATNDeserializationOptions = ATNDeserializationOptions;
 
-},{"../Decorators":344}],381:[function(require,module,exports){
+},{"../Decorators":368}],405:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72620,7 +75605,7 @@ __decorate([
 ], ATNDeserializer.prototype, "edgeFactory", null);
 exports.ATNDeserializer = ATNDeserializer;
 
-},{"../Decorators":344,"../Token":369,"../dfa/DFA":442,"../misc/Array2DHashSet":448,"../misc/BitSet":451,"../misc/IntervalSet":457,"../misc/UUID":462,"./ATN":377,"./ATNDeserializationOptions":380,"./ATNStateType":384,"./ActionTransition":386,"./AtomTransition":388,"./BasicBlockStartState":389,"./BasicState":390,"./BlockEndState":391,"./BlockStartState":392,"./DecisionState":397,"./EpsilonTransition":398,"./InvalidState":400,"./LexerChannelAction":404,"./LexerCustomAction":405,"./LexerModeAction":407,"./LexerMoreAction":408,"./LexerPopModeAction":409,"./LexerPushModeAction":410,"./LexerSkipAction":411,"./LexerTypeAction":412,"./LoopEndState":414,"./NotSetTransition":415,"./ParserATNSimulator":418,"./PlusBlockStartState":419,"./PlusLoopbackState":420,"./PrecedencePredicateTransition":421,"./PredicateTransition":423,"./RangeTransition":428,"./RuleStartState":429,"./RuleStopState":430,"./RuleTransition":431,"./SetTransition":433,"./StarBlockStartState":435,"./StarLoopEntryState":436,"./StarLoopbackState":437,"./TokensStartState":438,"./WildcardTransition":440}],382:[function(require,module,exports){
+},{"../Decorators":368,"../Token":393,"../dfa/DFA":466,"../misc/Array2DHashSet":472,"../misc/BitSet":475,"../misc/IntervalSet":481,"../misc/UUID":486,"./ATN":401,"./ATNDeserializationOptions":404,"./ATNStateType":408,"./ActionTransition":410,"./AtomTransition":412,"./BasicBlockStartState":413,"./BasicState":414,"./BlockEndState":415,"./BlockStartState":416,"./DecisionState":421,"./EpsilonTransition":422,"./InvalidState":424,"./LexerChannelAction":428,"./LexerCustomAction":429,"./LexerModeAction":431,"./LexerMoreAction":432,"./LexerPopModeAction":433,"./LexerPushModeAction":434,"./LexerSkipAction":435,"./LexerTypeAction":436,"./LoopEndState":438,"./NotSetTransition":439,"./ParserATNSimulator":442,"./PlusBlockStartState":443,"./PlusLoopbackState":444,"./PrecedencePredicateTransition":445,"./PredicateTransition":447,"./RangeTransition":452,"./RuleStartState":453,"./RuleStopState":454,"./RuleTransition":455,"./SetTransition":457,"./StarBlockStartState":459,"./StarLoopEntryState":460,"./StarLoopbackState":461,"./TokensStartState":462,"./WildcardTransition":464}],406:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72684,7 +75669,7 @@ exports.ATNSimulator = ATNSimulator;
 })(ATNSimulator = exports.ATNSimulator || (exports.ATNSimulator = {}));
 exports.ATNSimulator = ATNSimulator;
 
-},{"../Decorators":344,"../dfa/DFAState":444,"./ATNConfigSet":379,"./PredictionContext":424}],383:[function(require,module,exports){
+},{"../Decorators":368,"../dfa/DFAState":468,"./ATNConfigSet":403,"./PredictionContext":448}],407:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72871,7 +75856,7 @@ exports.ATNState = ATNState;
     ATNState.INVALID_STATE_NUMBER = -1;
 })(ATNState = exports.ATNState || (exports.ATNState = {}));
 
-},{"../Decorators":344}],384:[function(require,module,exports){
+},{"../Decorators":368}],408:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72897,7 +75882,7 @@ var ATNStateType;
     ATNStateType[ATNStateType["LOOP_END"] = 12] = "LOOP_END";
 })(ATNStateType = exports.ATNStateType || (exports.ATNStateType = {}));
 
-},{}],385:[function(require,module,exports){
+},{}],409:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72917,7 +75902,7 @@ class AbstractPredicateTransition extends Transition_1.Transition {
 }
 exports.AbstractPredicateTransition = AbstractPredicateTransition;
 
-},{"./Transition":439}],386:[function(require,module,exports){
+},{"./Transition":463}],410:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -72973,7 +75958,7 @@ ActionTransition = __decorate([
 ], ActionTransition);
 exports.ActionTransition = ActionTransition;
 
-},{"../Decorators":344,"./Transition":439}],387:[function(require,module,exports){
+},{"../Decorators":368,"./Transition":463}],411:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73060,7 +76045,7 @@ AmbiguityInfo = __decorate([
 ], AmbiguityInfo);
 exports.AmbiguityInfo = AmbiguityInfo;
 
-},{"../Decorators":344,"./DecisionEventInfo":395}],388:[function(require,module,exports){
+},{"../Decorators":368,"./DecisionEventInfo":419}],412:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73118,7 +76103,7 @@ AtomTransition = __decorate([
 ], AtomTransition);
 exports.AtomTransition = AtomTransition;
 
-},{"../Decorators":344,"../misc/IntervalSet":457,"./Transition":439}],389:[function(require,module,exports){
+},{"../Decorators":368,"../misc/IntervalSet":481,"./Transition":463}],413:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73150,7 +76135,7 @@ __decorate([
 ], BasicBlockStartState.prototype, "stateType", null);
 exports.BasicBlockStartState = BasicBlockStartState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./BlockStartState":392}],390:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./BlockStartState":416}],414:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73182,7 +76167,7 @@ __decorate([
 ], BasicState.prototype, "stateType", null);
 exports.BasicState = BasicState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],391:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],415:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73211,7 +76196,7 @@ __decorate([
 ], BlockEndState.prototype, "stateType", null);
 exports.BlockEndState = BlockEndState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],392:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],416:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73225,7 +76210,7 @@ class BlockStartState extends DecisionState_1.DecisionState {
 }
 exports.BlockStartState = BlockStartState;
 
-},{"./DecisionState":397}],393:[function(require,module,exports){
+},{"./DecisionState":421}],417:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73295,7 +76280,7 @@ __decorate([
 ], ConflictInfo.prototype, "hashCode", null);
 exports.ConflictInfo = ConflictInfo;
 
-},{"../Decorators":344,"../misc/Utils":463}],394:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Utils":487}],418:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73355,7 +76340,7 @@ ContextSensitivityInfo = __decorate([
 ], ContextSensitivityInfo);
 exports.ContextSensitivityInfo = ContextSensitivityInfo;
 
-},{"../Decorators":344,"./DecisionEventInfo":395}],395:[function(require,module,exports){
+},{"../Decorators":368,"./DecisionEventInfo":419}],419:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73407,7 +76392,7 @@ DecisionEventInfo = __decorate([
 ], DecisionEventInfo);
 exports.DecisionEventInfo = DecisionEventInfo;
 
-},{"../Decorators":344}],396:[function(require,module,exports){
+},{"../Decorators":368}],420:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73620,7 +76605,7 @@ __decorate([
 ], DecisionInfo.prototype, "toString", null);
 exports.DecisionInfo = DecisionInfo;
 
-},{"../Decorators":344}],397:[function(require,module,exports){
+},{"../Decorators":368}],421:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73640,7 +76625,7 @@ class DecisionState extends ATNState_1.ATNState {
 }
 exports.DecisionState = DecisionState;
 
-},{"./ATNState":383}],398:[function(require,module,exports){
+},{"./ATNState":407}],422:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73706,7 +76691,7 @@ EpsilonTransition = __decorate([
 ], EpsilonTransition);
 exports.EpsilonTransition = EpsilonTransition;
 
-},{"../Decorators":344,"./Transition":439}],399:[function(require,module,exports){
+},{"../Decorators":368,"./Transition":463}],423:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73759,7 +76744,7 @@ ErrorInfo = __decorate([
 ], ErrorInfo);
 exports.ErrorInfo = ErrorInfo;
 
-},{"../Decorators":344,"./DecisionEventInfo":395}],400:[function(require,module,exports){
+},{"../Decorators":368,"./DecisionEventInfo":419}],424:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -73790,7 +76775,7 @@ __decorate([
 ], InvalidState.prototype, "stateType", null);
 exports.InvalidState = InvalidState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./BasicState":390}],401:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./BasicState":414}],425:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -74012,7 +76997,7 @@ LL1Analyzer = __decorate([
 ], LL1Analyzer);
 exports.LL1Analyzer = LL1Analyzer;
 
-},{"../Decorators":344,"../Token":369,"../misc/Array2DHashSet":448,"../misc/BitSet":451,"../misc/IntervalSet":457,"../misc/ObjectEqualityComparator":460,"./ATNConfig":378,"./AbstractPredicateTransition":385,"./NotSetTransition":415,"./PredictionContext":424,"./RuleStopState":430,"./RuleTransition":431,"./WildcardTransition":440}],402:[function(require,module,exports){
+},{"../Decorators":368,"../Token":393,"../misc/Array2DHashSet":472,"../misc/BitSet":475,"../misc/IntervalSet":481,"../misc/ObjectEqualityComparator":484,"./ATNConfig":402,"./AbstractPredicateTransition":409,"./NotSetTransition":439,"./PredictionContext":448,"./RuleStopState":454,"./RuleTransition":455,"./WildcardTransition":464}],426:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -74729,7 +77714,7 @@ exports.LexerATNSimulator = LexerATNSimulator;
 })(LexerATNSimulator = exports.LexerATNSimulator || (exports.LexerATNSimulator = {}));
 exports.LexerATNSimulator = LexerATNSimulator;
 
-},{"../Decorators":344,"../IntStream":350,"../Lexer":352,"../LexerNoViableAltException":354,"../Token":369,"../dfa/AcceptStateInfo":441,"../dfa/DFAState":444,"../misc/Interval":456,"./ATN":377,"./ATNConfig":378,"./ATNConfigSet":379,"./ATNSimulator":382,"./LexerActionExecutor":403,"./OrderedATNConfigSet":416,"./PredictionContext":424,"./RuleStopState":430,"assert":501}],403:[function(require,module,exports){
+},{"../Decorators":368,"../IntStream":374,"../Lexer":376,"../LexerNoViableAltException":378,"../Token":393,"../dfa/AcceptStateInfo":465,"../dfa/DFAState":468,"../misc/Interval":480,"./ATN":401,"./ATNConfig":402,"./ATNConfigSet":403,"./ATNSimulator":406,"./LexerActionExecutor":427,"./OrderedATNConfigSet":440,"./PredictionContext":448,"./RuleStopState":454,"assert":525}],427:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -74930,7 +77915,7 @@ LexerActionExecutor = __decorate([
 ], LexerActionExecutor);
 exports.LexerActionExecutor = LexerActionExecutor;
 
-},{"../Decorators":344,"../misc/ArrayEqualityComparator":449,"../misc/MurmurHash":459,"./LexerIndexedCustomAction":406}],404:[function(require,module,exports){
+},{"../Decorators":368,"../misc/ArrayEqualityComparator":473,"../misc/MurmurHash":483,"./LexerIndexedCustomAction":430}],428:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75035,7 +78020,7 @@ __decorate([
 ], LexerChannelAction.prototype, "toString", null);
 exports.LexerChannelAction = LexerChannelAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],405:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],429:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75164,7 +78149,7 @@ __decorate([
 ], LexerCustomAction.prototype, "equals", null);
 exports.LexerCustomAction = LexerCustomAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],406:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],430:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75299,7 +78284,7 @@ LexerIndexedCustomAction = __decorate([
 ], LexerIndexedCustomAction);
 exports.LexerIndexedCustomAction = LexerIndexedCustomAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],407:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],431:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75404,7 +78389,7 @@ __decorate([
 ], LexerModeAction.prototype, "toString", null);
 exports.LexerModeAction = LexerModeAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],408:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],432:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75500,7 +78485,7 @@ exports.LexerMoreAction = LexerMoreAction;
     LexerMoreAction.INSTANCE = new LexerMoreAction();
 })(LexerMoreAction = exports.LexerMoreAction || (exports.LexerMoreAction = {}));
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],409:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],433:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75596,7 +78581,7 @@ exports.LexerPopModeAction = LexerPopModeAction;
     LexerPopModeAction.INSTANCE = new LexerPopModeAction();
 })(LexerPopModeAction = exports.LexerPopModeAction || (exports.LexerPopModeAction = {}));
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],410:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],434:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75701,7 +78686,7 @@ __decorate([
 ], LexerPushModeAction.prototype, "toString", null);
 exports.LexerPushModeAction = LexerPushModeAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],411:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],435:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75797,7 +78782,7 @@ exports.LexerSkipAction = LexerSkipAction;
     LexerSkipAction.INSTANCE = new LexerSkipAction();
 })(LexerSkipAction = exports.LexerSkipAction || (exports.LexerSkipAction = {}));
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],412:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],436:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75901,7 +78886,7 @@ __decorate([
 ], LexerTypeAction.prototype, "toString", null);
 exports.LexerTypeAction = LexerTypeAction;
 
-},{"../Decorators":344,"../misc/MurmurHash":459}],413:[function(require,module,exports){
+},{"../Decorators":368,"../misc/MurmurHash":483}],437:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75953,7 +78938,7 @@ LookaheadEventInfo = __decorate([
 ], LookaheadEventInfo);
 exports.LookaheadEventInfo = LookaheadEventInfo;
 
-},{"../Decorators":344,"./DecisionEventInfo":395}],414:[function(require,module,exports){
+},{"../Decorators":368,"./DecisionEventInfo":419}],438:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -75982,7 +78967,7 @@ __decorate([
 ], LoopEndState.prototype, "stateType", null);
 exports.LoopEndState = LoopEndState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],415:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],439:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -76031,7 +79016,7 @@ NotSetTransition = __decorate([
 ], NotSetTransition);
 exports.NotSetTransition = NotSetTransition;
 
-},{"../Decorators":344,"./SetTransition":433}],416:[function(require,module,exports){
+},{"../Decorators":368,"./SetTransition":457}],440:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -76086,7 +79071,7 @@ __decorate([
 ], OrderedATNConfigSet.prototype, "canMerge", null);
 exports.OrderedATNConfigSet = OrderedATNConfigSet;
 
-},{"../Decorators":344,"./ATNConfigSet":379}],417:[function(require,module,exports){
+},{"../Decorators":368,"./ATNConfigSet":403}],441:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -76248,7 +79233,7 @@ ParseInfo = __decorate([
 ], ParseInfo);
 exports.ParseInfo = ParseInfo;
 
-},{"../Decorators":344}],418:[function(require,module,exports){
+},{"../Decorators":368}],442:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78521,7 +81506,7 @@ ParserATNSimulator = __decorate([
 ], ParserATNSimulator);
 exports.ParserATNSimulator = ParserATNSimulator;
 
-},{"../Decorators":344,"../IntStream":350,"../NoViableAltException":356,"../ParserRuleContext":360,"../Token":369,"../VocabularyImpl":375,"../dfa/AcceptStateInfo":441,"../dfa/DFAState":444,"../misc/Array2DHashSet":448,"../misc/Arrays":450,"../misc/BitSet":451,"../misc/IntegerList":454,"../misc/Interval":456,"../misc/ObjectEqualityComparator":460,"./ATN":377,"./ATNConfig":378,"./ATNConfigSet":379,"./ATNSimulator":382,"./ATNStateType":384,"./ActionTransition":386,"./AtomTransition":388,"./ConflictInfo":393,"./DecisionState":397,"./NotSetTransition":415,"./PredictionContext":424,"./PredictionContextCache":425,"./PredictionMode":426,"./RuleStopState":430,"./RuleTransition":431,"./SemanticContext":432,"./SetTransition":433,"./SimulatorState":434,"assert":501}],419:[function(require,module,exports){
+},{"../Decorators":368,"../IntStream":374,"../NoViableAltException":380,"../ParserRuleContext":384,"../Token":393,"../VocabularyImpl":399,"../dfa/AcceptStateInfo":465,"../dfa/DFAState":468,"../misc/Array2DHashSet":472,"../misc/Arrays":474,"../misc/BitSet":475,"../misc/IntegerList":478,"../misc/Interval":480,"../misc/ObjectEqualityComparator":484,"./ATN":401,"./ATNConfig":402,"./ATNConfigSet":403,"./ATNSimulator":406,"./ATNStateType":408,"./ActionTransition":410,"./AtomTransition":412,"./ConflictInfo":417,"./DecisionState":421,"./NotSetTransition":439,"./PredictionContext":448,"./PredictionContextCache":449,"./PredictionMode":450,"./RuleStopState":454,"./RuleTransition":455,"./SemanticContext":456,"./SetTransition":457,"./SimulatorState":458,"assert":525}],443:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78554,7 +81539,7 @@ __decorate([
 ], PlusBlockStartState.prototype, "stateType", null);
 exports.PlusBlockStartState = PlusBlockStartState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./BlockStartState":392}],420:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./BlockStartState":416}],444:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78585,7 +81570,7 @@ __decorate([
 ], PlusLoopbackState.prototype, "stateType", null);
 exports.PlusLoopbackState = PlusLoopbackState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./DecisionState":397}],421:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./DecisionState":421}],445:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78648,7 +81633,7 @@ PrecedencePredicateTransition = __decorate([
 ], PrecedencePredicateTransition);
 exports.PrecedencePredicateTransition = PrecedencePredicateTransition;
 
-},{"../Decorators":344,"./AbstractPredicateTransition":385,"./SemanticContext":432}],422:[function(require,module,exports){
+},{"../Decorators":368,"./AbstractPredicateTransition":409,"./SemanticContext":456}],446:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78711,7 +81696,7 @@ PredicateEvalInfo = __decorate([
 ], PredicateEvalInfo);
 exports.PredicateEvalInfo = PredicateEvalInfo;
 
-},{"../Decorators":344,"./DecisionEventInfo":395}],423:[function(require,module,exports){
+},{"../Decorators":368,"./DecisionEventInfo":419}],447:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -78777,7 +81762,7 @@ PredicateTransition = __decorate([
 ], PredicateTransition);
 exports.PredicateTransition = PredicateTransition;
 
-},{"../Decorators":344,"./AbstractPredicateTransition":385,"./SemanticContext":432}],424:[function(require,module,exports){
+},{"../Decorators":368,"./AbstractPredicateTransition":409,"./SemanticContext":456}],448:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -79468,7 +82453,7 @@ exports.SingletonPredictionContext = SingletonPredictionContext;
     PredictionContext.IdentityEqualityComparator = IdentityEqualityComparator;
 })(PredictionContext = exports.PredictionContext || (exports.PredictionContext = {}));
 
-},{"../Decorators":344,"../misc/Array2DHashMap":447,"../misc/Array2DHashSet":448,"../misc/Arrays":450,"../misc/MurmurHash":459,"./PredictionContextCache":425,"assert":501}],425:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashMap":471,"../misc/Array2DHashSet":472,"../misc/Arrays":474,"../misc/MurmurHash":483,"./PredictionContextCache":449,"assert":525}],449:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -79609,7 +82594,7 @@ PredictionContextCache.UNCACHED = new PredictionContextCache(false);
     PredictionContextCache.IdentityCommutativePredictionContextOperands = IdentityCommutativePredictionContextOperands;
 })(PredictionContextCache = exports.PredictionContextCache || (exports.PredictionContextCache = {}));
 
-},{"../Decorators":344,"../misc/Array2DHashMap":447,"../misc/ObjectEqualityComparator":460,"./PredictionContext":424,"assert":501}],426:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashMap":471,"../misc/ObjectEqualityComparator":484,"./PredictionContext":448,"assert":525}],450:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -79770,7 +82755,7 @@ var PredictionMode;
     PredictionMode.allConfigsInRuleStopStates = allConfigsInRuleStopStates;
 })(PredictionMode = exports.PredictionMode || (exports.PredictionMode = {}));
 
-},{"../Decorators":344,"../misc/Array2DHashMap":447,"../misc/MurmurHash":459,"./RuleStopState":430}],427:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashMap":471,"../misc/MurmurHash":483,"./RuleStopState":454}],451:[function(require,module,exports){
 (function (process){(function (){
 "use strict";
 /*!
@@ -80039,7 +83024,7 @@ __decorate([
 exports.ProfilingATNSimulator = ProfilingATNSimulator;
 
 }).call(this)}).call(this,require('_process'))
-},{"../Decorators":344,"./ATN":377,"./ATNSimulator":382,"./AmbiguityInfo":387,"./ContextSensitivityInfo":394,"./DecisionInfo":396,"./ErrorInfo":399,"./LookaheadEventInfo":413,"./ParserATNSimulator":418,"./PredicateEvalInfo":422,"./SemanticContext":432,"./SimulatorState":434,"_process":677}],428:[function(require,module,exports){
+},{"../Decorators":368,"./ATN":401,"./ATNSimulator":406,"./AmbiguityInfo":411,"./ContextSensitivityInfo":418,"./DecisionInfo":420,"./ErrorInfo":423,"./LookaheadEventInfo":437,"./ParserATNSimulator":442,"./PredicateEvalInfo":446,"./SemanticContext":456,"./SimulatorState":458,"_process":699}],452:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80097,7 +83082,7 @@ RangeTransition = __decorate([
 ], RangeTransition);
 exports.RangeTransition = RangeTransition;
 
-},{"../Decorators":344,"../misc/IntervalSet":457,"./Transition":439}],429:[function(require,module,exports){
+},{"../Decorators":368,"../misc/IntervalSet":481,"./Transition":463}],453:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80130,7 +83115,7 @@ __decorate([
 ], RuleStartState.prototype, "stateType", null);
 exports.RuleStartState = RuleStartState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],430:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],454:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80169,7 +83154,7 @@ __decorate([
 ], RuleStopState.prototype, "stateType", null);
 exports.RuleStopState = RuleStopState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],431:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],455:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80225,7 +83210,7 @@ RuleTransition = __decorate([
 ], RuleTransition);
 exports.RuleTransition = RuleTransition;
 
-},{"../Decorators":344,"./Transition":439}],432:[function(require,module,exports){
+},{"../Decorators":368,"./Transition":463}],456:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80705,7 +83690,7 @@ exports.SemanticContext = SemanticContext;
     SemanticContext.OR = OR;
 })(SemanticContext = exports.SemanticContext || (exports.SemanticContext = {}));
 
-},{"../Decorators":344,"../misc/Array2DHashSet":448,"../misc/ArrayEqualityComparator":449,"../misc/MurmurHash":459,"../misc/ObjectEqualityComparator":460,"../misc/Utils":463}],433:[function(require,module,exports){
+},{"../Decorators":368,"../misc/Array2DHashSet":472,"../misc/ArrayEqualityComparator":473,"../misc/MurmurHash":483,"../misc/ObjectEqualityComparator":484,"../misc/Utils":487}],457:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80771,7 +83756,7 @@ SetTransition = __decorate([
 ], SetTransition);
 exports.SetTransition = SetTransition;
 
-},{"../Decorators":344,"../Token":369,"../misc/IntervalSet":457,"./Transition":439}],434:[function(require,module,exports){
+},{"../Decorators":368,"../Token":393,"../misc/IntervalSet":481,"./Transition":463}],458:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80807,7 +83792,7 @@ SimulatorState = __decorate([
 ], SimulatorState);
 exports.SimulatorState = SimulatorState;
 
-},{"../Decorators":344,"../ParserRuleContext":360}],435:[function(require,module,exports){
+},{"../Decorators":368,"../ParserRuleContext":384}],459:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80835,7 +83820,7 @@ __decorate([
 ], StarBlockStartState.prototype, "stateType", null);
 exports.StarBlockStartState = StarBlockStartState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./BlockStartState":392}],436:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./BlockStartState":416}],460:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80892,7 +83877,7 @@ __decorate([
 ], StarLoopEntryState.prototype, "stateType", null);
 exports.StarLoopEntryState = StarLoopEntryState;
 
-},{"../Decorators":344,"../misc/BitSet":451,"./ATNStateType":384,"./DecisionState":397}],437:[function(require,module,exports){
+},{"../Decorators":368,"../misc/BitSet":475,"./ATNStateType":408,"./DecisionState":421}],461:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80923,7 +83908,7 @@ __decorate([
 ], StarLoopbackState.prototype, "stateType", null);
 exports.StarLoopbackState = StarLoopbackState;
 
-},{"../Decorators":344,"./ATNState":383,"./ATNStateType":384}],438:[function(require,module,exports){
+},{"../Decorators":368,"./ATNState":407,"./ATNStateType":408}],462:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -80952,7 +83937,7 @@ __decorate([
 ], TokensStartState.prototype, "stateType", null);
 exports.TokensStartState = TokensStartState;
 
-},{"../Decorators":344,"./ATNStateType":384,"./DecisionState":397}],439:[function(require,module,exports){
+},{"../Decorators":368,"./ATNStateType":408,"./DecisionState":421}],463:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81026,7 +84011,7 @@ Transition = __decorate([
 ], Transition);
 exports.Transition = Transition;
 
-},{"../Decorators":344}],440:[function(require,module,exports){
+},{"../Decorators":368}],464:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81074,7 +84059,7 @@ WildcardTransition = __decorate([
 ], WildcardTransition);
 exports.WildcardTransition = WildcardTransition;
 
-},{"../Decorators":344,"./Transition":439}],441:[function(require,module,exports){
+},{"../Decorators":368,"./Transition":463}],465:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81116,7 +84101,7 @@ class AcceptStateInfo {
 }
 exports.AcceptStateInfo = AcceptStateInfo;
 
-},{}],442:[function(require,module,exports){
+},{}],466:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81291,7 +84276,7 @@ DFA = __decorate([
 ], DFA);
 exports.DFA = DFA;
 
-},{"../Decorators":344,"../VocabularyImpl":375,"../atn/ATNConfigSet":379,"../atn/StarLoopEntryState":436,"../misc/Array2DHashSet":448,"../misc/ObjectEqualityComparator":460,"./DFASerializer":443,"./DFAState":444,"./LexerDFASerializer":445}],443:[function(require,module,exports){
+},{"../Decorators":368,"../VocabularyImpl":399,"../atn/ATNConfigSet":403,"../atn/StarLoopEntryState":460,"../misc/Array2DHashSet":472,"../misc/ObjectEqualityComparator":484,"./DFASerializer":467,"./DFAState":468,"./LexerDFASerializer":469}],467:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81433,7 +84418,7 @@ __decorate([
 ], DFASerializer.prototype, "toString", null);
 exports.DFASerializer = DFASerializer;
 
-},{"../Decorators":344,"../Recognizer":364,"../VocabularyImpl":375,"../atn/ATNSimulator":382,"../atn/PredictionContext":424}],444:[function(require,module,exports){
+},{"../Decorators":368,"../Recognizer":388,"../VocabularyImpl":399,"../atn/ATNSimulator":406,"../atn/PredictionContext":448}],468:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81664,7 +84649,7 @@ exports.DFAState = DFAState;
     DFAState.PredPrediction = PredPrediction;
 })(DFAState = exports.DFAState || (exports.DFAState = {}));
 
-},{"../Decorators":344,"../atn/ATN":377,"../atn/PredictionContext":424,"../misc/BitSet":451,"../misc/MurmurHash":459,"assert":501}],445:[function(require,module,exports){
+},{"../Decorators":368,"../atn/ATN":401,"../atn/PredictionContext":448,"../misc/BitSet":475,"../misc/MurmurHash":483,"assert":525}],469:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81701,7 +84686,7 @@ LexerDFASerializer = __decorate([
 ], LexerDFASerializer);
 exports.LexerDFASerializer = LexerDFASerializer;
 
-},{"../Decorators":344,"../VocabularyImpl":375,"./DFASerializer":443}],446:[function(require,module,exports){
+},{"../Decorators":368,"../VocabularyImpl":399,"./DFASerializer":467}],470:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81767,7 +84752,7 @@ __exportStar(require("./Vocabulary"), exports);
 __exportStar(require("./VocabularyImpl"), exports);
 __exportStar(require("./WritableToken"), exports);
 
-},{"./ANTLRErrorListener":331,"./ANTLRErrorStrategy":332,"./ANTLRInputStream":333,"./BailErrorStrategy":334,"./BufferedTokenStream":335,"./CharStream":336,"./CharStreams":337,"./CodePointBuffer":338,"./CodePointCharStream":339,"./CommonToken":340,"./CommonTokenFactory":341,"./CommonTokenStream":342,"./ConsoleErrorListener":343,"./DefaultErrorStrategy":345,"./Dependents":346,"./DiagnosticErrorListener":347,"./FailedPredicateException":348,"./InputMismatchException":349,"./IntStream":350,"./InterpreterRuleContext":351,"./Lexer":352,"./LexerInterpreter":353,"./LexerNoViableAltException":354,"./ListTokenSource":355,"./NoViableAltException":356,"./Parser":357,"./ParserErrorListener":358,"./ParserInterpreter":359,"./ParserRuleContext":360,"./ProxyErrorListener":361,"./ProxyParserErrorListener":362,"./RecognitionException":363,"./Recognizer":364,"./RuleContext":365,"./RuleContextWithAltNum":366,"./RuleDependency":367,"./RuleVersion":368,"./Token":369,"./TokenFactory":370,"./TokenSource":371,"./TokenStream":372,"./TokenStreamRewriter":373,"./Vocabulary":374,"./VocabularyImpl":375,"./WritableToken":376}],447:[function(require,module,exports){
+},{"./ANTLRErrorListener":355,"./ANTLRErrorStrategy":356,"./ANTLRInputStream":357,"./BailErrorStrategy":358,"./BufferedTokenStream":359,"./CharStream":360,"./CharStreams":361,"./CodePointBuffer":362,"./CodePointCharStream":363,"./CommonToken":364,"./CommonTokenFactory":365,"./CommonTokenStream":366,"./ConsoleErrorListener":367,"./DefaultErrorStrategy":369,"./Dependents":370,"./DiagnosticErrorListener":371,"./FailedPredicateException":372,"./InputMismatchException":373,"./IntStream":374,"./InterpreterRuleContext":375,"./Lexer":376,"./LexerInterpreter":377,"./LexerNoViableAltException":378,"./ListTokenSource":379,"./NoViableAltException":380,"./Parser":381,"./ParserErrorListener":382,"./ParserInterpreter":383,"./ParserRuleContext":384,"./ProxyErrorListener":385,"./ProxyParserErrorListener":386,"./RecognitionException":387,"./Recognizer":388,"./RuleContext":389,"./RuleContextWithAltNum":390,"./RuleDependency":391,"./RuleVersion":392,"./Token":393,"./TokenFactory":394,"./TokenSource":395,"./TokenStream":396,"./TokenStreamRewriter":397,"./Vocabulary":398,"./VocabularyImpl":399,"./WritableToken":400}],471:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -81850,7 +84835,7 @@ class Array2DHashMap {
 }
 exports.Array2DHashMap = Array2DHashMap;
 
-},{"./Array2DHashSet":448}],448:[function(require,module,exports){
+},{"./Array2DHashSet":472}],472:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -82217,7 +85202,7 @@ __decorate([
 ], Array2DHashSet.prototype, "createBuckets", null);
 exports.Array2DHashSet = Array2DHashSet;
 
-},{"../Decorators":344,"./DefaultEqualityComparator":453,"./MurmurHash":459,"assert":501}],449:[function(require,module,exports){
+},{"../Decorators":368,"./DefaultEqualityComparator":477,"./MurmurHash":483,"assert":525}],473:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -82289,7 +85274,7 @@ __decorate([
 ], ArrayEqualityComparator.prototype, "equals", null);
 exports.ArrayEqualityComparator = ArrayEqualityComparator;
 
-},{"../Decorators":344,"./MurmurHash":459,"./ObjectEqualityComparator":460}],450:[function(require,module,exports){
+},{"../Decorators":368,"./MurmurHash":483,"./ObjectEqualityComparator":484}],474:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -82359,7 +85344,7 @@ var Arrays;
     Arrays.toString = toString;
 })(Arrays = exports.Arrays || (exports.Arrays = {}));
 
-},{}],451:[function(require,module,exports){
+},{}],475:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83031,7 +86016,7 @@ class BitSetIterator {
     [Symbol.iterator]() { return this; }
 }
 
-},{"./MurmurHash":459,"util":732}],452:[function(require,module,exports){
+},{"./MurmurHash":483,"util":754}],476:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83052,7 +86037,7 @@ function isSupplementaryCodePoint(ch) {
 }
 exports.isSupplementaryCodePoint = isSupplementaryCodePoint;
 
-},{}],453:[function(require,module,exports){
+},{}],477:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83123,7 +86108,7 @@ __decorate([
 ], DefaultEqualityComparator.prototype, "equals", null);
 exports.DefaultEqualityComparator = DefaultEqualityComparator;
 
-},{"../Decorators":344,"./MurmurHash":459,"./ObjectEqualityComparator":460}],454:[function(require,module,exports){
+},{"../Decorators":368,"./MurmurHash":483,"./ObjectEqualityComparator":484}],478:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83417,7 +86402,7 @@ __decorate([
 ], IntegerList.prototype, "toString", null);
 exports.IntegerList = IntegerList;
 
-},{"../Decorators":344,"./Arrays":450}],455:[function(require,module,exports){
+},{"../Decorators":368,"./Arrays":474}],479:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83447,7 +86432,7 @@ class IntegerStack extends IntegerList_1.IntegerList {
 }
 exports.IntegerStack = IntegerStack;
 
-},{"./IntegerList":454}],456:[function(require,module,exports){
+},{"./IntegerList":478}],480:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -83590,7 +86575,7 @@ __decorate([
 ], Interval.prototype, "toString", null);
 exports.Interval = Interval;
 
-},{"../Decorators":344}],457:[function(require,module,exports){
+},{"../Decorators":368}],481:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84236,7 +87221,7 @@ __decorate([
 ], IntervalSet, "subtract", null);
 exports.IntervalSet = IntervalSet;
 
-},{"../Decorators":344,"../Lexer":352,"../Token":369,"./ArrayEqualityComparator":449,"./IntegerList":454,"./Interval":456,"./MurmurHash":459}],458:[function(require,module,exports){
+},{"../Decorators":368,"../Lexer":376,"../Token":393,"./ArrayEqualityComparator":473,"./IntegerList":478,"./Interval":480,"./MurmurHash":483}],482:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84269,7 +87254,7 @@ class MultiMap extends Map {
 }
 exports.MultiMap = MultiMap;
 
-},{}],459:[function(require,module,exports){
+},{}],483:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84384,7 +87369,7 @@ var MurmurHash;
     }
 })(MurmurHash = exports.MurmurHash || (exports.MurmurHash = {}));
 
-},{}],460:[function(require,module,exports){
+},{}],484:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84443,7 +87428,7 @@ __decorate([
 ], ObjectEqualityComparator.prototype, "equals", null);
 exports.ObjectEqualityComparator = ObjectEqualityComparator;
 
-},{"../Decorators":344}],461:[function(require,module,exports){
+},{"../Decorators":368}],485:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84472,7 +87457,7 @@ class ParseCancellationException extends Error {
 }
 exports.ParseCancellationException = ParseCancellationException;
 
-},{}],462:[function(require,module,exports){
+},{}],486:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84526,7 +87511,7 @@ class UUID {
 }
 exports.UUID = UUID;
 
-},{"./MurmurHash":459}],463:[function(require,module,exports){
+},{"./MurmurHash":483}],487:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84701,7 +87686,7 @@ exports.toCharArray = toCharArray;
 // 	return s;
 // }
 
-},{}],464:[function(require,module,exports){
+},{}],488:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84846,7 +87831,7 @@ __decorate([
 ], AbstractParseTreeVisitor.prototype, "shouldVisitNextChild", null);
 exports.AbstractParseTreeVisitor = AbstractParseTreeVisitor;
 
-},{"../Decorators":344}],465:[function(require,module,exports){
+},{"../Decorators":368}],489:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84882,7 +87867,7 @@ __decorate([
 ], ErrorNode.prototype, "accept", null);
 exports.ErrorNode = ErrorNode;
 
-},{"../Decorators":344,"./TerminalNode":467}],466:[function(require,module,exports){
+},{"../Decorators":368,"./TerminalNode":491}],490:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84894,7 +87879,7 @@ class RuleNode {
 }
 exports.RuleNode = RuleNode;
 
-},{}],467:[function(require,module,exports){
+},{}],491:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -84986,7 +87971,7 @@ __decorate([
 ], TerminalNode.prototype, "toString", null);
 exports.TerminalNode = TerminalNode;
 
-},{"../Decorators":344,"../Token":369,"../misc/Interval":456}],468:[function(require,module,exports){
+},{"../Decorators":368,"../Token":393,"../misc/Interval":480}],492:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -85230,7 +88215,7 @@ __decorate([
 ], Trees, "getRootOfSubtreeEnclosingRegion", null);
 exports.Trees = Trees;
 
-},{"../CommonToken":340,"../Decorators":344,"../Parser":357,"../ParserRuleContext":360,"../Token":369,"../atn/ATN":377,"../misc/Utils":463,"./ErrorNode":465,"./RuleNode":466,"./TerminalNode":467}],469:[function(require,module,exports){
+},{"../CommonToken":364,"../Decorators":368,"../Parser":381,"../ParserRuleContext":384,"../Token":393,"../atn/ATN":401,"../misc/Utils":487,"./ErrorNode":489,"./RuleNode":490,"./TerminalNode":491}],493:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -85254,7 +88239,7 @@ class Chunk {
 }
 exports.Chunk = Chunk;
 
-},{}],470:[function(require,module,exports){
+},{}],494:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -85434,7 +88419,7 @@ ParseTreeMatch = __decorate([
 ], ParseTreeMatch);
 exports.ParseTreeMatch = ParseTreeMatch;
 
-},{"../../Decorators":344}],471:[function(require,module,exports){
+},{"../../Decorators":368}],495:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -85592,7 +88577,7 @@ ParseTreePattern = __decorate([
 ], ParseTreePattern);
 exports.ParseTreePattern = ParseTreePattern;
 
-},{"../../Decorators":344,"../xpath/XPath":477}],472:[function(require,module,exports){
+},{"../../Decorators":368,"../xpath/XPath":501}],496:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86070,7 +89055,7 @@ exports.ParseTreePatternMatcher = ParseTreePatternMatcher;
     ParseTreePatternMatcher.StartRuleDoesNotConsumeFullPattern = StartRuleDoesNotConsumeFullPattern;
 })(ParseTreePatternMatcher = exports.ParseTreePatternMatcher || (exports.ParseTreePatternMatcher = {}));
 
-},{"../../BailErrorStrategy":334,"../../CharStreams":337,"../../CommonTokenStream":342,"../../Decorators":344,"../../ListTokenSource":355,"../../ParserInterpreter":359,"../../ParserRuleContext":360,"../../RecognitionException":363,"../../Token":369,"../../misc/MultiMap":458,"../../misc/ParseCancellationException":461,"../RuleNode":466,"../TerminalNode":467,"./ParseTreeMatch":470,"./ParseTreePattern":471,"./RuleTagToken":473,"./TagChunk":474,"./TextChunk":475,"./TokenTagToken":476}],473:[function(require,module,exports){
+},{"../../BailErrorStrategy":358,"../../CharStreams":361,"../../CommonTokenStream":366,"../../Decorators":368,"../../ListTokenSource":379,"../../ParserInterpreter":383,"../../ParserRuleContext":384,"../../RecognitionException":387,"../../Token":393,"../../misc/MultiMap":482,"../../misc/ParseCancellationException":485,"../RuleNode":490,"../TerminalNode":491,"./ParseTreeMatch":494,"./ParseTreePattern":495,"./RuleTagToken":497,"./TagChunk":498,"./TextChunk":499,"./TokenTagToken":500}],497:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86268,7 +89253,7 @@ RuleTagToken = __decorate([
 ], RuleTagToken);
 exports.RuleTagToken = RuleTagToken;
 
-},{"../../Decorators":344,"../../Token":369}],474:[function(require,module,exports){
+},{"../../Decorators":368,"../../Token":393}],498:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86355,7 +89340,7 @@ __decorate([
 ], TagChunk.prototype, "toString", null);
 exports.TagChunk = TagChunk;
 
-},{"../../Decorators":344,"./Chunk":469}],475:[function(require,module,exports){
+},{"../../Decorators":368,"./Chunk":493}],499:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86425,7 +89410,7 @@ TextChunk = __decorate([
 ], TextChunk);
 exports.TextChunk = TextChunk;
 
-},{"../../Decorators":344,"./Chunk":469}],476:[function(require,module,exports){
+},{"../../Decorators":368,"./Chunk":493}],500:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86520,7 +89505,7 @@ TokenTagToken = __decorate([
 ], TokenTagToken);
 exports.TokenTagToken = TokenTagToken;
 
-},{"../../CommonToken":340,"../../Decorators":344}],477:[function(require,module,exports){
+},{"../../CommonToken":364,"../../Decorators":368}],501:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86717,7 +89702,7 @@ exports.XPath = XPath;
 XPath.WILDCARD = "*"; // word not operator/separator
 XPath.NOT = "!"; // word for invert operator
 
-},{"../../CharStreams":337,"../../CommonTokenStream":342,"../../LexerNoViableAltException":354,"../../ParserRuleContext":360,"../../Token":369,"./XPathLexer":479,"./XPathLexerErrorListener":480,"./XPathRuleAnywhereElement":481,"./XPathRuleElement":482,"./XPathTokenAnywhereElement":483,"./XPathTokenElement":484,"./XPathWildcardAnywhereElement":485,"./XPathWildcardElement":486}],478:[function(require,module,exports){
+},{"../../CharStreams":361,"../../CommonTokenStream":366,"../../LexerNoViableAltException":378,"../../ParserRuleContext":384,"../../Token":393,"./XPathLexer":503,"./XPathLexerErrorListener":504,"./XPathRuleAnywhereElement":505,"./XPathRuleElement":506,"./XPathTokenAnywhereElement":507,"./XPathTokenElement":508,"./XPathWildcardAnywhereElement":509,"./XPathWildcardElement":510}],502:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -86752,7 +89737,7 @@ __decorate([
 ], XPathElement.prototype, "toString", null);
 exports.XPathElement = XPathElement;
 
-},{"../../Decorators":344}],479:[function(require,module,exports){
+},{"../../Decorators":368}],503:[function(require,module,exports){
 "use strict";
 // Generated from XPathLexer.g4 by ANTLR 4.9.0-SNAPSHOT
 Object.defineProperty(exports, "__esModule", { value: true });
@@ -87227,7 +90212,7 @@ XPathLexer._serializedATN = Utils.join([
     XPathLexer._serializedATNSegment1,
 ], "");
 
-},{"../../Lexer":352,"../../VocabularyImpl":375,"../../atn/ATNDeserializer":381,"../../atn/LexerATNSimulator":402,"../../misc/Utils":463}],480:[function(require,module,exports){
+},{"../../Lexer":376,"../../VocabularyImpl":399,"../../atn/ATNDeserializer":405,"../../atn/LexerATNSimulator":426,"../../misc/Utils":487}],504:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87252,7 +90237,7 @@ __decorate([
 ], XPathLexerErrorListener.prototype, "syntaxError", null);
 exports.XPathLexerErrorListener = XPathLexerErrorListener;
 
-},{"../../Decorators":344}],481:[function(require,module,exports){
+},{"../../Decorators":368}],505:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87286,7 +90271,7 @@ __decorate([
 ], XPathRuleAnywhereElement.prototype, "evaluate", null);
 exports.XPathRuleAnywhereElement = XPathRuleAnywhereElement;
 
-},{"../../Decorators":344,"../Trees":468,"./XPathElement":478}],482:[function(require,module,exports){
+},{"../../Decorators":368,"../Trees":492,"./XPathElement":502}],506:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87329,7 +90314,7 @@ __decorate([
 ], XPathRuleElement.prototype, "evaluate", null);
 exports.XPathRuleElement = XPathRuleElement;
 
-},{"../../Decorators":344,"../../ParserRuleContext":360,"../Trees":468,"./XPathElement":478}],483:[function(require,module,exports){
+},{"../../Decorators":368,"../../ParserRuleContext":384,"../Trees":492,"./XPathElement":502}],507:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87361,7 +90346,7 @@ __decorate([
 ], XPathTokenAnywhereElement.prototype, "evaluate", null);
 exports.XPathTokenAnywhereElement = XPathTokenAnywhereElement;
 
-},{"../../Decorators":344,"../Trees":468,"./XPathElement":478}],484:[function(require,module,exports){
+},{"../../Decorators":368,"../Trees":492,"./XPathElement":502}],508:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87404,7 +90389,7 @@ __decorate([
 ], XPathTokenElement.prototype, "evaluate", null);
 exports.XPathTokenElement = XPathTokenElement;
 
-},{"../../Decorators":344,"../TerminalNode":467,"../Trees":468,"./XPathElement":478}],485:[function(require,module,exports){
+},{"../../Decorators":368,"../TerminalNode":491,"../Trees":492,"./XPathElement":502}],509:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87440,7 +90425,7 @@ __decorate([
 ], XPathWildcardAnywhereElement.prototype, "evaluate", null);
 exports.XPathWildcardAnywhereElement = XPathWildcardAnywhereElement;
 
-},{"../../Decorators":344,"../Trees":468,"./XPath":477,"./XPathElement":478}],486:[function(require,module,exports){
+},{"../../Decorators":368,"../Trees":492,"./XPath":501,"./XPathElement":502}],510:[function(require,module,exports){
 "use strict";
 /*!
  * Copyright 2016 The ANTLR Project. All rights reserved.
@@ -87480,7 +90465,7 @@ __decorate([
 ], XPathWildcardElement.prototype, "evaluate", null);
 exports.XPathWildcardElement = XPathWildcardElement;
 
-},{"../../Decorators":344,"../Trees":468,"./XPath":477,"./XPathElement":478}],487:[function(require,module,exports){
+},{"../../Decorators":368,"../Trees":492,"./XPath":501,"./XPathElement":502}],511:[function(require,module,exports){
 var asn1 = exports;
 
 asn1.bignum = require('bn.js');
@@ -87491,7 +90476,7 @@ asn1.constants = require('./asn1/constants');
 asn1.decoders = require('./asn1/decoders');
 asn1.encoders = require('./asn1/encoders');
 
-},{"./asn1/api":488,"./asn1/base":490,"./asn1/constants":494,"./asn1/decoders":496,"./asn1/encoders":499,"bn.js":507}],488:[function(require,module,exports){
+},{"./asn1/api":512,"./asn1/base":514,"./asn1/constants":518,"./asn1/decoders":520,"./asn1/encoders":523,"bn.js":531}],512:[function(require,module,exports){
 var asn1 = require('../asn1');
 var inherits = require('inherits');
 
@@ -87554,7 +90539,7 @@ Entity.prototype.encode = function encode(data, enc, /* internal */ reporter) {
   return this._getEncoder(enc).encode(data, reporter);
 };
 
-},{"../asn1":487,"inherits":639,"vm":733}],489:[function(require,module,exports){
+},{"../asn1":511,"inherits":662,"vm":755}],513:[function(require,module,exports){
 var inherits = require('inherits');
 var Reporter = require('../base').Reporter;
 var Buffer = require('buffer').Buffer;
@@ -87672,7 +90657,7 @@ EncoderBuffer.prototype.join = function join(out, offset) {
   return out;
 };
 
-},{"../base":490,"buffer":542,"inherits":639}],490:[function(require,module,exports){
+},{"../base":514,"buffer":565,"inherits":662}],514:[function(require,module,exports){
 var base = exports;
 
 base.Reporter = require('./reporter').Reporter;
@@ -87680,7 +90665,7 @@ base.DecoderBuffer = require('./buffer').DecoderBuffer;
 base.EncoderBuffer = require('./buffer').EncoderBuffer;
 base.Node = require('./node');
 
-},{"./buffer":489,"./node":491,"./reporter":492}],491:[function(require,module,exports){
+},{"./buffer":513,"./node":515,"./reporter":516}],515:[function(require,module,exports){
 var Reporter = require('../base').Reporter;
 var EncoderBuffer = require('../base').EncoderBuffer;
 var DecoderBuffer = require('../base').DecoderBuffer;
@@ -88316,7 +91301,7 @@ Node.prototype._isPrintstr = function isPrintstr(str) {
   return /^[A-Za-z0-9 '\(\)\+,\-\.\/:=\?]*$/.test(str);
 };
 
-},{"../base":490,"minimalistic-assert":656}],492:[function(require,module,exports){
+},{"../base":514,"minimalistic-assert":679}],516:[function(require,module,exports){
 var inherits = require('inherits');
 
 function Reporter(options) {
@@ -88439,7 +91424,7 @@ ReporterError.prototype.rethrow = function rethrow(msg) {
   return this;
 };
 
-},{"inherits":639}],493:[function(require,module,exports){
+},{"inherits":662}],517:[function(require,module,exports){
 var constants = require('../constants');
 
 exports.tagClass = {
@@ -88483,7 +91468,7 @@ exports.tag = {
 };
 exports.tagByName = constants._reverse(exports.tag);
 
-},{"../constants":494}],494:[function(require,module,exports){
+},{"../constants":518}],518:[function(require,module,exports){
 var constants = exports;
 
 // Helper
@@ -88504,7 +91489,7 @@ constants._reverse = function reverse(map) {
 
 constants.der = require('./der');
 
-},{"./der":493}],495:[function(require,module,exports){
+},{"./der":517}],519:[function(require,module,exports){
 var inherits = require('inherits');
 
 var asn1 = require('../../asn1');
@@ -88830,13 +91815,13 @@ function derDecodeLen(buf, primitive, fail) {
   return len;
 }
 
-},{"../../asn1":487,"inherits":639}],496:[function(require,module,exports){
+},{"../../asn1":511,"inherits":662}],520:[function(require,module,exports){
 var decoders = exports;
 
 decoders.der = require('./der');
 decoders.pem = require('./pem');
 
-},{"./der":495,"./pem":497}],497:[function(require,module,exports){
+},{"./der":519,"./pem":521}],521:[function(require,module,exports){
 var inherits = require('inherits');
 var Buffer = require('buffer').Buffer;
 
@@ -88887,7 +91872,7 @@ PEMDecoder.prototype.decode = function decode(data, options) {
   return DERDecoder.prototype.decode.call(this, input, options);
 };
 
-},{"./der":495,"buffer":542,"inherits":639}],498:[function(require,module,exports){
+},{"./der":519,"buffer":565,"inherits":662}],522:[function(require,module,exports){
 var inherits = require('inherits');
 var Buffer = require('buffer').Buffer;
 
@@ -89184,13 +92169,13 @@ function encodeTag(tag, primitive, cls, reporter) {
   return res;
 }
 
-},{"../../asn1":487,"buffer":542,"inherits":639}],499:[function(require,module,exports){
+},{"../../asn1":511,"buffer":565,"inherits":662}],523:[function(require,module,exports){
 var encoders = exports;
 
 encoders.der = require('./der');
 encoders.pem = require('./pem');
 
-},{"./der":498,"./pem":500}],500:[function(require,module,exports){
+},{"./der":522,"./pem":524}],524:[function(require,module,exports){
 var inherits = require('inherits');
 
 var DEREncoder = require('./der');
@@ -89213,7 +92198,7 @@ PEMEncoder.prototype.encode = function encode(data, options) {
   return out.join('\n');
 };
 
-},{"./der":498,"inherits":639}],501:[function(require,module,exports){
+},{"./der":522,"inherits":662}],525:[function(require,module,exports){
 (function (global){(function (){
 'use strict';
 
@@ -89723,7 +92708,7 @@ var objectKeys = Object.keys || function (obj) {
 };
 
 }).call(this)}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"object.assign/polyfill":662,"util/":504}],502:[function(require,module,exports){
+},{"object.assign/polyfill":685,"util/":528}],526:[function(require,module,exports){
 if (typeof Object.create === 'function') {
   // implementation from standard node.js 'util' module
   module.exports = function inherits(ctor, superCtor) {
@@ -89748,14 +92733,14 @@ if (typeof Object.create === 'function') {
   }
 }
 
-},{}],503:[function(require,module,exports){
+},{}],527:[function(require,module,exports){
 module.exports = function isBuffer(arg) {
   return arg && typeof arg === 'object'
     && typeof arg.copy === 'function'
     && typeof arg.fill === 'function'
     && typeof arg.readUInt8 === 'function';
 }
-},{}],504:[function(require,module,exports){
+},{}],528:[function(require,module,exports){
 (function (process,global){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -90345,7 +93330,7 @@ function hasOwnProperty(obj, prop) {
 }
 
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./support/isBuffer":503,"_process":677,"inherits":502}],505:[function(require,module,exports){
+},{"./support/isBuffer":527,"_process":699,"inherits":526}],529:[function(require,module,exports){
 (function (global){(function (){
 'use strict';
 
@@ -90366,7 +93351,7 @@ module.exports = function availableTypedArrays() {
 };
 
 }).call(this)}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"possible-typed-array-names":675}],506:[function(require,module,exports){
+},{"possible-typed-array-names":697}],530:[function(require,module,exports){
 'use strict'
 
 exports.byteLength = byteLength
@@ -90518,7 +93503,7 @@ function fromByteArray (uint8) {
   return parts.join('')
 }
 
-},{}],507:[function(require,module,exports){
+},{}],531:[function(require,module,exports){
 (function (module, exports) {
   'use strict';
 
@@ -93967,7 +96952,7 @@ function fromByteArray (uint8) {
   };
 })(typeof module === 'undefined' || module, this);
 
-},{"buffer":510}],508:[function(require,module,exports){
+},{"buffer":534}],532:[function(require,module,exports){
 var r;
 
 module.exports = function rand(len) {
@@ -94034,7 +97019,7 @@ if (typeof self === 'object') {
   }
 }
 
-},{"crypto":510}],509:[function(require,module,exports){
+},{"crypto":534}],533:[function(require,module,exports){
 (function (process,global){(function (){
 module.exports = process.hrtime || hrtime
 
@@ -94065,9 +97050,9 @@ function hrtime(previousTimestamp){
   return [seconds,nanoseconds]
 }
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":677}],510:[function(require,module,exports){
+},{"_process":699}],534:[function(require,module,exports){
 
-},{}],511:[function(require,module,exports){
+},{}],535:[function(require,module,exports){
 // based on the aes implimentation in triple sec
 // https://github.com/keybase/triplesec
 // which is in turn based on the one from crypto-js
@@ -94297,7 +97282,7 @@ AES.prototype.scrub = function () {
 
 module.exports.AES = AES
 
-},{"safe-buffer":698}],512:[function(require,module,exports){
+},{"safe-buffer":720}],536:[function(require,module,exports){
 var aes = require('./aes')
 var Buffer = require('safe-buffer').Buffer
 var Transform = require('cipher-base')
@@ -94416,7 +97401,7 @@ StreamCipher.prototype.setAAD = function setAAD (buf) {
 
 module.exports = StreamCipher
 
-},{"./aes":511,"./ghash":516,"./incr32":517,"buffer-xor":541,"cipher-base":551,"inherits":639,"safe-buffer":698}],513:[function(require,module,exports){
+},{"./aes":535,"./ghash":540,"./incr32":541,"buffer-xor":564,"cipher-base":574,"inherits":662,"safe-buffer":720}],537:[function(require,module,exports){
 var ciphers = require('./encrypter')
 var deciphers = require('./decrypter')
 var modes = require('./modes/list.json')
@@ -94431,7 +97416,7 @@ exports.createDecipher = exports.Decipher = deciphers.createDecipher
 exports.createDecipheriv = exports.Decipheriv = deciphers.createDecipheriv
 exports.listCiphers = exports.getCiphers = getCiphers
 
-},{"./decrypter":514,"./encrypter":515,"./modes/list.json":525}],514:[function(require,module,exports){
+},{"./decrypter":538,"./encrypter":539,"./modes/list.json":549}],538:[function(require,module,exports){
 var AuthCipher = require('./authCipher')
 var Buffer = require('safe-buffer').Buffer
 var MODES = require('./modes')
@@ -94557,7 +97542,7 @@ function createDecipher (suite, password) {
 exports.createDecipher = createDecipher
 exports.createDecipheriv = createDecipheriv
 
-},{"./aes":511,"./authCipher":512,"./modes":524,"./streamCipher":527,"cipher-base":551,"evp_bytestokey":607,"inherits":639,"safe-buffer":698}],515:[function(require,module,exports){
+},{"./aes":535,"./authCipher":536,"./modes":548,"./streamCipher":551,"cipher-base":574,"evp_bytestokey":630,"inherits":662,"safe-buffer":720}],539:[function(require,module,exports){
 var MODES = require('./modes')
 var AuthCipher = require('./authCipher')
 var Buffer = require('safe-buffer').Buffer
@@ -94673,7 +97658,7 @@ function createCipher (suite, password) {
 exports.createCipheriv = createCipheriv
 exports.createCipher = createCipher
 
-},{"./aes":511,"./authCipher":512,"./modes":524,"./streamCipher":527,"cipher-base":551,"evp_bytestokey":607,"inherits":639,"safe-buffer":698}],516:[function(require,module,exports){
+},{"./aes":535,"./authCipher":536,"./modes":548,"./streamCipher":551,"cipher-base":574,"evp_bytestokey":630,"inherits":662,"safe-buffer":720}],540:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 var ZEROES = Buffer.alloc(16, 0)
 
@@ -94764,7 +97749,7 @@ GHASH.prototype.final = function (abl, bl) {
 
 module.exports = GHASH
 
-},{"safe-buffer":698}],517:[function(require,module,exports){
+},{"safe-buffer":720}],541:[function(require,module,exports){
 function incr32 (iv) {
   var len = iv.length
   var item
@@ -94781,7 +97766,7 @@ function incr32 (iv) {
 }
 module.exports = incr32
 
-},{}],518:[function(require,module,exports){
+},{}],542:[function(require,module,exports){
 var xor = require('buffer-xor')
 
 exports.encrypt = function (self, block) {
@@ -94800,7 +97785,7 @@ exports.decrypt = function (self, block) {
   return xor(out, pad)
 }
 
-},{"buffer-xor":541}],519:[function(require,module,exports){
+},{"buffer-xor":564}],543:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 var xor = require('buffer-xor')
 
@@ -94835,7 +97820,7 @@ exports.encrypt = function (self, data, decrypt) {
   return out
 }
 
-},{"buffer-xor":541,"safe-buffer":698}],520:[function(require,module,exports){
+},{"buffer-xor":564,"safe-buffer":720}],544:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 
 function encryptByte (self, byteParam, decrypt) {
@@ -94879,7 +97864,7 @@ exports.encrypt = function (self, chunk, decrypt) {
   return out
 }
 
-},{"safe-buffer":698}],521:[function(require,module,exports){
+},{"safe-buffer":720}],545:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 
 function encryptByte (self, byteParam, decrypt) {
@@ -94906,7 +97891,7 @@ exports.encrypt = function (self, chunk, decrypt) {
   return out
 }
 
-},{"safe-buffer":698}],522:[function(require,module,exports){
+},{"safe-buffer":720}],546:[function(require,module,exports){
 var xor = require('buffer-xor')
 var Buffer = require('safe-buffer').Buffer
 var incr32 = require('../incr32')
@@ -94938,7 +97923,7 @@ exports.encrypt = function (self, chunk) {
   return xor(chunk, pad)
 }
 
-},{"../incr32":517,"buffer-xor":541,"safe-buffer":698}],523:[function(require,module,exports){
+},{"../incr32":541,"buffer-xor":564,"safe-buffer":720}],547:[function(require,module,exports){
 exports.encrypt = function (self, block) {
   return self._cipher.encryptBlock(block)
 }
@@ -94947,7 +97932,7 @@ exports.decrypt = function (self, block) {
   return self._cipher.decryptBlock(block)
 }
 
-},{}],524:[function(require,module,exports){
+},{}],548:[function(require,module,exports){
 var modeModules = {
   ECB: require('./ecb'),
   CBC: require('./cbc'),
@@ -94967,7 +97952,7 @@ for (var key in modes) {
 
 module.exports = modes
 
-},{"./cbc":518,"./cfb":519,"./cfb1":520,"./cfb8":521,"./ctr":522,"./ecb":523,"./list.json":525,"./ofb":526}],525:[function(require,module,exports){
+},{"./cbc":542,"./cfb":543,"./cfb1":544,"./cfb8":545,"./ctr":546,"./ecb":547,"./list.json":549,"./ofb":550}],549:[function(require,module,exports){
 module.exports={
   "aes-128-ecb": {
     "cipher": "AES",
@@ -95160,7 +98145,7 @@ module.exports={
   }
 }
 
-},{}],526:[function(require,module,exports){
+},{}],550:[function(require,module,exports){
 (function (Buffer){(function (){
 var xor = require('buffer-xor')
 
@@ -95180,7 +98165,7 @@ exports.encrypt = function (self, chunk) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"buffer":542,"buffer-xor":541}],527:[function(require,module,exports){
+},{"buffer":565,"buffer-xor":564}],551:[function(require,module,exports){
 var aes = require('./aes')
 var Buffer = require('safe-buffer').Buffer
 var Transform = require('cipher-base')
@@ -95209,7 +98194,7 @@ StreamCipher.prototype._final = function () {
 
 module.exports = StreamCipher
 
-},{"./aes":511,"cipher-base":551,"inherits":639,"safe-buffer":698}],528:[function(require,module,exports){
+},{"./aes":535,"cipher-base":574,"inherits":662,"safe-buffer":720}],552:[function(require,module,exports){
 var DES = require('browserify-des')
 var aes = require('browserify-aes/browser')
 var aesModes = require('browserify-aes/modes')
@@ -95278,7 +98263,7 @@ exports.createDecipher = exports.Decipher = createDecipher
 exports.createDecipheriv = exports.Decipheriv = createDecipheriv
 exports.listCiphers = exports.getCiphers = getCiphers
 
-},{"browserify-aes/browser":513,"browserify-aes/modes":524,"browserify-des":529,"browserify-des/modes":530,"evp_bytestokey":607}],529:[function(require,module,exports){
+},{"browserify-aes/browser":537,"browserify-aes/modes":548,"browserify-des":553,"browserify-des/modes":554,"evp_bytestokey":630}],553:[function(require,module,exports){
 var CipherBase = require('cipher-base')
 var des = require('des.js')
 var inherits = require('inherits')
@@ -95330,7 +98315,7 @@ DES.prototype._final = function () {
   return Buffer.from(this._des.final())
 }
 
-},{"cipher-base":551,"des.js":570,"inherits":639,"safe-buffer":698}],530:[function(require,module,exports){
+},{"cipher-base":574,"des.js":593,"inherits":662,"safe-buffer":720}],554:[function(require,module,exports){
 exports['des-ecb'] = {
   key: 8,
   iv: 0
@@ -95356,7 +98341,7 @@ exports['des-ede'] = {
   iv: 0
 }
 
-},{}],531:[function(require,module,exports){
+},{}],555:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -95396,7 +98381,7 @@ crt.getr = getr;
 
 module.exports = crt;
 
-},{"bn.js":532,"randombytes":684,"safe-buffer":698}],532:[function(require,module,exports){
+},{"bn.js":556,"randombytes":706,"safe-buffer":720}],556:[function(require,module,exports){
 (function (module, exports) {
   'use strict';
 
@@ -98946,12 +101931,12 @@ module.exports = crt;
   };
 })(typeof module === 'undefined' || module, this);
 
-},{"buffer":510}],533:[function(require,module,exports){
+},{"buffer":534}],557:[function(require,module,exports){
 'use strict';
 
 module.exports = require('./browser/algorithms.json');
 
-},{"./browser/algorithms.json":534}],534:[function(require,module,exports){
+},{"./browser/algorithms.json":558}],558:[function(require,module,exports){
 module.exports={
   "sha224WithRSAEncryption": {
     "sign": "rsa",
@@ -99105,7 +102090,7 @@ module.exports={
   }
 }
 
-},{}],535:[function(require,module,exports){
+},{}],559:[function(require,module,exports){
 module.exports={
   "1.3.132.0.10": "secp256k1",
   "1.3.132.0.33": "p224",
@@ -99115,7 +102100,7 @@ module.exports={
   "1.3.132.0.35": "p521"
 }
 
-},{}],536:[function(require,module,exports){
+},{}],560:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -99209,7 +102194,7 @@ module.exports = {
   createVerify: createVerify
 };
 
-},{"./algorithms.json":534,"./sign":537,"./verify":538,"create-hash":554,"inherits":639,"readable-stream":696,"safe-buffer":698}],537:[function(require,module,exports){
+},{"./algorithms.json":558,"./sign":561,"./verify":562,"create-hash":577,"inherits":662,"readable-stream":718,"safe-buffer":720}],561:[function(require,module,exports){
 'use strict';
 
 // much of this based on https://github.com/indutny/self-signed/blob/gh-pages/lib/rsa.js
@@ -99361,7 +102346,7 @@ module.exports = sign;
 module.exports.getKey = getKey;
 module.exports.makeKey = makeKey;
 
-},{"./curves.json":535,"bn.js":539,"browserify-rsa":531,"create-hmac":556,"elliptic":581,"parse-asn1":667,"safe-buffer":698}],538:[function(require,module,exports){
+},{"./curves.json":559,"bn.js":563,"browserify-rsa":555,"create-hmac":579,"elliptic":604,"parse-asn1":690,"safe-buffer":720}],562:[function(require,module,exports){
 'use strict';
 
 // much of this based on https://github.com/indutny/self-signed/blob/gh-pages/lib/rsa.js
@@ -99449,11 +102434,9 @@ function checkValue(b, q) {
 
 module.exports = verify;
 
-},{"./curves.json":535,"bn.js":539,"elliptic":581,"parse-asn1":667,"safe-buffer":698}],539:[function(require,module,exports){
-arguments[4][532][0].apply(exports,arguments)
-},{"buffer":510,"dup":532}],540:[function(require,module,exports){
-arguments[4][510][0].apply(exports,arguments)
-},{"dup":510}],541:[function(require,module,exports){
+},{"./curves.json":559,"bn.js":563,"elliptic":604,"parse-asn1":690,"safe-buffer":720}],563:[function(require,module,exports){
+arguments[4][556][0].apply(exports,arguments)
+},{"buffer":534,"dup":556}],564:[function(require,module,exports){
 (function (Buffer){(function (){
 module.exports = function xor (a, b) {
   var length = Math.min(a.length, b.length)
@@ -99467,7 +102450,7 @@ module.exports = function xor (a, b) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"buffer":542}],542:[function(require,module,exports){
+},{"buffer":565}],565:[function(require,module,exports){
 (function (Buffer){(function (){
 /*!
  * The buffer module from node.js, for the browser.
@@ -101248,7 +104231,7 @@ function numberIsNaN (obj) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"base64-js":506,"buffer":542,"ieee754":638}],543:[function(require,module,exports){
+},{"base64-js":530,"buffer":565,"ieee754":661}],566:[function(require,module,exports){
 'use strict';
 
 var bind = require('function-bind');
@@ -101260,7 +104243,7 @@ var $reflectApply = require('./reflectApply');
 /** @type {import('./actualApply')} */
 module.exports = $reflectApply || bind.call($call, $apply);
 
-},{"./functionApply":545,"./functionCall":546,"./reflectApply":548,"function-bind":610}],544:[function(require,module,exports){
+},{"./functionApply":568,"./functionCall":569,"./reflectApply":571,"function-bind":633}],567:[function(require,module,exports){
 'use strict';
 
 var bind = require('function-bind');
@@ -101272,19 +104255,19 @@ module.exports = function applyBind() {
 	return actualApply(bind, $apply, arguments);
 };
 
-},{"./actualApply":543,"./functionApply":545,"function-bind":610}],545:[function(require,module,exports){
+},{"./actualApply":566,"./functionApply":568,"function-bind":633}],568:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./functionApply')} */
 module.exports = Function.prototype.apply;
 
-},{}],546:[function(require,module,exports){
+},{}],569:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./functionCall')} */
 module.exports = Function.prototype.call;
 
-},{}],547:[function(require,module,exports){
+},{}],570:[function(require,module,exports){
 'use strict';
 
 var bind = require('function-bind');
@@ -101301,13 +104284,13 @@ module.exports = function callBindBasic(args) {
 	return $actualApply(bind, $call, args);
 };
 
-},{"./actualApply":543,"./functionCall":546,"es-errors/type":603,"function-bind":610}],548:[function(require,module,exports){
+},{"./actualApply":566,"./functionCall":569,"es-errors/type":626,"function-bind":633}],571:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./reflectApply')} */
 module.exports = typeof Reflect !== 'undefined' && Reflect && Reflect.apply;
 
-},{}],549:[function(require,module,exports){
+},{}],572:[function(require,module,exports){
 'use strict';
 
 var setFunctionLength = require('set-function-length');
@@ -101333,7 +104316,7 @@ if ($defineProperty) {
 	module.exports.apply = applyBind;
 }
 
-},{"call-bind-apply-helpers":547,"call-bind-apply-helpers/applyBind":544,"es-define-property":597,"set-function-length":700}],550:[function(require,module,exports){
+},{"call-bind-apply-helpers":570,"call-bind-apply-helpers/applyBind":567,"es-define-property":620,"set-function-length":722}],573:[function(require,module,exports){
 'use strict';
 
 var GetIntrinsic = require('get-intrinsic');
@@ -101354,7 +104337,7 @@ module.exports = function callBoundIntrinsic(name, allowMissing) {
 	return intrinsic;
 };
 
-},{"call-bind-apply-helpers":547,"get-intrinsic":612}],551:[function(require,module,exports){
+},{"call-bind-apply-helpers":570,"get-intrinsic":635}],574:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -101459,7 +104442,7 @@ CipherBase.prototype._toString = function (value, enc, fin) {
 
 module.exports = CipherBase;
 
-},{"inherits":639,"safe-buffer":698,"stream":709,"string_decoder":724,"to-buffer":726}],552:[function(require,module,exports){
+},{"inherits":662,"safe-buffer":720,"stream":731,"string_decoder":746,"to-buffer":748}],575:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -101568,7 +104551,7 @@ function objectToString(o) {
   return Object.prototype.toString.call(o);
 }
 
-},{"buffer":542}],553:[function(require,module,exports){
+},{"buffer":565}],576:[function(require,module,exports){
 (function (Buffer){(function (){
 var elliptic = require('elliptic')
 var BN = require('bn.js')
@@ -101696,7 +104679,7 @@ function formatReturnValue (bn, enc, len) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"bn.js":507,"buffer":542,"elliptic":581}],554:[function(require,module,exports){
+},{"bn.js":531,"buffer":565,"elliptic":604}],577:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var MD5 = require('md5.js')
@@ -101728,14 +104711,14 @@ module.exports = function createHash (alg) {
   return new Hash(sha(alg))
 }
 
-},{"cipher-base":551,"inherits":639,"md5.js":654,"ripemd160":697,"sha.js":702}],555:[function(require,module,exports){
+},{"cipher-base":574,"inherits":662,"md5.js":677,"ripemd160":719,"sha.js":724}],578:[function(require,module,exports){
 var MD5 = require('md5.js')
 
 module.exports = function (buffer) {
   return new MD5().update(buffer).digest()
 }
 
-},{"md5.js":654}],556:[function(require,module,exports){
+},{"md5.js":677}],579:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var Legacy = require('./legacy')
@@ -101799,7 +104782,7 @@ module.exports = function createHmac (alg, key) {
   return new Hmac(alg, key)
 }
 
-},{"./legacy":557,"cipher-base":551,"create-hash/md5":555,"inherits":639,"ripemd160":697,"safe-buffer":698,"sha.js":702}],557:[function(require,module,exports){
+},{"./legacy":580,"cipher-base":574,"create-hash/md5":578,"inherits":662,"ripemd160":719,"safe-buffer":720,"sha.js":724}],580:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var Buffer = require('safe-buffer').Buffer
@@ -101847,7 +104830,7 @@ Hmac.prototype._final = function () {
 }
 module.exports = Hmac
 
-},{"cipher-base":551,"inherits":639,"safe-buffer":698}],558:[function(require,module,exports){
+},{"cipher-base":574,"inherits":662,"safe-buffer":720}],581:[function(require,module,exports){
 'use strict';
 
 // eslint-disable-next-line no-multi-assign
@@ -101952,27 +104935,27 @@ exports.constants = {
 	POINT_CONVERSION_HYBRID: 6
 };
 
-},{"browserify-cipher":528,"browserify-sign":536,"browserify-sign/algos":533,"create-ecdh":553,"create-hash":554,"create-hmac":556,"diffie-hellman":576,"pbkdf2":669,"public-encrypt":678,"randombytes":684,"randomfill":685}],559:[function(require,module,exports){
+},{"browserify-cipher":552,"browserify-sign":560,"browserify-sign/algos":557,"create-ecdh":576,"create-hash":577,"create-hmac":579,"diffie-hellman":599,"pbkdf2":691,"public-encrypt":700,"randombytes":706,"randomfill":707}],582:[function(require,module,exports){
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(t="undefined"!=typeof globalThis?globalThis:t||self).dayjs=e()}(this,(function(){"use strict";var t=1e3,e=6e4,n=36e5,r="millisecond",i="second",s="minute",u="hour",a="day",o="week",c="month",f="quarter",h="year",d="date",l="Invalid Date",$=/^(\d{4})[-/]?(\d{1,2})?[-/]?(\d{0,2})[Tt\s]*(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})?[.:]?(\d+)?$/,y=/\[([^\]]+)]|Y{1,4}|M{1,4}|D{1,2}|d{1,4}|H{1,2}|h{1,2}|a|A|m{1,2}|s{1,2}|Z{1,2}|SSS/g,M={name:"en",weekdays:"Sunday_Monday_Tuesday_Wednesday_Thursday_Friday_Saturday".split("_"),months:"January_February_March_April_May_June_July_August_September_October_November_December".split("_"),ordinal:function(t){var e=["th","st","nd","rd"],n=t%100;return"["+t+(e[(n-20)%10]||e[n]||e[0])+"]"}},m=function(t,e,n){var r=String(t);return!r||r.length>=e?t:""+Array(e+1-r.length).join(n)+t},v={s:m,z:function(t){var e=-t.utcOffset(),n=Math.abs(e),r=Math.floor(n/60),i=n%60;return(e<=0?"+":"-")+m(r,2,"0")+":"+m(i,2,"0")},m:function t(e,n){if(e.date()<n.date())return-t(n,e);var r=12*(n.year()-e.year())+(n.month()-e.month()),i=e.clone().add(r,c),s=n-i<0,u=e.clone().add(r+(s?-1:1),c);return+(-(r+(n-i)/(s?i-u:u-i))||0)},a:function(t){return t<0?Math.ceil(t)||0:Math.floor(t)},p:function(t){return{M:c,y:h,w:o,d:a,D:d,h:u,m:s,s:i,ms:r,Q:f}[t]||String(t||"").toLowerCase().replace(/s$/,"")},u:function(t){return void 0===t}},g="en",D={};D[g]=M;var p="$isDayjsObject",S=function(t){return t instanceof _||!(!t||!t[p])},w=function t(e,n,r){var i;if(!e)return g;if("string"==typeof e){var s=e.toLowerCase();D[s]&&(i=s),n&&(D[s]=n,i=s);var u=e.split("-");if(!i&&u.length>1)return t(u[0])}else{var a=e.name;D[a]=e,i=a}return!r&&i&&(g=i),i||!r&&g},O=function(t,e){if(S(t))return t.clone();var n="object"==typeof e?e:{};return n.date=t,n.args=arguments,new _(n)},b=v;b.l=w,b.i=S,b.w=function(t,e){return O(t,{locale:e.$L,utc:e.$u,x:e.$x,$offset:e.$offset})};var _=function(){function M(t){this.$L=w(t.locale,null,!0),this.parse(t),this.$x=this.$x||t.x||{},this[p]=!0}var m=M.prototype;return m.parse=function(t){this.$d=function(t){var e=t.date,n=t.utc;if(null===e)return new Date(NaN);if(b.u(e))return new Date;if(e instanceof Date)return new Date(e);if("string"==typeof e&&!/Z$/i.test(e)){var r=e.match($);if(r){var i=r[2]-1||0,s=(r[7]||"0").substring(0,3);return n?new Date(Date.UTC(r[1],i,r[3]||1,r[4]||0,r[5]||0,r[6]||0,s)):new Date(r[1],i,r[3]||1,r[4]||0,r[5]||0,r[6]||0,s)}}return new Date(e)}(t),this.init()},m.init=function(){var t=this.$d;this.$y=t.getFullYear(),this.$M=t.getMonth(),this.$D=t.getDate(),this.$W=t.getDay(),this.$H=t.getHours(),this.$m=t.getMinutes(),this.$s=t.getSeconds(),this.$ms=t.getMilliseconds()},m.$utils=function(){return b},m.isValid=function(){return!(this.$d.toString()===l)},m.isSame=function(t,e){var n=O(t);return this.startOf(e)<=n&&n<=this.endOf(e)},m.isAfter=function(t,e){return O(t)<this.startOf(e)},m.isBefore=function(t,e){return this.endOf(e)<O(t)},m.$g=function(t,e,n){return b.u(t)?this[e]:this.set(n,t)},m.unix=function(){return Math.floor(this.valueOf()/1e3)},m.valueOf=function(){return this.$d.getTime()},m.startOf=function(t,e){var n=this,r=!!b.u(e)||e,f=b.p(t),l=function(t,e){var i=b.w(n.$u?Date.UTC(n.$y,e,t):new Date(n.$y,e,t),n);return r?i:i.endOf(a)},$=function(t,e){return b.w(n.toDate()[t].apply(n.toDate("s"),(r?[0,0,0,0]:[23,59,59,999]).slice(e)),n)},y=this.$W,M=this.$M,m=this.$D,v="set"+(this.$u?"UTC":"");switch(f){case h:return r?l(1,0):l(31,11);case c:return r?l(1,M):l(0,M+1);case o:var g=this.$locale().weekStart||0,D=(y<g?y+7:y)-g;return l(r?m-D:m+(6-D),M);case a:case d:return $(v+"Hours",0);case u:return $(v+"Minutes",1);case s:return $(v+"Seconds",2);case i:return $(v+"Milliseconds",3);default:return this.clone()}},m.endOf=function(t){return this.startOf(t,!1)},m.$set=function(t,e){var n,o=b.p(t),f="set"+(this.$u?"UTC":""),l=(n={},n[a]=f+"Date",n[d]=f+"Date",n[c]=f+"Month",n[h]=f+"FullYear",n[u]=f+"Hours",n[s]=f+"Minutes",n[i]=f+"Seconds",n[r]=f+"Milliseconds",n)[o],$=o===a?this.$D+(e-this.$W):e;if(o===c||o===h){var y=this.clone().set(d,1);y.$d[l]($),y.init(),this.$d=y.set(d,Math.min(this.$D,y.daysInMonth())).$d}else l&&this.$d[l]($);return this.init(),this},m.set=function(t,e){return this.clone().$set(t,e)},m.get=function(t){return this[b.p(t)]()},m.add=function(r,f){var d,l=this;r=Number(r);var $=b.p(f),y=function(t){var e=O(l);return b.w(e.date(e.date()+Math.round(t*r)),l)};if($===c)return this.set(c,this.$M+r);if($===h)return this.set(h,this.$y+r);if($===a)return y(1);if($===o)return y(7);var M=(d={},d[s]=e,d[u]=n,d[i]=t,d)[$]||1,m=this.$d.getTime()+r*M;return b.w(m,this)},m.subtract=function(t,e){return this.add(-1*t,e)},m.format=function(t){var e=this,n=this.$locale();if(!this.isValid())return n.invalidDate||l;var r=t||"YYYY-MM-DDTHH:mm:ssZ",i=b.z(this),s=this.$H,u=this.$m,a=this.$M,o=n.weekdays,c=n.months,f=n.meridiem,h=function(t,n,i,s){return t&&(t[n]||t(e,r))||i[n].slice(0,s)},d=function(t){return b.s(s%12||12,t,"0")},$=f||function(t,e,n){var r=t<12?"AM":"PM";return n?r.toLowerCase():r};return r.replace(y,(function(t,r){return r||function(t){switch(t){case"YY":return String(e.$y).slice(-2);case"YYYY":return b.s(e.$y,4,"0");case"M":return a+1;case"MM":return b.s(a+1,2,"0");case"MMM":return h(n.monthsShort,a,c,3);case"MMMM":return h(c,a);case"D":return e.$D;case"DD":return b.s(e.$D,2,"0");case"d":return String(e.$W);case"dd":return h(n.weekdaysMin,e.$W,o,2);case"ddd":return h(n.weekdaysShort,e.$W,o,3);case"dddd":return o[e.$W];case"H":return String(s);case"HH":return b.s(s,2,"0");case"h":return d(1);case"hh":return d(2);case"a":return $(s,u,!0);case"A":return $(s,u,!1);case"m":return String(u);case"mm":return b.s(u,2,"0");case"s":return String(e.$s);case"ss":return b.s(e.$s,2,"0");case"SSS":return b.s(e.$ms,3,"0");case"Z":return i}return null}(t)||i.replace(":","")}))},m.utcOffset=function(){return 15*-Math.round(this.$d.getTimezoneOffset()/15)},m.diff=function(r,d,l){var $,y=this,M=b.p(d),m=O(r),v=(m.utcOffset()-this.utcOffset())*e,g=this-m,D=function(){return b.m(y,m)};switch(M){case h:$=D()/12;break;case c:$=D();break;case f:$=D()/3;break;case o:$=(g-v)/6048e5;break;case a:$=(g-v)/864e5;break;case u:$=g/n;break;case s:$=g/e;break;case i:$=g/t;break;default:$=g}return l?$:b.a($)},m.daysInMonth=function(){return this.endOf(c).$D},m.$locale=function(){return D[this.$L]},m.locale=function(t,e){if(!t)return this.$L;var n=this.clone(),r=w(t,e,!0);return r&&(n.$L=r),n},m.clone=function(){return b.w(this.$d,this)},m.toDate=function(){return new Date(this.valueOf())},m.toJSON=function(){return this.isValid()?this.toISOString():null},m.toISOString=function(){return this.$d.toISOString()},m.toString=function(){return this.$d.toUTCString()},M}(),k=_.prototype;return O.prototype=k,[["$ms",r],["$s",i],["$m",s],["$H",u],["$W",a],["$M",c],["$y",h],["$D",d]].forEach((function(t){k[t[1]]=function(e){return this.$g(e,t[0],t[1])}})),O.extend=function(t,e){return t.$i||(t(e,_,O),t.$i=!0),O},O.locale=w,O.isDayjs=S,O.unix=function(t){return O(1e3*t)},O.en=D[g],O.Ls=D,O.p={},O}));
-},{}],560:[function(require,module,exports){
+},{}],583:[function(require,module,exports){
 !function(e,o){"object"==typeof exports&&"undefined"!=typeof module?module.exports=o(require("dayjs")):"function"==typeof define&&define.amd?define(["dayjs"],o):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_locale_pt_br=o(e.dayjs)}(this,(function(e){"use strict";function o(e){return e&&"object"==typeof e&&"default"in e?e:{default:e}}var a=o(e),s={name:"pt-br",weekdays:"domingo_segunda-feira_terça-feira_quarta-feira_quinta-feira_sexta-feira_sábado".split("_"),weekdaysShort:"dom_seg_ter_qua_qui_sex_sáb".split("_"),weekdaysMin:"Do_2ª_3ª_4ª_5ª_6ª_Sá".split("_"),months:"janeiro_fevereiro_março_abril_maio_junho_julho_agosto_setembro_outubro_novembro_dezembro".split("_"),monthsShort:"jan_fev_mar_abr_mai_jun_jul_ago_set_out_nov_dez".split("_"),ordinal:function(e){return e+"º"},formats:{LT:"HH:mm",LTS:"HH:mm:ss",L:"DD/MM/YYYY",LL:"D [de] MMMM [de] YYYY",LLL:"D [de] MMMM [de] YYYY [às] HH:mm",LLLL:"dddd, D [de] MMMM [de] YYYY [às] HH:mm"},relativeTime:{future:"em %s",past:"há %s",s:"poucos segundos",m:"um minuto",mm:"%d minutos",h:"uma hora",hh:"%d horas",d:"um dia",dd:"%d dias",M:"um mês",MM:"%d meses",y:"um ano",yy:"%d anos"}};return a.default.locale(s,null,!0),s}));
-},{"dayjs":559}],561:[function(require,module,exports){
+},{"dayjs":582}],584:[function(require,module,exports){
 !function(e,a){"object"==typeof exports&&"undefined"!=typeof module?module.exports=a(require("dayjs")):"function"==typeof define&&define.amd?define(["dayjs"],a):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_locale_pt=a(e.dayjs)}(this,(function(e){"use strict";function a(e){return e&&"object"==typeof e&&"default"in e?e:{default:e}}var o=a(e),t={name:"pt",weekdays:"domingo_segunda-feira_terça-feira_quarta-feira_quinta-feira_sexta-feira_sábado".split("_"),weekdaysShort:"dom_seg_ter_qua_qui_sex_sab".split("_"),weekdaysMin:"Do_2ª_3ª_4ª_5ª_6ª_Sa".split("_"),months:"janeiro_fevereiro_março_abril_maio_junho_julho_agosto_setembro_outubro_novembro_dezembro".split("_"),monthsShort:"jan_fev_mar_abr_mai_jun_jul_ago_set_out_nov_dez".split("_"),ordinal:function(e){return e+"º"},weekStart:1,yearStart:4,formats:{LT:"HH:mm",LTS:"HH:mm:ss",L:"DD/MM/YYYY",LL:"D [de] MMMM [de] YYYY",LLL:"D [de] MMMM [de] YYYY [às] HH:mm",LLLL:"dddd, D [de] MMMM [de] YYYY [às] HH:mm"},relativeTime:{future:"em %s",past:"há %s",s:"alguns segundos",m:"um minuto",mm:"%d minutos",h:"uma hora",hh:"%d horas",d:"um dia",dd:"%d dias",M:"um mês",MM:"%d meses",y:"um ano",yy:"%d anos"}};return o.default.locale(t,null,!0),t}));
-},{"dayjs":559}],562:[function(require,module,exports){
+},{"dayjs":582}],585:[function(require,module,exports){
 !function(e,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_plugin_customParseFormat=t()}(this,(function(){"use strict";var e={LTS:"h:mm:ss A",LT:"h:mm A",L:"MM/DD/YYYY",LL:"MMMM D, YYYY",LLL:"MMMM D, YYYY h:mm A",LLLL:"dddd, MMMM D, YYYY h:mm A"},t=/(\[[^[]*\])|([-_:/.,()\s]+)|(A|a|Q|YYYY|YY?|ww?|MM?M?M?|Do|DD?|hh?|HH?|mm?|ss?|S{1,3}|z|ZZ?)/g,n=/\d/,r=/\d\d/,i=/\d\d?/,o=/\d*[^-_:/,()\s\d]+/,s={},a=function(e){return(e=+e)+(e>68?1900:2e3)};var f=function(e){return function(t){this[e]=+t}},h=[/[+-]\d\d:?(\d\d)?|Z/,function(e){(this.zone||(this.zone={})).offset=function(e){if(!e)return 0;if("Z"===e)return 0;var t=e.match(/([+-]|\d\d)/g),n=60*t[1]+(+t[2]||0);return 0===n?0:"+"===t[0]?-n:n}(e)}],u=function(e){var t=s[e];return t&&(t.indexOf?t:t.s.concat(t.f))},d=function(e,t){var n,r=s.meridiem;if(r){for(var i=1;i<=24;i+=1)if(e.indexOf(r(i,0,t))>-1){n=i>12;break}}else n=e===(t?"pm":"PM");return n},c={A:[o,function(e){this.afternoon=d(e,!1)}],a:[o,function(e){this.afternoon=d(e,!0)}],Q:[n,function(e){this.month=3*(e-1)+1}],S:[n,function(e){this.milliseconds=100*+e}],SS:[r,function(e){this.milliseconds=10*+e}],SSS:[/\d{3}/,function(e){this.milliseconds=+e}],s:[i,f("seconds")],ss:[i,f("seconds")],m:[i,f("minutes")],mm:[i,f("minutes")],H:[i,f("hours")],h:[i,f("hours")],HH:[i,f("hours")],hh:[i,f("hours")],D:[i,f("day")],DD:[r,f("day")],Do:[o,function(e){var t=s.ordinal,n=e.match(/\d+/);if(this.day=n[0],t)for(var r=1;r<=31;r+=1)t(r).replace(/\[|\]/g,"")===e&&(this.day=r)}],w:[i,f("week")],ww:[r,f("week")],M:[i,f("month")],MM:[r,f("month")],MMM:[o,function(e){var t=u("months"),n=(u("monthsShort")||t.map((function(e){return e.slice(0,3)}))).indexOf(e)+1;if(n<1)throw new Error;this.month=n%12||n}],MMMM:[o,function(e){var t=u("months").indexOf(e)+1;if(t<1)throw new Error;this.month=t%12||t}],Y:[/[+-]?\d+/,f("year")],YY:[r,function(e){this.year=a(e)}],YYYY:[/\d{4}/,f("year")],Z:h,ZZ:h};function l(n){var r,i;r=n,i=s&&s.formats;for(var o=(n=r.replace(/(\[[^\]]+])|(LTS?|l{1,4}|L{1,4})/g,(function(t,n,r){var o=r&&r.toUpperCase();return n||i[r]||e[r]||i[o].replace(/(\[[^\]]+])|(MMMM|MM|DD|dddd)/g,(function(e,t,n){return t||n.slice(1)}))}))).match(t),a=o.length,f=0;f<a;f+=1){var h=o[f],u=c[h],d=u&&u[0],l=u&&u[1];o[f]=l?{regex:d,parser:l}:h.replace(/^\[|\]$/g,"")}return function(e){for(var t={},n=0,r=0;n<a;n+=1){var i=o[n];if("string"==typeof i)r+=i.length;else{var s=i.regex,f=i.parser,h=e.slice(r),u=s.exec(h)[0];f.call(t,u),e=e.replace(u,"")}}return function(e){var t=e.afternoon;if(void 0!==t){var n=e.hours;t?n<12&&(e.hours+=12):12===n&&(e.hours=0),delete e.afternoon}}(t),t}}return function(e,t,n){n.p.customParseFormat=!0,e&&e.parseTwoDigitYear&&(a=e.parseTwoDigitYear);var r=t.prototype,i=r.parse;r.parse=function(e){var t=e.date,r=e.utc,o=e.args;this.$u=r;var a=o[1];if("string"==typeof a){var f=!0===o[2],h=!0===o[3],u=f||h,d=o[2];h&&(d=o[2]),s=this.$locale(),!f&&d&&(s=n.Ls[d]),this.$d=function(e,t,n,r){try{if(["x","X"].indexOf(t)>-1)return new Date(("X"===t?1e3:1)*e);var i=l(t)(e),o=i.year,s=i.month,a=i.day,f=i.hours,h=i.minutes,u=i.seconds,d=i.milliseconds,c=i.zone,m=i.week,M=new Date,Y=a||(o||s?1:M.getDate()),p=o||M.getFullYear(),v=0;o&&!s||(v=s>0?s-1:M.getMonth());var D,w=f||0,g=h||0,y=u||0,L=d||0;return c?new Date(Date.UTC(p,v,Y,w,g,y,L+60*c.offset*1e3)):n?new Date(Date.UTC(p,v,Y,w,g,y,L)):(D=new Date(p,v,Y,w,g,y,L),m&&(D=r(D).week(m).toDate()),D)}catch(e){return new Date("")}}(t,a,r,n),this.init(),d&&!0!==d&&(this.$L=this.locale(d).$L),u&&t!=this.format(a)&&(this.$d=new Date("")),s={}}else if(a instanceof Array)for(var c=a.length,m=1;m<=c;m+=1){o[1]=a[m-1];var M=n.apply(this,o);if(M.isValid()){this.$d=M.$d,this.$L=M.$L,this.init();break}m===c&&(this.$d=new Date(""))}else i.call(this,e)}}}));
-},{}],563:[function(require,module,exports){
+},{}],586:[function(require,module,exports){
 !function(e,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_plugin_localizedFormat=t()}(this,(function(){"use strict";var e={LTS:"h:mm:ss A",LT:"h:mm A",L:"MM/DD/YYYY",LL:"MMMM D, YYYY",LLL:"MMMM D, YYYY h:mm A",LLLL:"dddd, MMMM D, YYYY h:mm A"};return function(t,o,n){var r=o.prototype,i=r.format;n.en.formats=e,r.format=function(t){void 0===t&&(t="YYYY-MM-DDTHH:mm:ssZ");var o=this.$locale().formats,n=function(t,o){return t.replace(/(\[[^\]]+])|(LTS?|l{1,4}|L{1,4})/g,(function(t,n,r){var i=r&&r.toUpperCase();return n||o[r]||e[r]||o[i].replace(/(\[[^\]]+])|(MMMM|MM|DD|dddd)/g,(function(e,t,o){return t||o.slice(1)}))}))}(t,void 0===o?{}:o);return i.call(this,n)}}}));
-},{}],564:[function(require,module,exports){
+},{}],587:[function(require,module,exports){
 !function(t,n){"object"==typeof exports&&"undefined"!=typeof module?module.exports=n():"function"==typeof define&&define.amd?define(n):(t="undefined"!=typeof globalThis?globalThis:t||self).dayjs_plugin_quarterOfYear=n()}(this,(function(){"use strict";var t="month",n="quarter";return function(e,i){var r=i.prototype;r.quarter=function(t){return this.$utils().u(t)?Math.ceil((this.month()+1)/3):this.month(this.month()%3+3*(t-1))};var s=r.add;r.add=function(e,i){return e=Number(e),this.$utils().p(i)===n?this.add(3*e,t):s.bind(this)(e,i)};var u=r.startOf;r.startOf=function(e,i){var r=this.$utils(),s=!!r.u(i)||i;if(r.p(e)===n){var o=this.quarter()-1;return s?this.month(3*o).startOf(t).startOf("day"):this.month(3*o+2).endOf(t).endOf("day")}return u.bind(this)(e,i)}}}));
-},{}],565:[function(require,module,exports){
+},{}],588:[function(require,module,exports){
 !function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(t="undefined"!=typeof globalThis?globalThis:t||self).dayjs_plugin_timezone=e()}(this,(function(){"use strict";var t={year:0,month:1,day:2,hour:3,minute:4,second:5},e={};return function(n,i,o){var r,a=function(t,n,i){void 0===i&&(i={});var o=new Date(t),r=function(t,n){void 0===n&&(n={});var i=n.timeZoneName||"short",o=t+"|"+i,r=e[o];return r||(r=new Intl.DateTimeFormat("en-US",{hour12:!1,timeZone:t,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",timeZoneName:i}),e[o]=r),r}(n,i);return r.formatToParts(o)},u=function(e,n){for(var i=a(e,n),r=[],u=0;u<i.length;u+=1){var f=i[u],s=f.type,m=f.value,c=t[s];c>=0&&(r[c]=parseInt(m,10))}var d=r[3],l=24===d?0:d,h=r[0]+"-"+r[1]+"-"+r[2]+" "+l+":"+r[4]+":"+r[5]+":000",v=+e;return(o.utc(h).valueOf()-(v-=v%1e3))/6e4},f=i.prototype;f.tz=function(t,e){void 0===t&&(t=r);var n,i=this.utcOffset(),a=this.toDate(),u=a.toLocaleString("en-US",{timeZone:t}),f=Math.round((a-new Date(u))/1e3/60),s=15*-Math.round(a.getTimezoneOffset()/15)-f;if(!Number(s))n=this.utcOffset(0,e);else if(n=o(u,{locale:this.$L}).$set("millisecond",this.$ms).utcOffset(s,!0),e){var m=n.utcOffset();n=n.add(i-m,"minute")}return n.$x.$timezone=t,n},f.offsetName=function(t){var e=this.$x.$timezone||o.tz.guess(),n=a(this.valueOf(),e,{timeZoneName:t}).find((function(t){return"timezonename"===t.type.toLowerCase()}));return n&&n.value};var s=f.startOf;f.startOf=function(t,e){if(!this.$x||!this.$x.$timezone)return s.call(this,t,e);var n=o(this.format("YYYY-MM-DD HH:mm:ss:SSS"),{locale:this.$L});return s.call(n,t,e).tz(this.$x.$timezone,!0)},o.tz=function(t,e,n){var i=n&&e,a=n||e||r,f=u(+o(),a);if("string"!=typeof t)return o(t).tz(a);var s=function(t,e,n){var i=t-60*e*1e3,o=u(i,n);if(e===o)return[i,e];var r=u(i-=60*(o-e)*1e3,n);return o===r?[i,o]:[t-60*Math.min(o,r)*1e3,Math.max(o,r)]}(o.utc(t,i).valueOf(),f,a),m=s[0],c=s[1],d=o(m).utcOffset(c);return d.$x.$timezone=a,d},o.tz.guess=function(){return Intl.DateTimeFormat().resolvedOptions().timeZone},o.tz.setDefault=function(t){r=t}}}));
-},{}],566:[function(require,module,exports){
+},{}],589:[function(require,module,exports){
 !function(t,i){"object"==typeof exports&&"undefined"!=typeof module?module.exports=i():"function"==typeof define&&define.amd?define(i):(t="undefined"!=typeof globalThis?globalThis:t||self).dayjs_plugin_utc=i()}(this,(function(){"use strict";var t="minute",i=/[+-]\d\d(?::?\d\d)?/g,e=/([+-]|\d\d)/g;return function(s,f,n){var u=f.prototype;n.utc=function(t){var i={date:t,utc:!0,args:arguments};return new f(i)},u.utc=function(i){var e=n(this.toDate(),{locale:this.$L,utc:!0});return i?e.add(this.utcOffset(),t):e},u.local=function(){return n(this.toDate(),{locale:this.$L,utc:!1})};var r=u.parse;u.parse=function(t){t.utc&&(this.$u=!0),this.$utils().u(t.$offset)||(this.$offset=t.$offset),r.call(this,t)};var o=u.init;u.init=function(){if(this.$u){var t=this.$d;this.$y=t.getUTCFullYear(),this.$M=t.getUTCMonth(),this.$D=t.getUTCDate(),this.$W=t.getUTCDay(),this.$H=t.getUTCHours(),this.$m=t.getUTCMinutes(),this.$s=t.getUTCSeconds(),this.$ms=t.getUTCMilliseconds()}else o.call(this)};var a=u.utcOffset;u.utcOffset=function(s,f){var n=this.$utils().u;if(n(s))return this.$u?0:n(this.$offset)?a.call(this):this.$offset;if("string"==typeof s&&(s=function(t){void 0===t&&(t="");var s=t.match(i);if(!s)return null;var f=(""+s[0]).match(e)||["-",0,0],n=f[0],u=60*+f[1]+ +f[2];return 0===u?0:"+"===n?u:-u}(s),null===s))return this;var u=Math.abs(s)<=16?60*s:s;if(0===u)return this.utc(f);var r=this.clone();if(f)return r.$offset=u,r.$u=!1,r;var o=this.$u?this.toDate().getTimezoneOffset():-1*this.utcOffset();return(r=this.local().add(u+o,t)).$offset=u,r.$x.$localOffset=o,r};var h=u.format;u.format=function(t){var i=t||(this.$u?"YYYY-MM-DDTHH:mm:ss[Z]":"");return h.call(this,i)},u.valueOf=function(){var t=this.$utils().u(this.$offset)?0:this.$offset+(this.$x.$localOffset||this.$d.getTimezoneOffset());return this.$d.valueOf()-6e4*t},u.isUTC=function(){return!!this.$u},u.toISOString=function(){return this.toDate().toISOString()},u.toString=function(){return this.toDate().toUTCString()};var l=u.toDate;u.toDate=function(t){return"s"===t&&this.$offset?n(this.format("YYYY-MM-DD HH:mm:ss:SSS")).toDate():l.call(this)};var c=u.diff;u.diff=function(t,i,e){if(t&&this.$u===t.$u)return c.call(this,t,i,e);var s=this.local(),f=n(t).local();return c.call(s,f,i,e)}}}));
-},{}],567:[function(require,module,exports){
+},{}],590:[function(require,module,exports){
 !function(e,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_plugin_weekOfYear=t()}(this,(function(){"use strict";var e="week",t="year";return function(i,n,r){var f=n.prototype;f.week=function(i){if(void 0===i&&(i=null),null!==i)return this.add(7*(i-this.week()),"day");var n=this.$locale().yearStart||1;if(11===this.month()&&this.date()>25){var f=r(this).startOf(t).add(1,t).date(n),s=r(this).endOf(e);if(f.isBefore(s))return 1}var a=r(this).startOf(t).date(n).startOf(e).subtract(1,"millisecond"),o=this.diff(a,e,!0);return o<0?r(this).startOf("week").week():Math.ceil(o)},f.weeks=function(e){return void 0===e&&(e=null),this.week(e)}}}));
-},{}],568:[function(require,module,exports){
+},{}],591:[function(require,module,exports){
 !function(e,t){"object"==typeof exports&&"undefined"!=typeof module?module.exports=t():"function"==typeof define&&define.amd?define(t):(e="undefined"!=typeof globalThis?globalThis:e||self).dayjs_plugin_weekYear=t()}(this,(function(){"use strict";return function(e,t){t.prototype.weekYear=function(){var e=this.month(),t=this.week(),n=this.year();return 1===t&&11===e?n+1:0===e&&t>=52?n-1:n}}}));
-},{}],569:[function(require,module,exports){
+},{}],592:[function(require,module,exports){
 'use strict';
 
 var $defineProperty = require('es-define-property');
@@ -102030,7 +105013,7 @@ module.exports = function defineDataProperty(
 	}
 };
 
-},{"es-define-property":597,"es-errors/syntax":602,"es-errors/type":603,"gopd":617}],570:[function(require,module,exports){
+},{"es-define-property":620,"es-errors/syntax":625,"es-errors/type":626,"gopd":640}],593:[function(require,module,exports){
 'use strict';
 
 exports.utils = require('./des/utils');
@@ -102039,7 +105022,7 @@ exports.DES = require('./des/des');
 exports.CBC = require('./des/cbc');
 exports.EDE = require('./des/ede');
 
-},{"./des/cbc":571,"./des/cipher":572,"./des/des":573,"./des/ede":574,"./des/utils":575}],571:[function(require,module,exports){
+},{"./des/cbc":594,"./des/cipher":595,"./des/des":596,"./des/ede":597,"./des/utils":598}],594:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -102106,7 +105089,7 @@ proto._update = function _update(inp, inOff, out, outOff) {
   }
 };
 
-},{"inherits":639,"minimalistic-assert":656}],572:[function(require,module,exports){
+},{"inherits":662,"minimalistic-assert":679}],595:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -102250,7 +105233,7 @@ Cipher.prototype._finalDecrypt = function _finalDecrypt() {
   return this._unpad(out);
 };
 
-},{"minimalistic-assert":656}],573:[function(require,module,exports){
+},{"minimalistic-assert":679}],596:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -102402,7 +105385,7 @@ DES.prototype._decrypt = function _decrypt(state, lStart, rStart, out, off) {
   utils.rip(l, r, out, off);
 };
 
-},{"./cipher":572,"./utils":575,"inherits":639,"minimalistic-assert":656}],574:[function(require,module,exports){
+},{"./cipher":595,"./utils":598,"inherits":662,"minimalistic-assert":679}],597:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -102458,7 +105441,7 @@ EDE.prototype._update = function _update(inp, inOff, out, outOff) {
 EDE.prototype._pad = DES.prototype._pad;
 EDE.prototype._unpad = DES.prototype._unpad;
 
-},{"./cipher":572,"./des":573,"inherits":639,"minimalistic-assert":656}],575:[function(require,module,exports){
+},{"./cipher":595,"./des":596,"inherits":662,"minimalistic-assert":679}],598:[function(require,module,exports){
 'use strict';
 
 exports.readUInt32BE = function readUInt32BE(bytes, off) {
@@ -102716,7 +105699,7 @@ exports.padSplit = function padSplit(num, size, group) {
   return out.join(' ');
 };
 
-},{}],576:[function(require,module,exports){
+},{}],599:[function(require,module,exports){
 (function (Buffer){(function (){
 var generatePrime = require('./lib/generatePrime')
 var primes = require('./lib/primes.json')
@@ -102762,7 +105745,7 @@ exports.DiffieHellmanGroup = exports.createDiffieHellmanGroup = exports.getDiffi
 exports.createDiffieHellman = exports.DiffieHellman = createDiffieHellman
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"./lib/dh":577,"./lib/generatePrime":578,"./lib/primes.json":579,"buffer":542}],577:[function(require,module,exports){
+},{"./lib/dh":600,"./lib/generatePrime":601,"./lib/primes.json":602,"buffer":565}],600:[function(require,module,exports){
 (function (Buffer){(function (){
 var BN = require('bn.js');
 var MillerRabin = require('miller-rabin');
@@ -102930,7 +105913,7 @@ function formatReturnValue(bn, enc) {
 }
 
 }).call(this)}).call(this,require("buffer").Buffer)
-},{"./generatePrime":578,"bn.js":507,"buffer":542,"miller-rabin":655,"randombytes":684}],578:[function(require,module,exports){
+},{"./generatePrime":601,"bn.js":531,"buffer":565,"miller-rabin":678,"randombytes":706}],601:[function(require,module,exports){
 var randomBytes = require('randombytes');
 module.exports = findPrime;
 findPrime.simpleSieve = simpleSieve;
@@ -103037,7 +106020,7 @@ function findPrime(bits, gen) {
 
 }
 
-},{"bn.js":507,"miller-rabin":655,"randombytes":684}],579:[function(require,module,exports){
+},{"bn.js":531,"miller-rabin":678,"randombytes":706}],602:[function(require,module,exports){
 module.exports={
     "modp1": {
         "gen": "02",
@@ -103072,7 +106055,7 @@ module.exports={
         "prime": "ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f14374fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b0bff5cb6f406b7edee386bfb5a899fa5ae9f24117c4b1fe649286651ece45b3dc2007cb8a163bf0598da48361c55d39a69163fa8fd24cf5f83655d23dca3ad961c62f356208552bb9ed529077096966d670c354e4abc9804f1746c08ca18217c32905e462e36ce3be39e772c180e86039b2783a2ec07a28fb5c55df06f4c52c9de2bcbf6955817183995497cea956ae515d2261898fa051015728e5a8aaac42dad33170d04507a33a85521abdf1cba64ecfb850458dbef0a8aea71575d060c7db3970f85a6e1e4c7abf5ae8cdb0933d71e8c94e04a25619dcee3d2261ad2ee6bf12ffa06d98a0864d87602733ec86a64521f2b18177b200cbbe117577a615d6c770988c0bad946e208e24fa074e5ab3143db5bfce0fd108e4b82d120a92108011a723c12a787e6d788719a10bdba5b2699c327186af4e23c1a946834b6150bda2583e9ca2ad44ce8dbbbc2db04de8ef92e8efc141fbecaa6287c59474e6bc05d99b2964fa090c3a2233ba186515be7ed1f612970cee2d7afb81bdd762170481cd0069127d5b05aa993b4ea988d8fddc186ffb7dc90a6c08f4df435c93402849236c3fab4d27c7026c1d4dcb2602646dec9751e763dba37bdf8ff9406ad9e530ee5db382f413001aeb06a53ed9027d831179727b0865a8918da3edbebcf9b14ed44ce6cbaced4bb1bdb7f1447e6cc254b332051512bd7af426fb8f401378cd2bf5983ca01c64b92ecf032ea15d1721d03f482d7ce6e74fef6d55e702f46980c82b5a84031900b1c9e59e7c97fbec7e8f323a97a7e36cc88be0f1d45b7ff585ac54bd407b22b4154aacc8f6d7ebf48e1d814cc5ed20f8037e0a79715eef29be32806a1d58bb7c5da76f550aa3d8a1fbff0eb19ccb1a313d55cda56c9ec2ef29632387fe8d76e3c0468043e8f663f4860ee12bf2d5b0b7474d6e694f91e6dbe115974a3926f12fee5e438777cb6a932df8cd8bec4d073b931ba3bc832b68d9dd300741fa7bf8afc47ed2576f6936ba424663aab639c5ae4f5683423b4742bf1c978238f16cbe39d652de3fdb8befc848ad922222e04a4037c0713eb57a81a23f0c73473fc646cea306b4bcbc8862f8385ddfa9d4b7fa2c087e879683303ed5bdd3a062b3cf5b3a278a66d2a13f83f44f82ddf310ee074ab6a364597e899a0255dc164f31cc50846851df9ab48195ded7ea1b1d510bd7ee74d73faf36bc31ecfa268359046f4eb879f924009438b481c6cd7889a002ed5ee382bc9190da6fc026e479558e4475677e9aa9e3050e2765694dfc81f56e880b96e7160c980dd98edd3dfffffffffffffffff"
     }
 }
-},{}],580:[function(require,module,exports){
+},{}],603:[function(require,module,exports){
 'use strict';
 
 var callBind = require('call-bind-apply-helpers');
@@ -103104,7 +106087,7 @@ module.exports = desc && typeof desc.get === 'function'
 		}
 		: false;
 
-},{"call-bind-apply-helpers":547,"gopd":617}],581:[function(require,module,exports){
+},{"call-bind-apply-helpers":570,"gopd":640}],604:[function(require,module,exports){
 'use strict';
 
 var elliptic = exports;
@@ -103119,7 +106102,7 @@ elliptic.curves = require('./elliptic/curves');
 elliptic.ec = require('./elliptic/ec');
 elliptic.eddsa = require('./elliptic/eddsa');
 
-},{"../package.json":596,"./elliptic/curve":584,"./elliptic/curves":587,"./elliptic/ec":588,"./elliptic/eddsa":591,"./elliptic/utils":595,"brorand":508}],582:[function(require,module,exports){
+},{"../package.json":619,"./elliptic/curve":607,"./elliptic/curves":610,"./elliptic/ec":611,"./elliptic/eddsa":614,"./elliptic/utils":618,"brorand":532}],605:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -103502,7 +106485,7 @@ BasePoint.prototype.dblp = function dblp(k) {
   return r;
 };
 
-},{"../utils":595,"bn.js":507}],583:[function(require,module,exports){
+},{"../utils":618,"bn.js":531}],606:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -103939,7 +106922,7 @@ Point.prototype.eqXToP = function eqXToP(x) {
 Point.prototype.toP = Point.prototype.normalize;
 Point.prototype.mixedAdd = Point.prototype.add;
 
-},{"../utils":595,"./base":582,"bn.js":507,"inherits":639}],584:[function(require,module,exports){
+},{"../utils":618,"./base":605,"bn.js":531,"inherits":662}],607:[function(require,module,exports){
 'use strict';
 
 var curve = exports;
@@ -103949,7 +106932,7 @@ curve.short = require('./short');
 curve.mont = require('./mont');
 curve.edwards = require('./edwards');
 
-},{"./base":582,"./edwards":583,"./mont":585,"./short":586}],585:[function(require,module,exports){
+},{"./base":605,"./edwards":606,"./mont":608,"./short":609}],608:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -104129,7 +107112,7 @@ Point.prototype.getX = function getX() {
   return this.x.fromRed();
 };
 
-},{"../utils":595,"./base":582,"bn.js":507,"inherits":639}],586:[function(require,module,exports){
+},{"../utils":618,"./base":605,"bn.js":531,"inherits":662}],609:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -105069,7 +108052,7 @@ JPoint.prototype.isInfinity = function isInfinity() {
   return this.z.cmpn(0) === 0;
 };
 
-},{"../utils":595,"./base":582,"bn.js":507,"inherits":639}],587:[function(require,module,exports){
+},{"../utils":618,"./base":605,"bn.js":531,"inherits":662}],610:[function(require,module,exports){
 'use strict';
 
 var curves = exports;
@@ -105277,7 +108260,7 @@ defineCurve('secp256k1', {
   ],
 });
 
-},{"./curve":584,"./precomputed/secp256k1":594,"./utils":595,"hash.js":624}],588:[function(require,module,exports){
+},{"./curve":607,"./precomputed/secp256k1":617,"./utils":618,"hash.js":647}],611:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -105557,7 +108540,7 @@ EC.prototype.getKeyRecoveryParam = function(e, signature, Q, enc) {
   throw new Error('Unable to find valid recovery factor');
 };
 
-},{"../curves":587,"../utils":595,"./key":589,"./signature":590,"bn.js":507,"brorand":508,"hmac-drbg":637}],589:[function(require,module,exports){
+},{"../curves":610,"../utils":618,"./key":612,"./signature":613,"bn.js":531,"brorand":532,"hmac-drbg":660}],612:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -105680,7 +108663,7 @@ KeyPair.prototype.inspect = function inspect() {
          ' pub: ' + (this.pub && this.pub.inspect()) + ' >';
 };
 
-},{"../utils":595,"bn.js":507}],590:[function(require,module,exports){
+},{"../utils":618,"bn.js":531}],613:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -105858,7 +108841,7 @@ Signature.prototype.toDER = function toDER(enc) {
   return utils.encode(res, enc);
 };
 
-},{"../utils":595,"bn.js":507}],591:[function(require,module,exports){
+},{"../utils":618,"bn.js":531}],614:[function(require,module,exports){
 'use strict';
 
 var hash = require('hash.js');
@@ -105981,7 +108964,7 @@ EDDSA.prototype.isPoint = function isPoint(val) {
   return val instanceof this.pointClass;
 };
 
-},{"../curves":587,"../utils":595,"./key":592,"./signature":593,"hash.js":624}],592:[function(require,module,exports){
+},{"../curves":610,"../utils":618,"./key":615,"./signature":616,"hash.js":647}],615:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -106078,7 +109061,7 @@ KeyPair.prototype.getPublic = function getPublic(enc) {
 
 module.exports = KeyPair;
 
-},{"../utils":595}],593:[function(require,module,exports){
+},{"../utils":618}],616:[function(require,module,exports){
 'use strict';
 
 var BN = require('bn.js');
@@ -106146,7 +109129,7 @@ Signature.prototype.toHex = function toHex() {
 
 module.exports = Signature;
 
-},{"../utils":595,"bn.js":507}],594:[function(require,module,exports){
+},{"../utils":618,"bn.js":531}],617:[function(require,module,exports){
 module.exports = {
   doubles: {
     step: 4,
@@ -106928,7 +109911,7 @@ module.exports = {
   },
 };
 
-},{}],595:[function(require,module,exports){
+},{}],618:[function(require,module,exports){
 'use strict';
 
 var utils = exports;
@@ -107052,7 +110035,7 @@ function intFromLE(bytes) {
 utils.intFromLE = intFromLE;
 
 
-},{"bn.js":507,"minimalistic-assert":656,"minimalistic-crypto-utils":657}],596:[function(require,module,exports){
+},{"bn.js":531,"minimalistic-assert":679,"minimalistic-crypto-utils":680}],619:[function(require,module,exports){
 module.exports={
   "name": "elliptic",
   "version": "6.6.1",
@@ -107110,7 +110093,7 @@ module.exports={
   }
 }
 
-},{}],597:[function(require,module,exports){
+},{}],620:[function(require,module,exports){
 'use strict';
 
 /** @type {import('.')} */
@@ -107126,55 +110109,55 @@ if ($defineProperty) {
 
 module.exports = $defineProperty;
 
-},{}],598:[function(require,module,exports){
+},{}],621:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./eval')} */
 module.exports = EvalError;
 
-},{}],599:[function(require,module,exports){
+},{}],622:[function(require,module,exports){
 'use strict';
 
 /** @type {import('.')} */
 module.exports = Error;
 
-},{}],600:[function(require,module,exports){
+},{}],623:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./range')} */
 module.exports = RangeError;
 
-},{}],601:[function(require,module,exports){
+},{}],624:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./ref')} */
 module.exports = ReferenceError;
 
-},{}],602:[function(require,module,exports){
+},{}],625:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./syntax')} */
 module.exports = SyntaxError;
 
-},{}],603:[function(require,module,exports){
+},{}],626:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./type')} */
 module.exports = TypeError;
 
-},{}],604:[function(require,module,exports){
+},{}],627:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./uri')} */
 module.exports = URIError;
 
-},{}],605:[function(require,module,exports){
+},{}],628:[function(require,module,exports){
 'use strict';
 
 /** @type {import('.')} */
 module.exports = Object;
 
-},{}],606:[function(require,module,exports){
+},{}],629:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -107673,7 +110656,7 @@ function eventTargetAgnosticAddListener(emitter, name, listener, flags) {
   }
 }
 
-},{}],607:[function(require,module,exports){
+},{}],630:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 var MD5 = require('md5.js')
 
@@ -107720,7 +110703,7 @@ function EVP_BytesToKey (password, salt, keyBits, ivLen) {
 
 module.exports = EVP_BytesToKey
 
-},{"md5.js":654,"safe-buffer":698}],608:[function(require,module,exports){
+},{"md5.js":677,"safe-buffer":720}],631:[function(require,module,exports){
 'use strict';
 
 var isCallable = require('is-callable');
@@ -107791,7 +110774,7 @@ module.exports = function forEach(list, iterator, thisArg) {
     }
 };
 
-},{"is-callable":641}],609:[function(require,module,exports){
+},{"is-callable":664}],632:[function(require,module,exports){
 'use strict';
 
 /* eslint no-invalid-this: 1 */
@@ -107877,14 +110860,14 @@ module.exports = function bind(that) {
     return bound;
 };
 
-},{}],610:[function(require,module,exports){
+},{}],633:[function(require,module,exports){
 'use strict';
 
 var implementation = require('./implementation');
 
 module.exports = Function.prototype.bind || implementation;
 
-},{"./implementation":609}],611:[function(require,module,exports){
+},{"./implementation":632}],634:[function(require,module,exports){
 'use strict';
 
 /** @type {GeneratorFunctionConstructor | false} */
@@ -107904,7 +110887,7 @@ module.exports = function getGeneratorFunction() {
 };
 
 
-},{}],612:[function(require,module,exports){
+},{}],635:[function(require,module,exports){
 'use strict';
 
 var undefined;
@@ -108284,7 +111267,7 @@ module.exports = function GetIntrinsic(name, allowMissing) {
 	return value;
 };
 
-},{"call-bind-apply-helpers/functionApply":545,"call-bind-apply-helpers/functionCall":546,"es-define-property":597,"es-errors":599,"es-errors/eval":598,"es-errors/range":600,"es-errors/ref":601,"es-errors/syntax":602,"es-errors/type":603,"es-errors/uri":604,"es-object-atoms":605,"function-bind":610,"get-proto":615,"get-proto/Object.getPrototypeOf":613,"get-proto/Reflect.getPrototypeOf":614,"gopd":617,"has-symbols":619,"hasown":636,"math-intrinsics/abs":646,"math-intrinsics/floor":647,"math-intrinsics/max":649,"math-intrinsics/min":650,"math-intrinsics/pow":651,"math-intrinsics/round":652,"math-intrinsics/sign":653}],613:[function(require,module,exports){
+},{"call-bind-apply-helpers/functionApply":568,"call-bind-apply-helpers/functionCall":569,"es-define-property":620,"es-errors":622,"es-errors/eval":621,"es-errors/range":623,"es-errors/ref":624,"es-errors/syntax":625,"es-errors/type":626,"es-errors/uri":627,"es-object-atoms":628,"function-bind":633,"get-proto":638,"get-proto/Object.getPrototypeOf":636,"get-proto/Reflect.getPrototypeOf":637,"gopd":640,"has-symbols":642,"hasown":659,"math-intrinsics/abs":669,"math-intrinsics/floor":670,"math-intrinsics/max":672,"math-intrinsics/min":673,"math-intrinsics/pow":674,"math-intrinsics/round":675,"math-intrinsics/sign":676}],636:[function(require,module,exports){
 'use strict';
 
 var $Object = require('es-object-atoms');
@@ -108292,13 +111275,13 @@ var $Object = require('es-object-atoms');
 /** @type {import('./Object.getPrototypeOf')} */
 module.exports = $Object.getPrototypeOf || null;
 
-},{"es-object-atoms":605}],614:[function(require,module,exports){
+},{"es-object-atoms":628}],637:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./Reflect.getPrototypeOf')} */
 module.exports = (typeof Reflect !== 'undefined' && Reflect.getPrototypeOf) || null;
 
-},{}],615:[function(require,module,exports){
+},{}],638:[function(require,module,exports){
 'use strict';
 
 var reflectGetProto = require('./Reflect.getPrototypeOf');
@@ -108327,13 +111310,13 @@ module.exports = reflectGetProto
 			}
 			: null;
 
-},{"./Object.getPrototypeOf":613,"./Reflect.getPrototypeOf":614,"dunder-proto/get":580}],616:[function(require,module,exports){
+},{"./Object.getPrototypeOf":636,"./Reflect.getPrototypeOf":637,"dunder-proto/get":603}],639:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./gOPD')} */
 module.exports = Object.getOwnPropertyDescriptor;
 
-},{}],617:[function(require,module,exports){
+},{}],640:[function(require,module,exports){
 'use strict';
 
 /** @type {import('.')} */
@@ -108350,7 +111333,7 @@ if ($gOPD) {
 
 module.exports = $gOPD;
 
-},{"./gOPD":616}],618:[function(require,module,exports){
+},{"./gOPD":639}],641:[function(require,module,exports){
 'use strict';
 
 var $defineProperty = require('es-define-property');
@@ -108374,7 +111357,7 @@ hasPropertyDescriptors.hasArrayLengthDefineBug = function hasArrayLengthDefineBu
 
 module.exports = hasPropertyDescriptors;
 
-},{"es-define-property":597}],619:[function(require,module,exports){
+},{"es-define-property":620}],642:[function(require,module,exports){
 'use strict';
 
 var origSymbol = typeof Symbol !== 'undefined' && Symbol;
@@ -108390,7 +111373,7 @@ module.exports = function hasNativeSymbols() {
 	return hasSymbolSham();
 };
 
-},{"./shams":620}],620:[function(require,module,exports){
+},{"./shams":643}],643:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./shams')} */
@@ -108437,7 +111420,7 @@ module.exports = function hasSymbols() {
 	return true;
 };
 
-},{}],621:[function(require,module,exports){
+},{}],644:[function(require,module,exports){
 'use strict';
 
 var hasSymbols = require('has-symbols/shams');
@@ -108447,7 +111430,7 @@ module.exports = function hasToStringTagShams() {
 	return hasSymbols() && !!Symbol.toStringTag;
 };
 
-},{"has-symbols/shams":620}],622:[function(require,module,exports){
+},{"has-symbols/shams":643}],645:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -108558,7 +111541,7 @@ HashBase.prototype._digest = function () {
 
 module.exports = HashBase;
 
-},{"./to-buffer":623,"inherits":639,"readable-stream":696,"safe-buffer":698}],623:[function(require,module,exports){
+},{"./to-buffer":646,"inherits":662,"readable-stream":718,"safe-buffer":720}],646:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -108580,7 +111563,7 @@ module.exports = function (thing, encoding) {
 	throw new TypeError('The "data" argument must be a string, a Buffer, a Uint8Array, or a DataView');
 };
 
-},{"safe-buffer":698,"to-buffer":726}],624:[function(require,module,exports){
+},{"safe-buffer":720,"to-buffer":748}],647:[function(require,module,exports){
 var hash = exports;
 
 hash.utils = require('./hash/utils');
@@ -108597,7 +111580,7 @@ hash.sha384 = hash.sha.sha384;
 hash.sha512 = hash.sha.sha512;
 hash.ripemd160 = hash.ripemd.ripemd160;
 
-},{"./hash/common":625,"./hash/hmac":626,"./hash/ripemd":627,"./hash/sha":628,"./hash/utils":635}],625:[function(require,module,exports){
+},{"./hash/common":648,"./hash/hmac":649,"./hash/ripemd":650,"./hash/sha":651,"./hash/utils":658}],648:[function(require,module,exports){
 'use strict';
 
 var utils = require('./utils');
@@ -108691,7 +111674,7 @@ BlockHash.prototype._pad = function pad() {
   return res;
 };
 
-},{"./utils":635,"minimalistic-assert":656}],626:[function(require,module,exports){
+},{"./utils":658,"minimalistic-assert":679}],649:[function(require,module,exports){
 'use strict';
 
 var utils = require('./utils');
@@ -108740,7 +111723,7 @@ Hmac.prototype.digest = function digest(enc) {
   return this.outer.digest(enc);
 };
 
-},{"./utils":635,"minimalistic-assert":656}],627:[function(require,module,exports){
+},{"./utils":658,"minimalistic-assert":679}],650:[function(require,module,exports){
 'use strict';
 
 var utils = require('./utils');
@@ -108888,7 +111871,7 @@ var sh = [
   8, 5, 12, 9, 12, 5, 14, 6, 8, 13, 6, 5, 15, 13, 11, 11
 ];
 
-},{"./common":625,"./utils":635}],628:[function(require,module,exports){
+},{"./common":648,"./utils":658}],651:[function(require,module,exports){
 'use strict';
 
 exports.sha1 = require('./sha/1');
@@ -108897,7 +111880,7 @@ exports.sha256 = require('./sha/256');
 exports.sha384 = require('./sha/384');
 exports.sha512 = require('./sha/512');
 
-},{"./sha/1":629,"./sha/224":630,"./sha/256":631,"./sha/384":632,"./sha/512":633}],629:[function(require,module,exports){
+},{"./sha/1":652,"./sha/224":653,"./sha/256":654,"./sha/384":655,"./sha/512":656}],652:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -108973,7 +111956,7 @@ SHA1.prototype._digest = function digest(enc) {
     return utils.split32(this.h, 'big');
 };
 
-},{"../common":625,"../utils":635,"./common":634}],630:[function(require,module,exports){
+},{"../common":648,"../utils":658,"./common":657}],653:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -109005,7 +111988,7 @@ SHA224.prototype._digest = function digest(enc) {
 };
 
 
-},{"../utils":635,"./256":631}],631:[function(require,module,exports){
+},{"../utils":658,"./256":654}],654:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -109112,7 +112095,7 @@ SHA256.prototype._digest = function digest(enc) {
     return utils.split32(this.h, 'big');
 };
 
-},{"../common":625,"../utils":635,"./common":634,"minimalistic-assert":656}],632:[function(require,module,exports){
+},{"../common":648,"../utils":658,"./common":657,"minimalistic-assert":679}],655:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -109149,7 +112132,7 @@ SHA384.prototype._digest = function digest(enc) {
     return utils.split32(this.h.slice(0, 12), 'big');
 };
 
-},{"../utils":635,"./512":633}],633:[function(require,module,exports){
+},{"../utils":658,"./512":656}],656:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -109481,7 +112464,7 @@ function g1_512_lo(xh, xl) {
   return r;
 }
 
-},{"../common":625,"../utils":635,"minimalistic-assert":656}],634:[function(require,module,exports){
+},{"../common":648,"../utils":658,"minimalistic-assert":679}],657:[function(require,module,exports){
 'use strict';
 
 var utils = require('../utils');
@@ -109532,7 +112515,7 @@ function g1_256(x) {
 }
 exports.g1_256 = g1_256;
 
-},{"../utils":635}],635:[function(require,module,exports){
+},{"../utils":658}],658:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -109812,7 +112795,7 @@ function shr64_lo(ah, al, num) {
 }
 exports.shr64_lo = shr64_lo;
 
-},{"inherits":639,"minimalistic-assert":656}],636:[function(require,module,exports){
+},{"inherits":662,"minimalistic-assert":679}],659:[function(require,module,exports){
 'use strict';
 
 var call = Function.prototype.call;
@@ -109822,7 +112805,7 @@ var bind = require('function-bind');
 /** @type {import('.')} */
 module.exports = bind.call(call, $hasOwn);
 
-},{"function-bind":610}],637:[function(require,module,exports){
+},{"function-bind":633}],660:[function(require,module,exports){
 'use strict';
 
 var hash = require('hash.js');
@@ -109937,7 +112920,7 @@ HmacDRBG.prototype.generate = function generate(len, enc, add, addEnc) {
   return utils.encode(res, enc);
 };
 
-},{"hash.js":624,"minimalistic-assert":656,"minimalistic-crypto-utils":657}],638:[function(require,module,exports){
+},{"hash.js":647,"minimalistic-assert":679,"minimalistic-crypto-utils":680}],661:[function(require,module,exports){
 /*! ieee754. BSD-3-Clause License. Feross Aboukhadijeh <https://feross.org/opensource> */
 exports.read = function (buffer, offset, isLE, mLen, nBytes) {
   var e, m
@@ -110024,7 +113007,7 @@ exports.write = function (buffer, value, offset, isLE, mLen, nBytes) {
   buffer[offset + i - d] |= s * 128
 }
 
-},{}],639:[function(require,module,exports){
+},{}],662:[function(require,module,exports){
 if (typeof Object.create === 'function') {
   // implementation from standard node.js 'util' module
   module.exports = function inherits(ctor, superCtor) {
@@ -110053,7 +113036,7 @@ if (typeof Object.create === 'function') {
   }
 }
 
-},{}],640:[function(require,module,exports){
+},{}],663:[function(require,module,exports){
 'use strict';
 
 var hasToStringTag = require('has-tostringtag/shams')();
@@ -110099,7 +113082,7 @@ isStandardArguments.isLegacyArguments = isLegacyArguments; // for tests
 /** @type {import('.')} */
 module.exports = supportsStandardArguments ? isStandardArguments : isLegacyArguments;
 
-},{"call-bound":550,"has-tostringtag/shams":621}],641:[function(require,module,exports){
+},{"call-bound":573,"has-tostringtag/shams":644}],664:[function(require,module,exports){
 'use strict';
 
 var fnToStr = Function.prototype.toString;
@@ -110202,7 +113185,7 @@ module.exports = reflectApply
 		return tryFunctionObject(value);
 	};
 
-},{}],642:[function(require,module,exports){
+},{}],665:[function(require,module,exports){
 'use strict';
 
 var callBound = require('call-bound');
@@ -110235,7 +113218,7 @@ module.exports = function isGeneratorFunction(fn) {
 	return GeneratorFunction && getProto(fn) === GeneratorFunction.prototype;
 };
 
-},{"call-bound":550,"generator-function":611,"get-proto":615,"has-tostringtag/shams":621,"safe-regex-test":699}],643:[function(require,module,exports){
+},{"call-bound":573,"generator-function":634,"get-proto":638,"has-tostringtag/shams":644,"safe-regex-test":721}],666:[function(require,module,exports){
 'use strict';
 
 var callBound = require('call-bound');
@@ -110306,7 +113289,7 @@ if (hasToStringTag) {
 
 module.exports = fn;
 
-},{"call-bound":550,"gopd":617,"has-tostringtag/shams":621,"hasown":636}],644:[function(require,module,exports){
+},{"call-bound":573,"gopd":640,"has-tostringtag/shams":644,"hasown":659}],667:[function(require,module,exports){
 'use strict';
 
 var whichTypedArray = require('which-typed-array');
@@ -110316,26 +113299,26 @@ module.exports = function isTypedArray(value) {
 	return !!whichTypedArray(value);
 };
 
-},{"which-typed-array":734}],645:[function(require,module,exports){
+},{"which-typed-array":756}],668:[function(require,module,exports){
 var toString = {}.toString;
 
 module.exports = Array.isArray || function (arr) {
   return toString.call(arr) == '[object Array]';
 };
 
-},{}],646:[function(require,module,exports){
+},{}],669:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./abs')} */
 module.exports = Math.abs;
 
-},{}],647:[function(require,module,exports){
+},{}],670:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./floor')} */
 module.exports = Math.floor;
 
-},{}],648:[function(require,module,exports){
+},{}],671:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./isNaN')} */
@@ -110343,31 +113326,31 @@ module.exports = Number.isNaN || function isNaN(a) {
 	return a !== a;
 };
 
-},{}],649:[function(require,module,exports){
+},{}],672:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./max')} */
 module.exports = Math.max;
 
-},{}],650:[function(require,module,exports){
+},{}],673:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./min')} */
 module.exports = Math.min;
 
-},{}],651:[function(require,module,exports){
+},{}],674:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./pow')} */
 module.exports = Math.pow;
 
-},{}],652:[function(require,module,exports){
+},{}],675:[function(require,module,exports){
 'use strict';
 
 /** @type {import('./round')} */
 module.exports = Math.round;
 
-},{}],653:[function(require,module,exports){
+},{}],676:[function(require,module,exports){
 'use strict';
 
 var $isNaN = require('./isNaN');
@@ -110380,7 +113363,7 @@ module.exports = function sign(number) {
 	return number < 0 ? -1 : +1;
 };
 
-},{"./isNaN":648}],654:[function(require,module,exports){
+},{"./isNaN":671}],677:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var HashBase = require('hash-base')
@@ -110528,7 +113511,7 @@ function fnI (a, b, c, d, m, k, s) {
 
 module.exports = MD5
 
-},{"hash-base":622,"inherits":639,"safe-buffer":698}],655:[function(require,module,exports){
+},{"hash-base":645,"inherits":662,"safe-buffer":720}],678:[function(require,module,exports){
 var bn = require('bn.js');
 var brorand = require('brorand');
 
@@ -110645,7 +113628,7 @@ MillerRabin.prototype.getDivisor = function getDivisor(n, k) {
   return false;
 };
 
-},{"bn.js":507,"brorand":508}],656:[function(require,module,exports){
+},{"bn.js":531,"brorand":532}],679:[function(require,module,exports){
 module.exports = assert;
 
 function assert(val, msg) {
@@ -110658,7 +113641,7 @@ assert.equal = function assertEqual(l, r, msg) {
     throw new Error(msg || ('Assertion failed: ' + l + ' != ' + r));
 };
 
-},{}],657:[function(require,module,exports){
+},{}],680:[function(require,module,exports){
 'use strict';
 
 var utils = exports;
@@ -110718,7 +113701,7 @@ utils.encode = function encode(arr, enc) {
     return arr;
 };
 
-},{}],658:[function(require,module,exports){
+},{}],681:[function(require,module,exports){
 'use strict';
 
 var keysShim;
@@ -110842,7 +113825,7 @@ if (!Object.keys) {
 }
 module.exports = keysShim;
 
-},{"./isArguments":660}],659:[function(require,module,exports){
+},{"./isArguments":683}],682:[function(require,module,exports){
 'use strict';
 
 var slice = Array.prototype.slice;
@@ -110876,7 +113859,7 @@ keysShim.shim = function shimObjectKeys() {
 
 module.exports = keysShim;
 
-},{"./implementation":658,"./isArguments":660}],660:[function(require,module,exports){
+},{"./implementation":681,"./isArguments":683}],683:[function(require,module,exports){
 'use strict';
 
 var toStr = Object.prototype.toString;
@@ -110895,7 +113878,7 @@ module.exports = function isArguments(value) {
 	return isArgs;
 };
 
-},{}],661:[function(require,module,exports){
+},{}],684:[function(require,module,exports){
 'use strict';
 
 // modified from https://github.com/es-shims/es6-shim
@@ -110943,7 +113926,7 @@ module.exports = function assign(target, source1) {
 	return to; // step 4
 };
 
-},{"call-bound":550,"es-object-atoms":605,"has-symbols/shams":620,"object-keys":659}],662:[function(require,module,exports){
+},{"call-bound":573,"es-object-atoms":628,"has-symbols/shams":643,"object-keys":682}],685:[function(require,module,exports){
 'use strict';
 
 var implementation = require('./implementation');
@@ -111000,7 +113983,7 @@ module.exports = function getPolyfill() {
 	return Object.assign;
 };
 
-},{"./implementation":661}],663:[function(require,module,exports){
+},{"./implementation":684}],686:[function(require,module,exports){
 module.exports={"2.16.840.1.101.3.4.1.1": "aes-128-ecb",
 "2.16.840.1.101.3.4.1.2": "aes-128-cbc",
 "2.16.840.1.101.3.4.1.3": "aes-128-ofb",
@@ -111014,7 +113997,7 @@ module.exports={"2.16.840.1.101.3.4.1.1": "aes-128-ecb",
 "2.16.840.1.101.3.4.1.43": "aes-256-ofb",
 "2.16.840.1.101.3.4.1.44": "aes-256-cfb"
 }
-},{}],664:[function(require,module,exports){
+},{}],687:[function(require,module,exports){
 // from https://github.com/indutny/self-signed/blob/gh-pages/lib/asn1.js
 // Fedor, you are amazing.
 
@@ -111139,7 +114122,7 @@ exports.signature = asn1.define('signature', function () {
 	);
 });
 
-},{"./certificate":665,"asn1.js":487}],665:[function(require,module,exports){
+},{"./certificate":688,"asn1.js":511}],688:[function(require,module,exports){
 // from https://github.com/Rantanen/node-dtls/blob/25a7dc861bda38cfeac93a723500eea4f0ac2e86/Certificate.js
 // thanks to @Rantanen
 
@@ -111230,7 +114213,7 @@ var X509Certificate = asn.define('X509Certificate', function () {
 
 module.exports = X509Certificate;
 
-},{"asn1.js":487}],666:[function(require,module,exports){
+},{"asn1.js":511}],689:[function(require,module,exports){
 'use strict';
 
 // adapted from https://github.com/apatil/pemstrip
@@ -111265,7 +114248,7 @@ module.exports = function (okey, password) {
 	};
 };
 
-},{"browserify-aes":513,"evp_bytestokey":607,"safe-buffer":698}],667:[function(require,module,exports){
+},{"browserify-aes":537,"evp_bytestokey":630,"safe-buffer":720}],690:[function(require,module,exports){
 'use strict';
 
 var asn1 = require('./asn1');
@@ -111378,546 +114361,13 @@ parseKeys.signature = asn1.signature;
 
 module.exports = parseKeys;
 
-},{"./aesid.json":663,"./asn1":664,"./fixProc":666,"browserify-aes":513,"pbkdf2":669,"safe-buffer":698}],668:[function(require,module,exports){
-(function (process){(function (){
-// 'path' module extracted from Node.js v8.11.1 (only the posix part)
-// transplited with Babel
-
-// Copyright Joyent, Inc. and other Node contributors.
-//
-// Permission is hereby granted, free of charge, to any person obtaining a
-// copy of this software and associated documentation files (the
-// "Software"), to deal in the Software without restriction, including
-// without limitation the rights to use, copy, modify, merge, publish,
-// distribute, sublicense, and/or sell copies of the Software, and to permit
-// persons to whom the Software is furnished to do so, subject to the
-// following conditions:
-//
-// The above copyright notice and this permission notice shall be included
-// in all copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
-// OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
-// NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
-// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
-// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
-// USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-'use strict';
-
-function assertPath(path) {
-  if (typeof path !== 'string') {
-    throw new TypeError('Path must be a string. Received ' + JSON.stringify(path));
-  }
-}
-
-// Resolves . and .. elements in a path with directory names
-function normalizeStringPosix(path, allowAboveRoot) {
-  var res = '';
-  var lastSegmentLength = 0;
-  var lastSlash = -1;
-  var dots = 0;
-  var code;
-  for (var i = 0; i <= path.length; ++i) {
-    if (i < path.length)
-      code = path.charCodeAt(i);
-    else if (code === 47 /*/*/)
-      break;
-    else
-      code = 47 /*/*/;
-    if (code === 47 /*/*/) {
-      if (lastSlash === i - 1 || dots === 1) {
-        // NOOP
-      } else if (lastSlash !== i - 1 && dots === 2) {
-        if (res.length < 2 || lastSegmentLength !== 2 || res.charCodeAt(res.length - 1) !== 46 /*.*/ || res.charCodeAt(res.length - 2) !== 46 /*.*/) {
-          if (res.length > 2) {
-            var lastSlashIndex = res.lastIndexOf('/');
-            if (lastSlashIndex !== res.length - 1) {
-              if (lastSlashIndex === -1) {
-                res = '';
-                lastSegmentLength = 0;
-              } else {
-                res = res.slice(0, lastSlashIndex);
-                lastSegmentLength = res.length - 1 - res.lastIndexOf('/');
-              }
-              lastSlash = i;
-              dots = 0;
-              continue;
-            }
-          } else if (res.length === 2 || res.length === 1) {
-            res = '';
-            lastSegmentLength = 0;
-            lastSlash = i;
-            dots = 0;
-            continue;
-          }
-        }
-        if (allowAboveRoot) {
-          if (res.length > 0)
-            res += '/..';
-          else
-            res = '..';
-          lastSegmentLength = 2;
-        }
-      } else {
-        if (res.length > 0)
-          res += '/' + path.slice(lastSlash + 1, i);
-        else
-          res = path.slice(lastSlash + 1, i);
-        lastSegmentLength = i - lastSlash - 1;
-      }
-      lastSlash = i;
-      dots = 0;
-    } else if (code === 46 /*.*/ && dots !== -1) {
-      ++dots;
-    } else {
-      dots = -1;
-    }
-  }
-  return res;
-}
-
-function _format(sep, pathObject) {
-  var dir = pathObject.dir || pathObject.root;
-  var base = pathObject.base || (pathObject.name || '') + (pathObject.ext || '');
-  if (!dir) {
-    return base;
-  }
-  if (dir === pathObject.root) {
-    return dir + base;
-  }
-  return dir + sep + base;
-}
-
-var posix = {
-  // path.resolve([from ...], to)
-  resolve: function resolve() {
-    var resolvedPath = '';
-    var resolvedAbsolute = false;
-    var cwd;
-
-    for (var i = arguments.length - 1; i >= -1 && !resolvedAbsolute; i--) {
-      var path;
-      if (i >= 0)
-        path = arguments[i];
-      else {
-        if (cwd === undefined)
-          cwd = process.cwd();
-        path = cwd;
-      }
-
-      assertPath(path);
-
-      // Skip empty entries
-      if (path.length === 0) {
-        continue;
-      }
-
-      resolvedPath = path + '/' + resolvedPath;
-      resolvedAbsolute = path.charCodeAt(0) === 47 /*/*/;
-    }
-
-    // At this point the path should be resolved to a full absolute path, but
-    // handle relative paths to be safe (might happen when process.cwd() fails)
-
-    // Normalize the path
-    resolvedPath = normalizeStringPosix(resolvedPath, !resolvedAbsolute);
-
-    if (resolvedAbsolute) {
-      if (resolvedPath.length > 0)
-        return '/' + resolvedPath;
-      else
-        return '/';
-    } else if (resolvedPath.length > 0) {
-      return resolvedPath;
-    } else {
-      return '.';
-    }
-  },
-
-  normalize: function normalize(path) {
-    assertPath(path);
-
-    if (path.length === 0) return '.';
-
-    var isAbsolute = path.charCodeAt(0) === 47 /*/*/;
-    var trailingSeparator = path.charCodeAt(path.length - 1) === 47 /*/*/;
-
-    // Normalize the path
-    path = normalizeStringPosix(path, !isAbsolute);
-
-    if (path.length === 0 && !isAbsolute) path = '.';
-    if (path.length > 0 && trailingSeparator) path += '/';
-
-    if (isAbsolute) return '/' + path;
-    return path;
-  },
-
-  isAbsolute: function isAbsolute(path) {
-    assertPath(path);
-    return path.length > 0 && path.charCodeAt(0) === 47 /*/*/;
-  },
-
-  join: function join() {
-    if (arguments.length === 0)
-      return '.';
-    var joined;
-    for (var i = 0; i < arguments.length; ++i) {
-      var arg = arguments[i];
-      assertPath(arg);
-      if (arg.length > 0) {
-        if (joined === undefined)
-          joined = arg;
-        else
-          joined += '/' + arg;
-      }
-    }
-    if (joined === undefined)
-      return '.';
-    return posix.normalize(joined);
-  },
-
-  relative: function relative(from, to) {
-    assertPath(from);
-    assertPath(to);
-
-    if (from === to) return '';
-
-    from = posix.resolve(from);
-    to = posix.resolve(to);
-
-    if (from === to) return '';
-
-    // Trim any leading backslashes
-    var fromStart = 1;
-    for (; fromStart < from.length; ++fromStart) {
-      if (from.charCodeAt(fromStart) !== 47 /*/*/)
-        break;
-    }
-    var fromEnd = from.length;
-    var fromLen = fromEnd - fromStart;
-
-    // Trim any leading backslashes
-    var toStart = 1;
-    for (; toStart < to.length; ++toStart) {
-      if (to.charCodeAt(toStart) !== 47 /*/*/)
-        break;
-    }
-    var toEnd = to.length;
-    var toLen = toEnd - toStart;
-
-    // Compare paths to find the longest common path from root
-    var length = fromLen < toLen ? fromLen : toLen;
-    var lastCommonSep = -1;
-    var i = 0;
-    for (; i <= length; ++i) {
-      if (i === length) {
-        if (toLen > length) {
-          if (to.charCodeAt(toStart + i) === 47 /*/*/) {
-            // We get here if `from` is the exact base path for `to`.
-            // For example: from='/foo/bar'; to='/foo/bar/baz'
-            return to.slice(toStart + i + 1);
-          } else if (i === 0) {
-            // We get here if `from` is the root
-            // For example: from='/'; to='/foo'
-            return to.slice(toStart + i);
-          }
-        } else if (fromLen > length) {
-          if (from.charCodeAt(fromStart + i) === 47 /*/*/) {
-            // We get here if `to` is the exact base path for `from`.
-            // For example: from='/foo/bar/baz'; to='/foo/bar'
-            lastCommonSep = i;
-          } else if (i === 0) {
-            // We get here if `to` is the root.
-            // For example: from='/foo'; to='/'
-            lastCommonSep = 0;
-          }
-        }
-        break;
-      }
-      var fromCode = from.charCodeAt(fromStart + i);
-      var toCode = to.charCodeAt(toStart + i);
-      if (fromCode !== toCode)
-        break;
-      else if (fromCode === 47 /*/*/)
-        lastCommonSep = i;
-    }
-
-    var out = '';
-    // Generate the relative path based on the path difference between `to`
-    // and `from`
-    for (i = fromStart + lastCommonSep + 1; i <= fromEnd; ++i) {
-      if (i === fromEnd || from.charCodeAt(i) === 47 /*/*/) {
-        if (out.length === 0)
-          out += '..';
-        else
-          out += '/..';
-      }
-    }
-
-    // Lastly, append the rest of the destination (`to`) path that comes after
-    // the common path parts
-    if (out.length > 0)
-      return out + to.slice(toStart + lastCommonSep);
-    else {
-      toStart += lastCommonSep;
-      if (to.charCodeAt(toStart) === 47 /*/*/)
-        ++toStart;
-      return to.slice(toStart);
-    }
-  },
-
-  _makeLong: function _makeLong(path) {
-    return path;
-  },
-
-  dirname: function dirname(path) {
-    assertPath(path);
-    if (path.length === 0) return '.';
-    var code = path.charCodeAt(0);
-    var hasRoot = code === 47 /*/*/;
-    var end = -1;
-    var matchedSlash = true;
-    for (var i = path.length - 1; i >= 1; --i) {
-      code = path.charCodeAt(i);
-      if (code === 47 /*/*/) {
-          if (!matchedSlash) {
-            end = i;
-            break;
-          }
-        } else {
-        // We saw the first non-path separator
-        matchedSlash = false;
-      }
-    }
-
-    if (end === -1) return hasRoot ? '/' : '.';
-    if (hasRoot && end === 1) return '//';
-    return path.slice(0, end);
-  },
-
-  basename: function basename(path, ext) {
-    if (ext !== undefined && typeof ext !== 'string') throw new TypeError('"ext" argument must be a string');
-    assertPath(path);
-
-    var start = 0;
-    var end = -1;
-    var matchedSlash = true;
-    var i;
-
-    if (ext !== undefined && ext.length > 0 && ext.length <= path.length) {
-      if (ext.length === path.length && ext === path) return '';
-      var extIdx = ext.length - 1;
-      var firstNonSlashEnd = -1;
-      for (i = path.length - 1; i >= 0; --i) {
-        var code = path.charCodeAt(i);
-        if (code === 47 /*/*/) {
-            // If we reached a path separator that was not part of a set of path
-            // separators at the end of the string, stop now
-            if (!matchedSlash) {
-              start = i + 1;
-              break;
-            }
-          } else {
-          if (firstNonSlashEnd === -1) {
-            // We saw the first non-path separator, remember this index in case
-            // we need it if the extension ends up not matching
-            matchedSlash = false;
-            firstNonSlashEnd = i + 1;
-          }
-          if (extIdx >= 0) {
-            // Try to match the explicit extension
-            if (code === ext.charCodeAt(extIdx)) {
-              if (--extIdx === -1) {
-                // We matched the extension, so mark this as the end of our path
-                // component
-                end = i;
-              }
-            } else {
-              // Extension does not match, so our result is the entire path
-              // component
-              extIdx = -1;
-              end = firstNonSlashEnd;
-            }
-          }
-        }
-      }
-
-      if (start === end) end = firstNonSlashEnd;else if (end === -1) end = path.length;
-      return path.slice(start, end);
-    } else {
-      for (i = path.length - 1; i >= 0; --i) {
-        if (path.charCodeAt(i) === 47 /*/*/) {
-            // If we reached a path separator that was not part of a set of path
-            // separators at the end of the string, stop now
-            if (!matchedSlash) {
-              start = i + 1;
-              break;
-            }
-          } else if (end === -1) {
-          // We saw the first non-path separator, mark this as the end of our
-          // path component
-          matchedSlash = false;
-          end = i + 1;
-        }
-      }
-
-      if (end === -1) return '';
-      return path.slice(start, end);
-    }
-  },
-
-  extname: function extname(path) {
-    assertPath(path);
-    var startDot = -1;
-    var startPart = 0;
-    var end = -1;
-    var matchedSlash = true;
-    // Track the state of characters (if any) we see before our first dot and
-    // after any path separator we find
-    var preDotState = 0;
-    for (var i = path.length - 1; i >= 0; --i) {
-      var code = path.charCodeAt(i);
-      if (code === 47 /*/*/) {
-          // If we reached a path separator that was not part of a set of path
-          // separators at the end of the string, stop now
-          if (!matchedSlash) {
-            startPart = i + 1;
-            break;
-          }
-          continue;
-        }
-      if (end === -1) {
-        // We saw the first non-path separator, mark this as the end of our
-        // extension
-        matchedSlash = false;
-        end = i + 1;
-      }
-      if (code === 46 /*.*/) {
-          // If this is our first dot, mark it as the start of our extension
-          if (startDot === -1)
-            startDot = i;
-          else if (preDotState !== 1)
-            preDotState = 1;
-      } else if (startDot !== -1) {
-        // We saw a non-dot and non-path separator before our dot, so we should
-        // have a good chance at having a non-empty extension
-        preDotState = -1;
-      }
-    }
-
-    if (startDot === -1 || end === -1 ||
-        // We saw a non-dot character immediately before the dot
-        preDotState === 0 ||
-        // The (right-most) trimmed path component is exactly '..'
-        preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
-      return '';
-    }
-    return path.slice(startDot, end);
-  },
-
-  format: function format(pathObject) {
-    if (pathObject === null || typeof pathObject !== 'object') {
-      throw new TypeError('The "pathObject" argument must be of type Object. Received type ' + typeof pathObject);
-    }
-    return _format('/', pathObject);
-  },
-
-  parse: function parse(path) {
-    assertPath(path);
-
-    var ret = { root: '', dir: '', base: '', ext: '', name: '' };
-    if (path.length === 0) return ret;
-    var code = path.charCodeAt(0);
-    var isAbsolute = code === 47 /*/*/;
-    var start;
-    if (isAbsolute) {
-      ret.root = '/';
-      start = 1;
-    } else {
-      start = 0;
-    }
-    var startDot = -1;
-    var startPart = 0;
-    var end = -1;
-    var matchedSlash = true;
-    var i = path.length - 1;
-
-    // Track the state of characters (if any) we see before our first dot and
-    // after any path separator we find
-    var preDotState = 0;
-
-    // Get non-dir info
-    for (; i >= start; --i) {
-      code = path.charCodeAt(i);
-      if (code === 47 /*/*/) {
-          // If we reached a path separator that was not part of a set of path
-          // separators at the end of the string, stop now
-          if (!matchedSlash) {
-            startPart = i + 1;
-            break;
-          }
-          continue;
-        }
-      if (end === -1) {
-        // We saw the first non-path separator, mark this as the end of our
-        // extension
-        matchedSlash = false;
-        end = i + 1;
-      }
-      if (code === 46 /*.*/) {
-          // If this is our first dot, mark it as the start of our extension
-          if (startDot === -1) startDot = i;else if (preDotState !== 1) preDotState = 1;
-        } else if (startDot !== -1) {
-        // We saw a non-dot and non-path separator before our dot, so we should
-        // have a good chance at having a non-empty extension
-        preDotState = -1;
-      }
-    }
-
-    if (startDot === -1 || end === -1 ||
-    // We saw a non-dot character immediately before the dot
-    preDotState === 0 ||
-    // The (right-most) trimmed path component is exactly '..'
-    preDotState === 1 && startDot === end - 1 && startDot === startPart + 1) {
-      if (end !== -1) {
-        if (startPart === 0 && isAbsolute) ret.base = ret.name = path.slice(1, end);else ret.base = ret.name = path.slice(startPart, end);
-      }
-    } else {
-      if (startPart === 0 && isAbsolute) {
-        ret.name = path.slice(1, startDot);
-        ret.base = path.slice(1, end);
-      } else {
-        ret.name = path.slice(startPart, startDot);
-        ret.base = path.slice(startPart, end);
-      }
-      ret.ext = path.slice(startDot, end);
-    }
-
-    if (startPart > 0) ret.dir = path.slice(0, startPart - 1);else if (isAbsolute) ret.dir = '/';
-
-    return ret;
-  },
-
-  sep: '/',
-  delimiter: ':',
-  win32: null,
-  posix: null
-};
-
-posix.posix = posix;
-
-module.exports = posix;
-
-}).call(this)}).call(this,require('_process'))
-},{"_process":677}],669:[function(require,module,exports){
+},{"./aesid.json":686,"./asn1":687,"./fixProc":689,"browserify-aes":537,"pbkdf2":691,"safe-buffer":720}],691:[function(require,module,exports){
 'use strict';
 
 exports.pbkdf2 = require('./lib/async');
 exports.pbkdf2Sync = require('./lib/sync');
 
-},{"./lib/async":670,"./lib/sync":673}],670:[function(require,module,exports){
+},{"./lib/async":692,"./lib/sync":695}],692:[function(require,module,exports){
 (function (global){(function (){
 'use strict';
 
@@ -112043,7 +114493,7 @@ module.exports = function (password, salt, iterations, keylen, digest, callback)
 };
 
 }).call(this)}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./default-encoding":671,"./precondition":672,"./sync":673,"./to-buffer":674,"safe-buffer":698}],671:[function(require,module,exports){
+},{"./default-encoding":693,"./precondition":694,"./sync":695,"./to-buffer":696,"safe-buffer":720}],693:[function(require,module,exports){
 (function (process,global){(function (){
 'use strict';
 
@@ -112061,7 +114511,7 @@ if (global.process && global.process.browser) {
 module.exports = defaultEncoding;
 
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":677}],672:[function(require,module,exports){
+},{"_process":699}],694:[function(require,module,exports){
 'use strict';
 
 var $isFinite = isFinite;
@@ -112085,7 +114535,7 @@ module.exports = function (iterations, keylen) {
 	}
 };
 
-},{}],673:[function(require,module,exports){
+},{}],695:[function(require,module,exports){
 'use strict';
 
 var md5 = require('create-hash/md5');
@@ -112218,7 +114668,7 @@ function pbkdf2(password, salt, iterations, keylen, digest) {
 
 module.exports = pbkdf2;
 
-},{"./default-encoding":671,"./precondition":672,"./to-buffer":674,"create-hash/md5":555,"ripemd160":697,"safe-buffer":698,"sha.js":702}],674:[function(require,module,exports){
+},{"./default-encoding":693,"./precondition":694,"./to-buffer":696,"create-hash/md5":578,"ripemd160":719,"safe-buffer":720,"sha.js":724}],696:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -112240,7 +114690,7 @@ module.exports = function (thing, encoding, name) {
 	throw new TypeError(name + ' must be a string, a Buffer, a Uint8Array, or a DataView');
 };
 
-},{"safe-buffer":698,"to-buffer":726}],675:[function(require,module,exports){
+},{"safe-buffer":720,"to-buffer":748}],697:[function(require,module,exports){
 'use strict';
 
 /** @type {import('.')} */
@@ -112259,7 +114709,7 @@ module.exports = [
 	'BigUint64Array'
 ];
 
-},{}],676:[function(require,module,exports){
+},{}],698:[function(require,module,exports){
 (function (process){(function (){
 'use strict';
 
@@ -112308,7 +114758,7 @@ function nextTick(fn, arg1, arg2, arg3) {
 
 
 }).call(this)}).call(this,require('_process'))
-},{"_process":677}],677:[function(require,module,exports){
+},{"_process":699}],699:[function(require,module,exports){
 // shim for using process in browser
 var process = module.exports = {};
 
@@ -112494,7 +114944,7 @@ process.chdir = function (dir) {
 };
 process.umask = function() { return 0; };
 
-},{}],678:[function(require,module,exports){
+},{}],700:[function(require,module,exports){
 exports.publicEncrypt = require('./publicEncrypt')
 exports.privateDecrypt = require('./privateDecrypt')
 
@@ -112506,7 +114956,7 @@ exports.publicDecrypt = function publicDecrypt (key, buf) {
   return exports.privateDecrypt(key, buf, true)
 }
 
-},{"./privateDecrypt":680,"./publicEncrypt":681}],679:[function(require,module,exports){
+},{"./privateDecrypt":702,"./publicEncrypt":703}],701:[function(require,module,exports){
 var createHash = require('create-hash')
 var Buffer = require('safe-buffer').Buffer
 
@@ -112527,7 +114977,7 @@ function i2ops (c) {
   return out
 }
 
-},{"create-hash":554,"safe-buffer":698}],680:[function(require,module,exports){
+},{"create-hash":577,"safe-buffer":720}],702:[function(require,module,exports){
 var parseKeys = require('parse-asn1')
 var mgf = require('./mgf')
 var xor = require('./xor')
@@ -112634,7 +115084,7 @@ function compare (a, b) {
   return dif
 }
 
-},{"./mgf":679,"./withPublic":682,"./xor":683,"bn.js":507,"browserify-rsa":531,"create-hash":554,"parse-asn1":667,"safe-buffer":698}],681:[function(require,module,exports){
+},{"./mgf":701,"./withPublic":704,"./xor":705,"bn.js":531,"browserify-rsa":555,"create-hash":577,"parse-asn1":690,"safe-buffer":720}],703:[function(require,module,exports){
 var parseKeys = require('parse-asn1')
 var randomBytes = require('randombytes')
 var createHash = require('create-hash')
@@ -112724,7 +115174,7 @@ function nonZero (len) {
   return out
 }
 
-},{"./mgf":679,"./withPublic":682,"./xor":683,"bn.js":507,"browserify-rsa":531,"create-hash":554,"parse-asn1":667,"randombytes":684,"safe-buffer":698}],682:[function(require,module,exports){
+},{"./mgf":701,"./withPublic":704,"./xor":705,"bn.js":531,"browserify-rsa":555,"create-hash":577,"parse-asn1":690,"randombytes":706,"safe-buffer":720}],704:[function(require,module,exports){
 var BN = require('bn.js')
 var Buffer = require('safe-buffer').Buffer
 
@@ -112738,7 +115188,7 @@ function withPublic (paddedMsg, key) {
 
 module.exports = withPublic
 
-},{"bn.js":507,"safe-buffer":698}],683:[function(require,module,exports){
+},{"bn.js":531,"safe-buffer":720}],705:[function(require,module,exports){
 module.exports = function xor (a, b) {
   var len = a.length
   var i = -1
@@ -112748,7 +115198,7 @@ module.exports = function xor (a, b) {
   return a
 }
 
-},{}],684:[function(require,module,exports){
+},{}],706:[function(require,module,exports){
 (function (process,global){(function (){
 'use strict'
 
@@ -112802,7 +115252,7 @@ function randomBytes (size, cb) {
 }
 
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":677,"safe-buffer":698}],685:[function(require,module,exports){
+},{"_process":699,"safe-buffer":720}],707:[function(require,module,exports){
 (function (process,global){(function (){
 'use strict'
 
@@ -112914,7 +115364,7 @@ function randomFillSync (buf, offset, size) {
 }
 
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":677,"randombytes":684,"safe-buffer":698}],686:[function(require,module,exports){
+},{"_process":699,"randombytes":706,"safe-buffer":720}],708:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -113046,7 +115496,7 @@ Duplex.prototype._destroy = function (err, cb) {
 
   pna.nextTick(cb, err);
 };
-},{"./_stream_readable":688,"./_stream_writable":690,"core-util-is":552,"inherits":639,"process-nextick-args":676}],687:[function(require,module,exports){
+},{"./_stream_readable":710,"./_stream_writable":712,"core-util-is":575,"inherits":662,"process-nextick-args":698}],709:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -113094,7 +115544,7 @@ function PassThrough(options) {
 PassThrough.prototype._transform = function (chunk, encoding, cb) {
   cb(null, chunk);
 };
-},{"./_stream_transform":689,"core-util-is":552,"inherits":639}],688:[function(require,module,exports){
+},{"./_stream_transform":711,"core-util-is":575,"inherits":662}],710:[function(require,module,exports){
 (function (process,global){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -114116,7 +116566,7 @@ function indexOf(xs, x) {
   return -1;
 }
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./_stream_duplex":686,"./internal/streams/BufferList":691,"./internal/streams/destroy":692,"./internal/streams/stream":693,"_process":677,"core-util-is":552,"events":606,"inherits":639,"isarray":645,"process-nextick-args":676,"safe-buffer":694,"string_decoder/":695,"util":510}],689:[function(require,module,exports){
+},{"./_stream_duplex":708,"./internal/streams/BufferList":713,"./internal/streams/destroy":714,"./internal/streams/stream":715,"_process":699,"core-util-is":575,"events":629,"inherits":662,"isarray":668,"process-nextick-args":698,"safe-buffer":716,"string_decoder/":717,"util":534}],711:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -114331,7 +116781,7 @@ function done(stream, er, data) {
 
   return stream.push(null);
 }
-},{"./_stream_duplex":686,"core-util-is":552,"inherits":639}],690:[function(require,module,exports){
+},{"./_stream_duplex":708,"core-util-is":575,"inherits":662}],712:[function(require,module,exports){
 (function (process,global,setImmediate){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -115019,7 +117469,7 @@ Writable.prototype._destroy = function (err, cb) {
   cb(err);
 };
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {},require("timers").setImmediate)
-},{"./_stream_duplex":686,"./internal/streams/destroy":692,"./internal/streams/stream":693,"_process":677,"core-util-is":552,"inherits":639,"process-nextick-args":676,"safe-buffer":694,"timers":725,"util-deprecate":729}],691:[function(require,module,exports){
+},{"./_stream_duplex":708,"./internal/streams/destroy":714,"./internal/streams/stream":715,"_process":699,"core-util-is":575,"inherits":662,"process-nextick-args":698,"safe-buffer":716,"timers":747,"util-deprecate":751}],713:[function(require,module,exports){
 'use strict';
 
 function _classCallCheck(instance, Constructor) { if (!(instance instanceof Constructor)) { throw new TypeError("Cannot call a class as a function"); } }
@@ -115098,7 +117548,7 @@ if (util && util.inspect && util.inspect.custom) {
     return this.constructor.name + ' ' + obj;
   };
 }
-},{"safe-buffer":694,"util":510}],692:[function(require,module,exports){
+},{"safe-buffer":716,"util":534}],714:[function(require,module,exports){
 'use strict';
 
 /*<replacement>*/
@@ -115183,10 +117633,10 @@ module.exports = {
   destroy: destroy,
   undestroy: undestroy
 };
-},{"process-nextick-args":676}],693:[function(require,module,exports){
+},{"process-nextick-args":698}],715:[function(require,module,exports){
 module.exports = require('events').EventEmitter;
 
-},{"events":606}],694:[function(require,module,exports){
+},{"events":629}],716:[function(require,module,exports){
 /* eslint-disable node/no-deprecated-api */
 var buffer = require('buffer')
 var Buffer = buffer.Buffer
@@ -115250,7 +117700,7 @@ SafeBuffer.allocUnsafeSlow = function (size) {
   return buffer.SlowBuffer(size)
 }
 
-},{"buffer":542}],695:[function(require,module,exports){
+},{"buffer":565}],717:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -115547,7 +117997,7 @@ function simpleWrite(buf) {
 function simpleEnd(buf) {
   return buf && buf.length ? this.write(buf) : '';
 }
-},{"safe-buffer":694}],696:[function(require,module,exports){
+},{"safe-buffer":716}],718:[function(require,module,exports){
 exports = module.exports = require('./lib/_stream_readable.js');
 exports.Stream = exports;
 exports.Readable = exports;
@@ -115556,7 +118006,7 @@ exports.Duplex = require('./lib/_stream_duplex.js');
 exports.Transform = require('./lib/_stream_transform.js');
 exports.PassThrough = require('./lib/_stream_passthrough.js');
 
-},{"./lib/_stream_duplex.js":686,"./lib/_stream_passthrough.js":687,"./lib/_stream_readable.js":688,"./lib/_stream_transform.js":689,"./lib/_stream_writable.js":690}],697:[function(require,module,exports){
+},{"./lib/_stream_duplex.js":708,"./lib/_stream_passthrough.js":709,"./lib/_stream_readable.js":710,"./lib/_stream_transform.js":711,"./lib/_stream_writable.js":712}],719:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('buffer').Buffer;
@@ -115725,7 +118175,7 @@ RIPEMD160.prototype._digest = function () {
 
 module.exports = RIPEMD160;
 
-},{"buffer":542,"hash-base":622,"inherits":639}],698:[function(require,module,exports){
+},{"buffer":565,"hash-base":645,"inherits":662}],720:[function(require,module,exports){
 /*! safe-buffer. MIT License. Feross Aboukhadijeh <https://feross.org/opensource> */
 /* eslint-disable node/no-deprecated-api */
 var buffer = require('buffer')
@@ -115792,7 +118242,7 @@ SafeBuffer.allocUnsafeSlow = function (size) {
   return buffer.SlowBuffer(size)
 }
 
-},{"buffer":542}],699:[function(require,module,exports){
+},{"buffer":565}],721:[function(require,module,exports){
 'use strict';
 
 var callBound = require('call-bound');
@@ -115811,7 +118261,7 @@ module.exports = function regexTester(regex) {
 	};
 };
 
-},{"call-bound":550,"es-errors/type":603,"is-regex":643}],700:[function(require,module,exports){
+},{"call-bound":573,"es-errors/type":626,"is-regex":666}],722:[function(require,module,exports){
 'use strict';
 
 var GetIntrinsic = require('get-intrinsic');
@@ -115855,7 +118305,7 @@ module.exports = function setFunctionLength(fn, length) {
 	return fn;
 };
 
-},{"define-data-property":569,"es-errors/type":603,"get-intrinsic":612,"gopd":617,"has-property-descriptors":618}],701:[function(require,module,exports){
+},{"define-data-property":592,"es-errors/type":626,"get-intrinsic":635,"gopd":640,"has-property-descriptors":641}],723:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -115941,7 +118391,7 @@ Hash.prototype._update = function () {
 
 module.exports = Hash;
 
-},{"safe-buffer":698,"to-buffer":726}],702:[function(require,module,exports){
+},{"safe-buffer":720,"to-buffer":748}],724:[function(require,module,exports){
 'use strict';
 
 module.exports = function SHA(algorithm) {
@@ -115962,7 +118412,7 @@ module.exports.sha256 = require('./sha256');
 module.exports.sha384 = require('./sha384');
 module.exports.sha512 = require('./sha512');
 
-},{"./sha":703,"./sha1":704,"./sha224":705,"./sha256":706,"./sha384":707,"./sha512":708}],703:[function(require,module,exports){
+},{"./sha":725,"./sha1":726,"./sha224":727,"./sha256":728,"./sha384":729,"./sha512":730}],725:[function(require,module,exports){
 'use strict';
 
 /*
@@ -116068,7 +118518,7 @@ Sha.prototype._hash = function () {
 
 module.exports = Sha;
 
-},{"./hash":701,"inherits":639,"safe-buffer":698}],704:[function(require,module,exports){
+},{"./hash":723,"inherits":662,"safe-buffer":720}],726:[function(require,module,exports){
 'use strict';
 
 /*
@@ -116179,7 +118629,7 @@ Sha1.prototype._hash = function () {
 
 module.exports = Sha1;
 
-},{"./hash":701,"inherits":639,"safe-buffer":698}],705:[function(require,module,exports){
+},{"./hash":723,"inherits":662,"safe-buffer":720}],727:[function(require,module,exports){
 'use strict';
 
 /**
@@ -116236,7 +118686,7 @@ Sha224.prototype._hash = function () {
 
 module.exports = Sha224;
 
-},{"./hash":701,"./sha256":706,"inherits":639,"safe-buffer":698}],706:[function(require,module,exports){
+},{"./hash":723,"./sha256":728,"inherits":662,"safe-buffer":720}],728:[function(require,module,exports){
 'use strict';
 
 /**
@@ -116427,7 +118877,7 @@ Sha256.prototype._hash = function () {
 
 module.exports = Sha256;
 
-},{"./hash":701,"inherits":639,"safe-buffer":698}],707:[function(require,module,exports){
+},{"./hash":723,"inherits":662,"safe-buffer":720}],729:[function(require,module,exports){
 'use strict';
 
 var inherits = require('inherits');
@@ -116488,7 +118938,7 @@ Sha384.prototype._hash = function () {
 
 module.exports = Sha384;
 
-},{"./hash":701,"./sha512":708,"inherits":639,"safe-buffer":698}],708:[function(require,module,exports){
+},{"./hash":723,"./sha512":730,"inherits":662,"safe-buffer":720}],730:[function(require,module,exports){
 'use strict';
 
 var inherits = require('inherits');
@@ -116872,7 +119322,7 @@ Sha512.prototype._hash = function () {
 
 module.exports = Sha512;
 
-},{"./hash":701,"inherits":639,"safe-buffer":698}],709:[function(require,module,exports){
+},{"./hash":723,"inherits":662,"safe-buffer":720}],731:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -117003,7 +119453,7 @@ Stream.prototype.pipe = function(dest, options) {
   return dest;
 };
 
-},{"events":606,"inherits":639,"readable-stream/lib/_stream_duplex.js":711,"readable-stream/lib/_stream_passthrough.js":712,"readable-stream/lib/_stream_readable.js":713,"readable-stream/lib/_stream_transform.js":714,"readable-stream/lib/_stream_writable.js":715,"readable-stream/lib/internal/streams/end-of-stream.js":719,"readable-stream/lib/internal/streams/pipeline.js":721}],710:[function(require,module,exports){
+},{"events":629,"inherits":662,"readable-stream/lib/_stream_duplex.js":733,"readable-stream/lib/_stream_passthrough.js":734,"readable-stream/lib/_stream_readable.js":735,"readable-stream/lib/_stream_transform.js":736,"readable-stream/lib/_stream_writable.js":737,"readable-stream/lib/internal/streams/end-of-stream.js":741,"readable-stream/lib/internal/streams/pipeline.js":743}],732:[function(require,module,exports){
 'use strict';
 
 function _inheritsLoose(subClass, superClass) { subClass.prototype = Object.create(superClass.prototype); subClass.prototype.constructor = subClass; subClass.__proto__ = superClass; }
@@ -117132,7 +119582,7 @@ createErrorType('ERR_UNKNOWN_ENCODING', function (arg) {
 createErrorType('ERR_STREAM_UNSHIFT_AFTER_END_EVENT', 'stream.unshift() after end event');
 module.exports.codes = codes;
 
-},{}],711:[function(require,module,exports){
+},{}],733:[function(require,module,exports){
 (function (process){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -117261,7 +119711,7 @@ Object.defineProperty(Duplex.prototype, 'destroyed', {
   }
 });
 }).call(this)}).call(this,require('_process'))
-},{"./_stream_readable":713,"./_stream_writable":715,"_process":677,"inherits":639}],712:[function(require,module,exports){
+},{"./_stream_readable":735,"./_stream_writable":737,"_process":699,"inherits":662}],734:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -117299,7 +119749,7 @@ function PassThrough(options) {
 PassThrough.prototype._transform = function (chunk, encoding, cb) {
   cb(null, chunk);
 };
-},{"./_stream_transform":714,"inherits":639}],713:[function(require,module,exports){
+},{"./_stream_transform":736,"inherits":662}],735:[function(require,module,exports){
 (function (process,global){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -118329,7 +120779,7 @@ function indexOf(xs, x) {
   return -1;
 }
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"../errors":710,"./_stream_duplex":711,"./internal/streams/async_iterator":716,"./internal/streams/buffer_list":717,"./internal/streams/destroy":718,"./internal/streams/from":720,"./internal/streams/state":722,"./internal/streams/stream":723,"_process":677,"buffer":542,"events":606,"inherits":639,"string_decoder/":724,"util":510}],714:[function(require,module,exports){
+},{"../errors":732,"./_stream_duplex":733,"./internal/streams/async_iterator":738,"./internal/streams/buffer_list":739,"./internal/streams/destroy":740,"./internal/streams/from":742,"./internal/streams/state":744,"./internal/streams/stream":745,"_process":699,"buffer":565,"events":629,"inherits":662,"string_decoder/":746,"util":534}],736:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -118520,7 +120970,7 @@ function done(stream, er, data) {
   if (stream._transformState.transforming) throw new ERR_TRANSFORM_ALREADY_TRANSFORMING();
   return stream.push(null);
 }
-},{"../errors":710,"./_stream_duplex":711,"inherits":639}],715:[function(require,module,exports){
+},{"../errors":732,"./_stream_duplex":733,"inherits":662}],737:[function(require,module,exports){
 (function (process,global){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -119164,7 +121614,7 @@ Writable.prototype._destroy = function (err, cb) {
   cb(err);
 };
 }).call(this)}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"../errors":710,"./_stream_duplex":711,"./internal/streams/destroy":718,"./internal/streams/state":722,"./internal/streams/stream":723,"_process":677,"buffer":542,"inherits":639,"util-deprecate":729}],716:[function(require,module,exports){
+},{"../errors":732,"./_stream_duplex":733,"./internal/streams/destroy":740,"./internal/streams/state":744,"./internal/streams/stream":745,"_process":699,"buffer":565,"inherits":662,"util-deprecate":751}],738:[function(require,module,exports){
 (function (process){(function (){
 'use strict';
 
@@ -119347,7 +121797,7 @@ var createReadableStreamAsyncIterator = function createReadableStreamAsyncIterat
 };
 module.exports = createReadableStreamAsyncIterator;
 }).call(this)}).call(this,require('_process'))
-},{"./end-of-stream":719,"_process":677}],717:[function(require,module,exports){
+},{"./end-of-stream":741,"_process":699}],739:[function(require,module,exports){
 'use strict';
 
 function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); enumerableOnly && (symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; })), keys.push.apply(keys, symbols); } return keys; }
@@ -119531,7 +121981,7 @@ module.exports = /*#__PURE__*/function () {
   }]);
   return BufferList;
 }();
-},{"buffer":542,"util":510}],718:[function(require,module,exports){
+},{"buffer":565,"util":534}],740:[function(require,module,exports){
 (function (process){(function (){
 'use strict';
 
@@ -119630,7 +122080,7 @@ module.exports = {
   errorOrDestroy: errorOrDestroy
 };
 }).call(this)}).call(this,require('_process'))
-},{"_process":677}],719:[function(require,module,exports){
+},{"_process":699}],741:[function(require,module,exports){
 // Ported from https://github.com/mafintosh/end-of-stream with
 // permission from the author, Mathias Buus (@mafintosh).
 
@@ -119717,12 +122167,12 @@ function eos(stream, opts, callback) {
   };
 }
 module.exports = eos;
-},{"../../../errors":710}],720:[function(require,module,exports){
+},{"../../../errors":732}],742:[function(require,module,exports){
 module.exports = function () {
   throw new Error('Readable.from is not available in the browser')
 };
 
-},{}],721:[function(require,module,exports){
+},{}],743:[function(require,module,exports){
 // Ported from https://github.com/mafintosh/pump with
 // permission from the author, Mathias Buus (@mafintosh).
 
@@ -119809,7 +122259,7 @@ function pipeline() {
   return streams.reduce(pipe);
 }
 module.exports = pipeline;
-},{"../../../errors":710,"./end-of-stream":719}],722:[function(require,module,exports){
+},{"../../../errors":732,"./end-of-stream":741}],744:[function(require,module,exports){
 'use strict';
 
 var ERR_INVALID_OPT_VALUE = require('../../../errors').codes.ERR_INVALID_OPT_VALUE;
@@ -119832,11 +122282,11 @@ function getHighWaterMark(state, options, duplexKey, isDuplex) {
 module.exports = {
   getHighWaterMark: getHighWaterMark
 };
-},{"../../../errors":710}],723:[function(require,module,exports){
-arguments[4][693][0].apply(exports,arguments)
-},{"dup":693,"events":606}],724:[function(require,module,exports){
-arguments[4][695][0].apply(exports,arguments)
-},{"dup":695,"safe-buffer":698}],725:[function(require,module,exports){
+},{"../../../errors":732}],745:[function(require,module,exports){
+arguments[4][715][0].apply(exports,arguments)
+},{"dup":715,"events":629}],746:[function(require,module,exports){
+arguments[4][717][0].apply(exports,arguments)
+},{"dup":717,"safe-buffer":720}],747:[function(require,module,exports){
 (function (setImmediate,clearImmediate){(function (){
 var nextTick = require('process/browser.js').nextTick;
 var apply = Function.prototype.apply;
@@ -119915,7 +122365,7 @@ exports.clearImmediate = typeof clearImmediate === "function" ? clearImmediate :
   delete immediateIds[id];
 };
 }).call(this)}).call(this,require("timers").setImmediate,require("timers").clearImmediate)
-},{"process/browser.js":677,"timers":725}],726:[function(require,module,exports){
+},{"process/browser.js":699,"timers":747}],748:[function(require,module,exports){
 'use strict';
 
 var Buffer = require('safe-buffer').Buffer;
@@ -120026,9 +122476,9 @@ module.exports = function toBuffer(data, encoding) {
 	throw new TypeError('The "data" argument must be a string, an Array, a Buffer, a Uint8Array, or a DataView.');
 };
 
-},{"isarray":727,"safe-buffer":698,"typed-array-buffer":728}],727:[function(require,module,exports){
-arguments[4][645][0].apply(exports,arguments)
-},{"dup":645}],728:[function(require,module,exports){
+},{"isarray":749,"safe-buffer":720,"typed-array-buffer":750}],749:[function(require,module,exports){
+arguments[4][668][0].apply(exports,arguments)
+},{"dup":668}],750:[function(require,module,exports){
 'use strict';
 
 var $TypeError = require('es-errors/type');
@@ -120049,7 +122499,7 @@ module.exports = $typedArrayBuffer || function typedArrayBuffer(x) {
 	return x.buffer;
 };
 
-},{"call-bound":550,"es-errors/type":603,"is-typed-array":644}],729:[function(require,module,exports){
+},{"call-bound":573,"es-errors/type":626,"is-typed-array":667}],751:[function(require,module,exports){
 (function (global){(function (){
 
 /**
@@ -120120,9 +122570,9 @@ function config (name) {
 }
 
 }).call(this)}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{}],730:[function(require,module,exports){
-arguments[4][503][0].apply(exports,arguments)
-},{"dup":503}],731:[function(require,module,exports){
+},{}],752:[function(require,module,exports){
+arguments[4][527][0].apply(exports,arguments)
+},{"dup":527}],753:[function(require,module,exports){
 // Currently in sync with Node.js lib/internal/util/types.js
 // https://github.com/nodejs/node/commit/112cc7c27551254aa2b17098fb774867f05ed0d9
 
@@ -120458,7 +122908,7 @@ exports.isAnyArrayBuffer = isAnyArrayBuffer;
   });
 });
 
-},{"is-arguments":640,"is-generator-function":642,"is-typed-array":644,"which-typed-array":734}],732:[function(require,module,exports){
+},{"is-arguments":663,"is-generator-function":665,"is-typed-array":667,"which-typed-array":756}],754:[function(require,module,exports){
 (function (process){(function (){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -121177,7 +123627,7 @@ function callbackify(original) {
 exports.callbackify = callbackify;
 
 }).call(this)}).call(this,require('_process'))
-},{"./support/isBuffer":730,"./support/types":731,"_process":677,"inherits":639}],733:[function(require,module,exports){
+},{"./support/isBuffer":752,"./support/types":753,"_process":699,"inherits":662}],755:[function(require,module,exports){
 var indexOf = function (xs, item) {
     if (xs.indexOf) return xs.indexOf(item);
     else for (var i = 0; i < xs.length; i++) {
@@ -121328,7 +123778,7 @@ exports.createContext = Script.createContext = function (context) {
     return copy;
 };
 
-},{}],734:[function(require,module,exports){
+},{}],756:[function(require,module,exports){
 (function (global){(function (){
 'use strict';
 
@@ -121449,5 +123899,5 @@ module.exports = function whichTypedArray(value) {
 };
 
 }).call(this)}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"available-typed-arrays":505,"call-bind":549,"call-bound":550,"for-each":608,"get-proto":615,"gopd":617,"has-tostringtag/shams":621}]},{},[3])(3)
+},{"available-typed-arrays":529,"call-bind":572,"call-bound":573,"for-each":631,"get-proto":638,"gopd":640,"has-tostringtag/shams":644}]},{},[3])(3)
 });
