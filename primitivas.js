@@ -2445,11 +2445,12 @@ exports.Dicionario = Dicionario;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Elvis = void 0;
 class Elvis {
-    constructor(hashArquivo, esquerda, direita) {
+    constructor(hashArquivo, esquerda, direita, tipo = 'qualquer') {
         this.linha = esquerda.linha;
         this.hashArquivo = hashArquivo;
         this.esquerda = esquerda;
         this.direita = direita;
+        this.tipo = tipo;
     }
     async aceitar(visitante) {
         return await visitante.visitarExpressaoElvis(this);
@@ -4006,7 +4007,10 @@ exports.InformacaoElementoSintatico = InformacaoElementoSintatico;
 },{}],81:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.tiposVerificaveisEmExecucao = exports.tiposLogicos = exports.tiposNumericos = void 0;
+exports.tiposVerificaveisEmExecucao = exports.tiposEscalaresNaoAnulaveis = exports.tiposLogicos = exports.tiposNumericos = void 0;
+exports.ehTipoAnulavel = ehTipoAnulavel;
+exports.removerAnulabilidade = removerAnulabilidade;
+exports.ehTipoEscalarNaoAnulavel = ehTipoEscalarNaoAnulavel;
 exports.tiposCompativeis = tiposCompativeis;
 exports.textoUnicoParaCaractere = textoUnicoParaCaractere;
 exports.converterValorParaTipo = converterValorParaTipo;
@@ -4026,6 +4030,37 @@ const caractere_1 = require("./estruturas/caractere");
 exports.tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
 exports.tiposLogicos = ['logico', 'lógico'];
 /**
+ * Tipos escalares que não admitem `nulo` sem anotação anulável (`?`) (issue #1554).
+ */
+exports.tiposEscalaresNaoAnulaveis = [...exports.tiposNumericos, ...exports.tiposLogicos, 'caractere'];
+/**
+ * Verifica se um tipo possui sufixo de nulabilidade (`?`), como `inteiro?` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado.
+ * @returns {boolean} Verdadeiro se o tipo é anulável.
+ */
+function ehTipoAnulavel(tipo) {
+    return tipo !== undefined && tipo.endsWith('?');
+}
+/**
+ * Remove o sufixo `?` de um tipo anulável (`inteiro?` -> `inteiro`).
+ * @param {string} tipo O tipo anotado.
+ * @returns {string} O tipo base sem `?`.
+ */
+function removerAnulabilidade(tipo) {
+    if (!tipo) {
+        return '';
+    }
+    return tipo.endsWith('?') ? tipo.slice(0, -1) : tipo;
+}
+/**
+ * Verifica se um tipo é um escalar não anulável (sem `?`), que não aceita `nulo` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado ou inferido.
+ * @returns {boolean} Verdadeiro se o tipo é um escalar não anulável.
+ */
+function ehTipoEscalarNaoAnulavel(tipo) {
+    return tipo !== undefined && exports.tiposEscalaresNaoAnulaveis.includes(tipo);
+}
+/**
  * Tipos cuja compatibilidade é verificada em tempo de execução para
  * parâmetros e retornos de funções.
  */
@@ -4038,14 +4073,15 @@ exports.tiposVerificaveisEmExecucao = [...exports.tiposNumericos, ...exports.tip
  * @returns {boolean} Verdadeiro se os tipos são compatíveis.
  */
 function tiposCompativeis(tipoDestino, tipoValor) {
-    if (tipoDestino === tipoValor)
+    const destinoBase = removerAnulabilidade(tipoDestino);
+    if (destinoBase === tipoValor)
         return true;
-    if (exports.tiposNumericos.includes(tipoDestino) && exports.tiposNumericos.includes(tipoValor))
+    if (exports.tiposNumericos.includes(destinoBase) && exports.tiposNumericos.includes(tipoValor))
         return true;
-    if (exports.tiposLogicos.includes(tipoDestino) && exports.tiposLogicos.includes(tipoValor))
+    if (exports.tiposLogicos.includes(destinoBase) && exports.tiposLogicos.includes(tipoValor))
         return true;
     // Um caractere pode ser usado onde se espera um texto (issue #1537).
-    if (tipoDestino === 'texto' && tipoValor === 'caractere')
+    if (destinoBase === 'texto' && tipoValor === 'caractere')
         return true;
     return false;
 }
@@ -4057,7 +4093,10 @@ function tiposCompativeis(tipoDestino, tipoValor) {
  * @returns {T | Caractere} O valor, convertido se for o caso.
  */
 function textoUnicoParaCaractere(tipoDestino, valor) {
-    if (tipoDestino === 'caractere' && typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor)) {
+    if (tipoDestino !== undefined &&
+        removerAnulabilidade(tipoDestino) === 'caractere' &&
+        typeof valor === 'string' &&
+        (0, caractere_1.ehUmCaractere)(valor)) {
         return new caractere_1.Caractere(valor);
     }
     return valor;
@@ -4069,13 +4108,12 @@ function textoUnicoParaCaractere(tipoDestino, valor) {
  * @returns {any} O valor convertido.
  */
 function converterValorParaTipo(tipo, valor) {
-    // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
-    // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
-    // com retorno do tipo `texto` devolve nulo para indicar falha).
+    // `nulo` não deve virar o texto "null", o número 0 ou o lógico falso.
     if (valor === null || valor === undefined) {
         return valor;
     }
-    switch (tipo) {
+    const tipoBase = removerAnulabilidade(tipo);
+    switch (tipoBase) {
         case 'inteiro':
             return parseInt(valor);
         case 'longo':
@@ -4100,17 +4138,17 @@ function converterValorParaTipo(tipo, valor) {
         case 'texto':
             return String(valor);
         case 'caractere':
-            return textoUnicoParaCaractere(tipo, valor);
+            return textoUnicoParaCaractere(tipoBase, valor);
         default:
             return valor;
     }
 }
 /**
- * Valor inicial de uma propriedade de classe declarada sem valor, de acordo
- * com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
- * `lógico`/`logico`). Tipos sem valor inicial natural (vetores, dicionários,
- * objetos, `qualquer`) começam como nulo.
- * @param {string} tipo O tipo anotado da propriedade.
+ * Valor inicial de uma propriedade de classe ou variável escalar declarada sem
+ * valor, de acordo com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
+ * `lógico`/`logico`). Tipos anuláveis (`inteiro?`, `lógico?` etc.) e tipos sem
+ * valor inicial natural (vetores, dicionários, objetos, `qualquer`) começam como nulo.
+ * @param {string} tipo O tipo anotado.
  * @returns {any} O valor inicial.
  */
 function valorPadraoParaTipo(tipo) {
@@ -4127,6 +4165,8 @@ function valorPadraoParaTipo(tipo) {
         case 'lógico':
         case 'logico':
             return false;
+        case 'caractere':
+            return new caractere_1.Caractere('\0');
         default:
             return null;
     }
@@ -4137,16 +4177,17 @@ function valorPadraoParaTipo(tipo) {
  * @returns {DescricaoTipoComposto | undefined} A descrição, ou `undefined` se o tipo não é composto.
  */
 function decomporTipoComposto(tipo) {
-    if (tipo.endsWith('[]')) {
-        return { categoria: 'vetor', elemento: tipo.slice(0, -2) };
+    const tipoSemAnulavel = removerAnulabilidade(tipo);
+    if (tipoSemAnulavel.endsWith('[]')) {
+        return { categoria: 'vetor', elemento: tipoSemAnulavel.slice(0, -2) };
     }
-    if (tipo === 'vetor') {
+    if (tipoSemAnulavel === 'vetor') {
         return { categoria: 'vetor', elemento: 'qualquer' };
     }
-    if (tipo === 'dicionario' || tipo === 'dicionário') {
+    if (tipoSemAnulavel === 'dicionario' || tipoSemAnulavel === 'dicionário') {
         return { categoria: 'dicionário', chave: 'qualquer', valor: 'qualquer' };
     }
-    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipo);
+    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipoSemAnulavel);
     if (generico) {
         // Separa chave e valor pela vírgula de primeiro nível, pois o tipo do
         // valor pode ser outro dicionário: `dicionario<texto, dicionario<texto, inteiro>>`.
@@ -4187,16 +4228,17 @@ function ehDicionarioEmExecucao(valor) {
  * Tipos não elementares (classes, interfaces, funções etc.) não são verificados.
  */
 function valorElementarCompativel(tipo, valor) {
-    if (exports.tiposNumericos.includes(tipo)) {
+    const tipoBase = removerAnulabilidade(tipo);
+    if (exports.tiposNumericos.includes(tipoBase)) {
         return typeof valor === 'number' || typeof valor === 'bigint';
     }
-    if (exports.tiposLogicos.includes(tipo)) {
+    if (exports.tiposLogicos.includes(tipoBase)) {
         return typeof valor === 'boolean';
     }
-    if (tipo === 'texto') {
+    if (tipoBase === 'texto') {
         return typeof valor === 'string' || valor instanceof caractere_1.Caractere;
     }
-    if (tipo === 'caractere') {
+    if (tipoBase === 'caractere') {
         return valor instanceof caractere_1.Caractere || (typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor));
     }
     return true;
@@ -4230,8 +4272,11 @@ function chaveCompativel(tipo, chave) {
  */
 function valorCompativelComTipo(tipo, valor, resolver = (valorOriginal) => valorOriginal) {
     const valorResolvido = resolver(valor);
-    if (valorResolvido === null || valorResolvido === undefined || tipo === 'qualquer') {
+    if (tipo === 'qualquer') {
         return true;
+    }
+    if (valorResolvido === null || valorResolvido === undefined) {
+        return !ehTipoEscalarNaoAnulavel(tipo);
     }
     const composto = decomporTipoComposto(tipo);
     if (composto === undefined) {
@@ -9202,8 +9247,27 @@ class Lexador extends lexador_base_1.LexadorBase {
                 this.avancar();
             }
         }
+        if (this.simboloAtual() === 'e' || this.simboloAtual() === 'E') {
+            this.avancar();
+            if (this.simboloAtual() === '+' || this.simboloAtual() === '-') {
+                this.avancar();
+            }
+            if (!this.eDigito(this.simboloAtual())) {
+                const numeroInvalido = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+                this.erros.push({
+                    linha: this.linha + 1,
+                    caractere: this.simboloAnterior(),
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`
+                });
+                return;
+            }
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
         const numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
-        this.adicionarSimbolo(delegua_1.default.NUMERO, parseFloat(numeroCompleto), numeroCompleto.includes('.'));
+        const valorNumerico = parseFloat(numeroCompleto);
+        this.adicionarSimbolo(delegua_1.default.NUMERO, valorNumerico, numeroCompleto.includes('.') || !Number.isInteger(valorNumerico));
     }
     analisarTexto(delimitador = '"') {
         let valor = '';
@@ -9649,6 +9713,24 @@ class MicroLexador {
         }
         if (this.codigo[this.atual] == '.' && this.eDigito(this.codigo[this.atual + 1])) {
             this.atual++;
+            while (this.eDigito(this.codigo[this.atual])) {
+                this.atual++;
+            }
+        }
+        if (this.codigo[this.atual] === 'e' || this.codigo[this.atual] === 'E') {
+            this.atual++;
+            if (this.codigo[this.atual] === '+' || this.codigo[this.atual] === '-') {
+                this.atual++;
+            }
+            if (!this.eDigito(this.codigo[this.atual])) {
+                const numeroInvalido = this.codigo.substring(this.inicioSimbolo, this.atual);
+                this.erros.push({
+                    linha: 1,
+                    caractere: this.codigo[this.atual - 1],
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`,
+                });
+                return;
+            }
             while (this.eDigito(this.codigo[this.atual])) {
                 this.atual++;
             }

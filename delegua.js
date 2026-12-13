@@ -13385,12 +13385,14 @@ const comum_1 = require("./comum");
 const montao_tipos_1 = require("./montao-tipos");
 const elemento_montao_tipos_1 = require("./elemento-montao-tipos");
 const estruturas_1 = require("../interpretador/estruturas");
+const conversao_tipos_1 = require("../interpretador/conversao-tipos");
 const simbolo_1 = require("../lexador/simbolo");
 const delegua_1 = __importDefault(require("../tipos-de-dados/delegua"));
 const delegua_2 = __importDefault(require("../tipos-de-simbolos/delegua"));
 const primitivas_dicionario_1 = __importDefault(require("../bibliotecas/primitivas-dicionario"));
 const primitivas_numero_1 = __importDefault(require("../bibliotecas/primitivas-numero"));
 const primitivas_texto_1 = __importDefault(require("../bibliotecas/primitivas-texto"));
+const primitivas_tupla_1 = __importDefault(require("../bibliotecas/primitivas-tupla"));
 const primitivas_vetor_1 = __importDefault(require("../bibliotecas/primitivas-vetor"));
 // Constante usada em "declaracaoRetorna()"
 const simbolosInicioExpressao = new Set([
@@ -13471,6 +13473,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'dicionário', primitivas_dicionario_1.default);
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'número', primitivas_numero_1.default);
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'texto', primitivas_texto_1.default);
+        (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'tupla', primitivas_tupla_1.default);
         (0, comum_1.registrarPrimitiva)(this.primitivasConhecidas, 'vetor', primitivas_vetor_1.default);
     }
     /**
@@ -13491,6 +13494,10 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
      */
     analisarAnotacaoTipo() {
         let tipo = this.analisarTipoBaseAnotacao();
+        // Tipo anulável no tipo base (`inteiro?`, `lógico?`, `inteiro?[]`, issue #1554).
+        if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.INTERROGACAO)) {
+            tipo = `${tipo}?`;
+        }
         while (this.verificarTipoSimboloAtual(delegua_2.default.COLCHETE_ESQUERDO)) {
             if (!this.verificarTipoProximoSimbolo(delegua_2.default.COLCHETE_DIREITO)) {
                 const simboloSeguinte = this.simbolos[this.atual + 1] ?? this.simbolos[this.atual];
@@ -14412,7 +14419,8 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         return this.erro(construtoTipado.simbolo, `Primitiva '${construtoTipado.simbolo.lexema}' não existe.`);
     }
     obterTiposParaConsultaPrimitiva(tipo) {
-        switch (tipo) {
+        const tipoBase = (0, conversao_tipos_1.removerAnulabilidade)(tipo);
+        switch (tipoBase) {
             case delegua_1.default.DICIONARIO:
             case delegua_1.default.DICIONÁRIO:
                 return ['dicionário'];
@@ -14435,7 +14443,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             case delegua_1.default.VETOR_TEXTO:
                 return ['vetor'];
             default:
-                return [tipo];
+                return [tipoBase];
         }
     }
     resolverAcessoMetodoConhecido(construtoTipado) {
@@ -14849,9 +14857,64 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         let expressao = await this.ou();
         if (this.verificarSeSimboloAtualEIgualA(delegua_2.default.ELVIS)) {
             const direito = await this.ou();
-            return new construtos_1.Elvis(this.hashArquivo, expressao, direito);
+            const tipoEsquerda = this.inferirTipoExpressaoParaAnulabilidade(expressao);
+            const tipoDireita = this.inferirTipoExpressaoParaAnulabilidade(direito);
+            let tipoResultado = 'qualquer';
+            if (tipoDireita &&
+                tipoDireita !== delegua_1.default.NULO &&
+                !(0, conversao_tipos_1.ehTipoAnulavel)(tipoDireita)) {
+                if (tipoEsquerda && (0, conversao_tipos_1.ehTipoAnulavel)(tipoEsquerda)) {
+                    tipoResultado = (0, conversao_tipos_1.removerAnulabilidade)(tipoEsquerda);
+                }
+                else if (!tipoEsquerda ||
+                    tipoEsquerda === delegua_1.default.NULO ||
+                    tipoEsquerda === 'qualquer') {
+                    tipoResultado = tipoDireita;
+                }
+                else {
+                    tipoResultado = tipoEsquerda;
+                }
+            }
+            else if (tipoEsquerda) {
+                tipoResultado = tipoEsquerda;
+            }
+            return new construtos_1.Elvis(this.hashArquivo, expressao, direito, tipoResultado);
         }
         return expressao;
+    }
+    /**
+     * Resolve o tipo de uma expressão para verificação de nulabilidade em
+     * declarações, atribuições e operador Elvis (issue #1554).
+     * @param {ConstrutoInterface} valor A expressão avaliada.
+     * @returns {string | undefined} O tipo conhecido, ou `undefined`.
+     */
+    inferirTipoExpressaoParaAnulabilidade(valor) {
+        if (valor instanceof construtos_1.Literal && valor.tipo === delegua_1.default.NULO) {
+            return delegua_1.default.NULO;
+        }
+        if (valor instanceof construtos_1.Chamada) {
+            return this.logicaComumInferenciaTiposVariaveisEConstantes(valor, 'qualquer');
+        }
+        return valor.tipo;
+    }
+    /**
+     * Verifica se uma expressão nula ou anulável (`inteiro?`, `lógico?` etc.) está
+     * sendo atribuída diretamente a um tipo escalar não anulável (issue #1554).
+     * @param {SimboloInterface} simbolo O símbolo de destino (para localização do erro).
+     * @param {string} tipoDestino O tipo do destino.
+     * @param {ConstrutoInterface} valor A expressão atribuída.
+     */
+    verificarAtribuicaoAnulavel(simbolo, tipoDestino, valor) {
+        if (!(0, conversao_tipos_1.ehTipoEscalarNaoAnulavel)(tipoDestino)) {
+            return;
+        }
+        const tipoValor = this.inferirTipoExpressaoParaAnulabilidade(valor);
+        if (tipoValor === delegua_1.default.NULO) {
+            throw this.erro(simbolo, `Tipo '${tipoDestino}' não aceita 'nulo'.`);
+        }
+        if (tipoValor && (0, conversao_tipos_1.ehTipoAnulavel)(tipoValor)) {
+            throw this.erro(simbolo, `Tipo '${tipoValor}' não pode ser atribuído a '${tipoDestino}'.`);
+        }
     }
     async seTernario() {
         let expressaoOuCondicao = await this.elvis();
@@ -14921,8 +14984,20 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             // Atribuição encadeada, associativa à direita: `x = a = 7` (issue #1500).
             const valor = await this.atribuir();
             switch (expressao.constructor) {
-                case construtos_1.Variavel:
+                case construtos_1.Variavel: {
+                    const variavelDestino = expressao;
+                    let tipoDestino;
+                    try {
+                        tipoDestino = this.pilhaEscopos.obterTipoVariavelPorNome(variavelDestino.simbolo.lexema);
+                    }
+                    catch (_erro) {
+                        tipoDestino = variavelDestino.tipo;
+                    }
+                    if (tipoDestino) {
+                        this.verificarAtribuicaoAnulavel(variavelDestino.simbolo, tipoDestino, valor);
+                    }
                     return new construtos_1.Atribuir(this.hashArquivo, expressao, valor);
+                }
                 case construtos_1.AcessoMetodoOuPropriedade:
                     const expressaoAcessoMetodoOuPropriedade = expressao;
                     return new construtos_1.DefinirValor(this.hashArquivo, igual.linha, expressaoAcessoMetodoOuPropriedade.objeto, expressaoAcessoMetodoOuPropriedade.simbolo, valor);
@@ -16001,6 +16076,11 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             case tuplas_1.Deceto:
                 return delegua_1.default.TUPLA;
             default:
+                // Variável inicializada com `nulo` sem anotação de tipo é tratada como `qualquer`,
+                // permitindo reatribuições e operações subsequentes como acesso por índice (issue #1558).
+                if (inicializador.tipo === delegua_1.default.NULO) {
+                    return 'qualquer';
+                }
                 // Construtos mapeados fora do núcleo, como `ImportarBiblioteca` e
                 // `ModuloDeclaracoes` em `delegua-node`, informam o próprio tipo
                 // (`'módulo'`): nomes de classes não sobrevivem a empacotadores.
@@ -16072,6 +16152,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
                 throw this.erro(simboloVariavel, 'Quantidade de identificadores à esquerda do igual é diferente da quantidade de valores à direita.');
             }
             for (let [indice, identificador] of identificadores.entries()) {
+                if (tipoExplicito) {
+                    this.verificarAtribuicaoAnulavel(identificador, tipo, inicializadores[indice]);
+                }
                 const tipoInferido = this.logicaComumInferenciaTiposVariaveisEConstantes(inicializadores[indice], tipo) ?? tipo;
                 if (tipoExplicito && tipo === 'real') {
                     inicializadores[indice] = this.garantirTipoReal(inicializadores[indice]);
@@ -16157,6 +16240,9 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
         let retorno = [];
         const tipoDeclarado = tipo;
         for (let [indice, identificador] of identificadores.entries()) {
+            if (tipoExplicito) {
+                this.verificarAtribuicaoAnulavel(identificador, tipoDeclarado, inicializadores[indice]);
+            }
             // Se tipo não foi declarado, infere, para cada constante, a partir
             // do seu próprio valor (issue #1508).
             tipo =
@@ -16303,7 +16389,12 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
             }
         }
         const tiposRetornos = (0, comum_1.unificarGrafiasNumero)(new Set(expressoesRetorna.filter((e) => e.tipo !== 'qualquer').map((e) => e.tipo)));
-        if ((0, comum_1.unificarTiposNumericosDeRetorno)(tiposRetornos, tipoRetorno).size > 1 && tipoRetorno !== 'qualquer') {
+        const tiposParaVerificacao = new Set(tiposRetornos);
+        if ((0, conversao_tipos_1.ehTipoAnulavel)(tipoRetorno)) {
+            tiposParaVerificacao.delete(delegua_1.default.NULO);
+        }
+        if ((0, comum_1.unificarTiposNumericosDeRetorno)(tiposParaVerificacao, (0, conversao_tipos_1.removerAnulabilidade)(tipoRetorno)).size > 1 &&
+            tipoRetorno !== 'qualquer') {
             let tiposEncontrados = Array.from(tiposRetornos).reduce((acumulador, valor) => (acumulador += valor + ', '), '');
             tiposEncontrados = tiposEncontrados.slice(0, -2);
             throw this.erro(parenteseEsquerdo, `Função retorna valores com mais de um tipo. Tipo esperado: ${tipoRetorno}. Tipos encontrados: ${tiposEncontrados}.`);
@@ -17366,7 +17457,7 @@ class AvaliadorSintatico extends avaliador_sintatico_base_1.AvaliadorSintaticoBa
 }
 exports.AvaliadorSintatico = AvaliadorSintatico;
 
-},{"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../construtos/tuplas":143,"../declaracoes":174,"../inferenciador":208,"../informacao-elemento-sintatico":209,"../interpretador/estruturas":277,"../lexador/simbolo":320,"../tipos-de-dados/delegua":322,"../tipos-de-simbolos/delegua":327,"./avaliador-sintatico-base":65,"./comum":67,"./elemento-montao-tipos":75,"./erro-avaliador-sintatico":76,"./informacao-escopo":78,"./montao-tipos":81,"./pilha-escopos":82,"browser-process-hrtime":533}],67:[function(require,module,exports){
+},{"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-tupla":89,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../construtos/tuplas":143,"../declaracoes":174,"../inferenciador":208,"../informacao-elemento-sintatico":209,"../interpretador/conversao-tipos":265,"../interpretador/estruturas":277,"../lexador/simbolo":320,"../tipos-de-dados/delegua":322,"../tipos-de-simbolos/delegua":327,"./avaliador-sintatico-base":65,"./comum":67,"./elemento-montao-tipos":75,"./erro-avaliador-sintatico":76,"./informacao-escopo":78,"./montao-tipos":81,"./pilha-escopos":82,"browser-process-hrtime":533}],67:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ehTipoDicionario = ehTipoDicionario;
@@ -26903,11 +26994,12 @@ exports.Dicionario = Dicionario;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Elvis = void 0;
 class Elvis {
-    constructor(hashArquivo, esquerda, direita) {
+    constructor(hashArquivo, esquerda, direita, tipo = 'qualquer') {
         this.linha = esquerda.linha;
         this.hashArquivo = hashArquivo;
         this.esquerda = esquerda;
         this.direita = direita;
+        this.tipo = tipo;
     }
     async aceitar(visitante) {
         return await visitante.visitarExpressaoElvis(this);
@@ -33078,7 +33170,10 @@ function obterAjudaFuncaoPadrao(funcaoPadrao) {
 },{"../bibliotecas/biblioteca-global":84,"../construtos":124,"../excecoes":198,"./estruturas/delegua-funcao":273,"./estruturas/descritor-tipo-classe":274,"./estruturas/funcao-padrao":276,"./estruturas/objeto-delegua-classe":282,"./indices-vetor":287,"./tuplas":295}],265:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.tiposVerificaveisEmExecucao = exports.tiposLogicos = exports.tiposNumericos = void 0;
+exports.tiposVerificaveisEmExecucao = exports.tiposEscalaresNaoAnulaveis = exports.tiposLogicos = exports.tiposNumericos = void 0;
+exports.ehTipoAnulavel = ehTipoAnulavel;
+exports.removerAnulabilidade = removerAnulabilidade;
+exports.ehTipoEscalarNaoAnulavel = ehTipoEscalarNaoAnulavel;
 exports.tiposCompativeis = tiposCompativeis;
 exports.textoUnicoParaCaractere = textoUnicoParaCaractere;
 exports.converterValorParaTipo = converterValorParaTipo;
@@ -33098,6 +33193,37 @@ const caractere_1 = require("./estruturas/caractere");
 exports.tiposNumericos = ['inteiro', 'número', 'numero', 'real', 'longo'];
 exports.tiposLogicos = ['logico', 'lógico'];
 /**
+ * Tipos escalares que não admitem `nulo` sem anotação anulável (`?`) (issue #1554).
+ */
+exports.tiposEscalaresNaoAnulaveis = [...exports.tiposNumericos, ...exports.tiposLogicos, 'caractere'];
+/**
+ * Verifica se um tipo possui sufixo de nulabilidade (`?`), como `inteiro?` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado.
+ * @returns {boolean} Verdadeiro se o tipo é anulável.
+ */
+function ehTipoAnulavel(tipo) {
+    return tipo !== undefined && tipo.endsWith('?');
+}
+/**
+ * Remove o sufixo `?` de um tipo anulável (`inteiro?` -> `inteiro`).
+ * @param {string} tipo O tipo anotado.
+ * @returns {string} O tipo base sem `?`.
+ */
+function removerAnulabilidade(tipo) {
+    if (!tipo) {
+        return '';
+    }
+    return tipo.endsWith('?') ? tipo.slice(0, -1) : tipo;
+}
+/**
+ * Verifica se um tipo é um escalar não anulável (sem `?`), que não aceita `nulo` (issue #1554).
+ * @param {string | undefined} tipo O tipo anotado ou inferido.
+ * @returns {boolean} Verdadeiro se o tipo é um escalar não anulável.
+ */
+function ehTipoEscalarNaoAnulavel(tipo) {
+    return tipo !== undefined && exports.tiposEscalaresNaoAnulaveis.includes(tipo);
+}
+/**
  * Tipos cuja compatibilidade é verificada em tempo de execução para
  * parâmetros e retornos de funções.
  */
@@ -33110,14 +33236,15 @@ exports.tiposVerificaveisEmExecucao = [...exports.tiposNumericos, ...exports.tip
  * @returns {boolean} Verdadeiro se os tipos são compatíveis.
  */
 function tiposCompativeis(tipoDestino, tipoValor) {
-    if (tipoDestino === tipoValor)
+    const destinoBase = removerAnulabilidade(tipoDestino);
+    if (destinoBase === tipoValor)
         return true;
-    if (exports.tiposNumericos.includes(tipoDestino) && exports.tiposNumericos.includes(tipoValor))
+    if (exports.tiposNumericos.includes(destinoBase) && exports.tiposNumericos.includes(tipoValor))
         return true;
-    if (exports.tiposLogicos.includes(tipoDestino) && exports.tiposLogicos.includes(tipoValor))
+    if (exports.tiposLogicos.includes(destinoBase) && exports.tiposLogicos.includes(tipoValor))
         return true;
     // Um caractere pode ser usado onde se espera um texto (issue #1537).
-    if (tipoDestino === 'texto' && tipoValor === 'caractere')
+    if (destinoBase === 'texto' && tipoValor === 'caractere')
         return true;
     return false;
 }
@@ -33129,7 +33256,10 @@ function tiposCompativeis(tipoDestino, tipoValor) {
  * @returns {T | Caractere} O valor, convertido se for o caso.
  */
 function textoUnicoParaCaractere(tipoDestino, valor) {
-    if (tipoDestino === 'caractere' && typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor)) {
+    if (tipoDestino !== undefined &&
+        removerAnulabilidade(tipoDestino) === 'caractere' &&
+        typeof valor === 'string' &&
+        (0, caractere_1.ehUmCaractere)(valor)) {
         return new caractere_1.Caractere(valor);
     }
     return valor;
@@ -33141,13 +33271,12 @@ function textoUnicoParaCaractere(tipoDestino, valor) {
  * @returns {any} O valor convertido.
  */
 function converterValorParaTipo(tipo, valor) {
-    // `nulo` é um valor válido para qualquer tipo: não deve virar o texto "null",
-    // o número 0 ou o lógico falso (por exemplo, quando uma função de biblioteca
-    // com retorno do tipo `texto` devolve nulo para indicar falha).
+    // `nulo` não deve virar o texto "null", o número 0 ou o lógico falso.
     if (valor === null || valor === undefined) {
         return valor;
     }
-    switch (tipo) {
+    const tipoBase = removerAnulabilidade(tipo);
+    switch (tipoBase) {
         case 'inteiro':
             return parseInt(valor);
         case 'longo':
@@ -33172,17 +33301,17 @@ function converterValorParaTipo(tipo, valor) {
         case 'texto':
             return String(valor);
         case 'caractere':
-            return textoUnicoParaCaractere(tipo, valor);
+            return textoUnicoParaCaractere(tipoBase, valor);
         default:
             return valor;
     }
 }
 /**
- * Valor inicial de uma propriedade de classe declarada sem valor, de acordo
- * com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
- * `lógico`/`logico`). Tipos sem valor inicial natural (vetores, dicionários,
- * objetos, `qualquer`) começam como nulo.
- * @param {string} tipo O tipo anotado da propriedade.
+ * Valor inicial de uma propriedade de classe ou variável escalar declarada sem
+ * valor, de acordo com seu tipo. Aceita as grafias com e sem acento (`número`/`numero`,
+ * `lógico`/`logico`). Tipos anuláveis (`inteiro?`, `lógico?` etc.) e tipos sem
+ * valor inicial natural (vetores, dicionários, objetos, `qualquer`) começam como nulo.
+ * @param {string} tipo O tipo anotado.
  * @returns {any} O valor inicial.
  */
 function valorPadraoParaTipo(tipo) {
@@ -33199,6 +33328,8 @@ function valorPadraoParaTipo(tipo) {
         case 'lógico':
         case 'logico':
             return false;
+        case 'caractere':
+            return new caractere_1.Caractere('\0');
         default:
             return null;
     }
@@ -33209,16 +33340,17 @@ function valorPadraoParaTipo(tipo) {
  * @returns {DescricaoTipoComposto | undefined} A descrição, ou `undefined` se o tipo não é composto.
  */
 function decomporTipoComposto(tipo) {
-    if (tipo.endsWith('[]')) {
-        return { categoria: 'vetor', elemento: tipo.slice(0, -2) };
+    const tipoSemAnulavel = removerAnulabilidade(tipo);
+    if (tipoSemAnulavel.endsWith('[]')) {
+        return { categoria: 'vetor', elemento: tipoSemAnulavel.slice(0, -2) };
     }
-    if (tipo === 'vetor') {
+    if (tipoSemAnulavel === 'vetor') {
         return { categoria: 'vetor', elemento: 'qualquer' };
     }
-    if (tipo === 'dicionario' || tipo === 'dicionário') {
+    if (tipoSemAnulavel === 'dicionario' || tipoSemAnulavel === 'dicionário') {
         return { categoria: 'dicionário', chave: 'qualquer', valor: 'qualquer' };
     }
-    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipo);
+    const generico = /^dicion[aá]rio<(.*)>$/.exec(tipoSemAnulavel);
     if (generico) {
         // Separa chave e valor pela vírgula de primeiro nível, pois o tipo do
         // valor pode ser outro dicionário: `dicionario<texto, dicionario<texto, inteiro>>`.
@@ -33259,16 +33391,17 @@ function ehDicionarioEmExecucao(valor) {
  * Tipos não elementares (classes, interfaces, funções etc.) não são verificados.
  */
 function valorElementarCompativel(tipo, valor) {
-    if (exports.tiposNumericos.includes(tipo)) {
+    const tipoBase = removerAnulabilidade(tipo);
+    if (exports.tiposNumericos.includes(tipoBase)) {
         return typeof valor === 'number' || typeof valor === 'bigint';
     }
-    if (exports.tiposLogicos.includes(tipo)) {
+    if (exports.tiposLogicos.includes(tipoBase)) {
         return typeof valor === 'boolean';
     }
-    if (tipo === 'texto') {
+    if (tipoBase === 'texto') {
         return typeof valor === 'string' || valor instanceof caractere_1.Caractere;
     }
-    if (tipo === 'caractere') {
+    if (tipoBase === 'caractere') {
         return valor instanceof caractere_1.Caractere || (typeof valor === 'string' && (0, caractere_1.ehUmCaractere)(valor));
     }
     return true;
@@ -33302,8 +33435,11 @@ function chaveCompativel(tipo, chave) {
  */
 function valorCompativelComTipo(tipo, valor, resolver = (valorOriginal) => valorOriginal) {
     const valorResolvido = resolver(valor);
-    if (valorResolvido === null || valorResolvido === undefined || tipo === 'qualquer') {
+    if (tipo === 'qualquer') {
         return true;
+    }
+    if (valorResolvido === null || valorResolvido === undefined) {
+        return !ehTipoEscalarNaoAnulavel(tipo);
     }
     const composto = decomporTipoComposto(tipo);
     if (composto === undefined) {
@@ -35202,6 +35338,7 @@ const texto_objeto_1 = require("./texto-objeto");
 const tuplas_1 = require("./tuplas");
 const pares_dicionario_1 = require("./pares-dicionario");
 const browser_process_hrtime_1 = __importDefault(require("browser-process-hrtime"));
+const declaracoes_1 = require("../declaracoes");
 const estruturas_1 = require("./estruturas");
 const construtos_1 = require("../construtos");
 const pilha_escopos_execucao_1 = require("./pilha-escopos-execucao");
@@ -37160,6 +37297,11 @@ class InterpretadorBase {
     }
     avaliacaoDeclaracaoVarOuConst(declaracao) {
         if (declaracao.inicializador == null) {
+            if (declaracao instanceof declaracoes_1.Var &&
+                declaracao.tipoExplicito &&
+                (0, conversao_tipos_1.ehTipoEscalarNaoAnulavel)(declaracao.tipo)) {
+                return (0, conversao_tipos_1.valorPadraoParaTipo)(declaracao.tipo);
+            }
             return null;
         }
         return (0, encadear_1.encadear)(this.avaliar(declaracao.inicializador), (valorOuOutraVariavel) => {
@@ -37962,8 +38104,15 @@ class InterpretadorBase {
         if (Array.isArray(objeto)) {
             let retornoVetor = '[';
             for (let elemento of objeto) {
+                if (Array.isArray(elemento)) {
+                    retornoVetor += `${this.paraTexto(elemento)}, `;
+                    continue;
+                }
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${JSON.stringify(elemento)}, `;
+                    retornoVetor +=
+                        elemento === null
+                            ? 'null, '
+                            : `${this.paraTextoDicionario(elemento)}, `;
                     continue;
                 }
                 retornoVetor +=
@@ -37983,24 +38132,50 @@ class InterpretadorBase {
                     switch (objeto.tipo) {
                         case 'dicionário':
                             const valorResolvido = this.resolverValorRecursivo(objeto.valor);
-                            return JSON.stringify(valorResolvido);
+                            return this.paraTextoDicionario(valorResolvido);
                         default:
                             return objeto.valor;
                     }
                 }
         }
         if (typeof objeto === primitivos_1.default.OBJETO) {
-            const objetoEscrita = {};
-            for (const propriedade in objeto) {
-                let valor = objeto[propriedade];
-                if (typeof valor === primitivos_1.default.BOOLEANO) {
-                    valor = valor ? 'verdadeiro' : 'falso';
-                }
-                objetoEscrita[propriedade] = valor;
-            }
-            return JSON.stringify(objetoEscrita);
+            return this.paraTextoDicionario(objeto);
         }
         return objeto.toString();
+    }
+    paraTextoDicionario(objeto, visitados = new Set()) {
+        if (visitados.has(objeto)) {
+            return '{...}';
+        }
+        visitados.add(objeto);
+        const entradas = [];
+        for (const propriedade in objeto) {
+            let valor = objeto[propriedade];
+            if (valor === undefined) {
+                continue;
+            }
+            if (typeof valor === primitivos_1.default.BOOLEANO) {
+                valor = valor ? 'verdadeiro' : 'falso';
+            }
+            entradas.push(`${JSON.stringify(propriedade)}: ${this.paraTextoValorDicionario(valor, visitados)}`);
+        }
+        visitados.delete(objeto);
+        return `{${entradas.join(', ')}}`;
+    }
+    paraTextoValorDicionario(valor, visitados) {
+        if (valor === null) {
+            return 'null';
+        }
+        if (Array.isArray(valor)) {
+            return this.paraTexto(valor);
+        }
+        if (typeof valor === 'object') {
+            if (typeof valor.toJSON === 'function') {
+                return JSON.stringify(valor);
+            }
+            return this.paraTextoDicionario(valor, visitados);
+        }
+        return JSON.stringify(valor);
     }
     /**
      * Efetivamente executa uma declaração.
@@ -38182,7 +38357,7 @@ InterpretadorBase.grafiasNomesTipos = {
     número: 'numero',
 };
 
-},{"../avaliador-sintatico":77,"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-tupla":89,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../excecoes":198,"../inferenciador":208,"../lexador":312,"../lexador/simbolo":320,"../quebras":321,"../tipos-de-dados/delegua":322,"../tipos-de-dados/primitivos":324,"../tipos-de-simbolos/delegua":327,"./aritmetica":262,"./conversao-tipos":265,"./encadear":266,"./espaco-memoria":267,"./estruturas":277,"./estruturas/metodo-primitiva":279,"./pares-dicionario":291,"./pilha-escopos-execucao":292,"./reordenar-classes":293,"./texto-objeto":294,"./tuplas":295,"./verificacao-tipo-explicito":296,"browser-process-hrtime":533}],289:[function(require,module,exports){
+},{"../avaliador-sintatico":77,"../bibliotecas/primitivas-dicionario":86,"../bibliotecas/primitivas-numero":87,"../bibliotecas/primitivas-texto":88,"../bibliotecas/primitivas-tupla":89,"../bibliotecas/primitivas-vetor":90,"../construtos":124,"../declaracoes":174,"../excecoes":198,"../inferenciador":208,"../lexador":312,"../lexador/simbolo":320,"../quebras":321,"../tipos-de-dados/delegua":322,"../tipos-de-dados/primitivos":324,"../tipos-de-simbolos/delegua":327,"./aritmetica":262,"./conversao-tipos":265,"./encadear":266,"./espaco-memoria":267,"./estruturas":277,"./estruturas/metodo-primitiva":279,"./pares-dicionario":291,"./pilha-escopos-execucao":292,"./reordenar-classes":293,"./texto-objeto":294,"./tuplas":295,"./verificacao-tipo-explicito":296,"browser-process-hrtime":533}],289:[function(require,module,exports){
 "use strict";
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -38193,7 +38368,6 @@ const indices_vetor_1 = require("./indices-vetor");
 const conversao_tipos_1 = require("./conversao-tipos");
 const tuplas_1 = require("./tuplas");
 const pares_dicionario_1 = require("./pares-dicionario");
-const conversao_tipos_2 = require("./conversao-tipos");
 const construtos_1 = require("../construtos");
 const estruturas_1 = require("./estruturas");
 const interpretador_base_1 = require("./interpretador-base");
@@ -38325,9 +38499,6 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         }
         return objeto;
     }
-    serializarSemEspacos(objeto, visitados = new Set()) {
-        return this.serializarComTuplas(objeto, visitados, (texto) => texto.replace(/,\s+/g, ',').replace(/:\s+/g, ':'));
-    }
     /**
      * Escreve uma tupla, qualquer que seja sua espécie (`TuplaN`, `Dupla`,
      * `Trio` etc.). Textos são escritos entre aspas, como em `("a", 1)` (issue #1509).
@@ -38344,23 +38515,57 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         return `(${elementosTexto.join(', ')})`;
     }
     /**
-     * Serializa um objeto como JSON, mas com tuplas em sua forma de escrita,
-     * `(1, 2)`, e não com sua estrutura interna (issue #1509).
-     * @param {unknown} objeto O objeto.
+     * Formata um dicionário com espaço após `:` e `,`, coerente com vetores e
+     * tuplas (issue #1557), mantendo tuplas em sua forma de escrita `(1, 2)`.
+     * @param {Record<string, unknown>} objeto O dicionário.
      * @param {Set<unknown>} visitados Estruturas já em escrita, para a guarda de recursão.
-     * @param {(texto: string) => string} ajustarJson Ajuste opcional do JSON, antes de as tuplas serem inseridas.
-     * @returns {string} O objeto como texto.
+     * @returns {string} O dicionário como texto.
      */
-    serializarComTuplas(objeto, visitados, ajustarJson = (texto) => texto) {
-        const tuplas = [];
-        const json = JSON.stringify(objeto, (_chave, valor) => {
-            if ((0, tuplas_1.ehTupla)(valor)) {
-                tuplas.push(this.paraTextoTupla(valor, visitados));
-                return `\u0000tupla${tuplas.length - 1}\u0000`;
+    paraTextoDicionario(objeto, visitados = new Set()) {
+        if (visitados.has(objeto)) {
+            return '{...}';
+        }
+        visitados.add(objeto);
+        const entradas = [];
+        for (const propriedade in objeto) {
+            let valor = objeto[propriedade];
+            if (valor === undefined) {
+                continue;
             }
-            return valor;
-        });
-        return ajustarJson(json).replace(/"\\u0000tupla(\d+)\\u0000"/g, (_trecho, indice) => tuplas[Number(indice)]);
+            if (typeof valor === primitivos_1.default.BOOLEANO) {
+                valor = valor ? 'verdadeiro' : 'falso';
+            }
+            if (valor instanceof estruturas_1.ReferenciaMontao ||
+                (valor !== null &&
+                    typeof valor === 'object' &&
+                    Object.prototype.hasOwnProperty.call(valor, 'tipo'))) {
+                valor = this.resolverValor(valor);
+            }
+            entradas.push(`${JSON.stringify(propriedade)}: ${this.paraTextoValorDicionario(valor, visitados)}`);
+        }
+        visitados.delete(objeto);
+        return `{${entradas.join(', ')}}`;
+    }
+    paraTextoValorDicionario(valor, visitados) {
+        if (valor === null) {
+            return 'null';
+        }
+        if ((0, tuplas_1.ehTupla)(valor)) {
+            return this.paraTextoTupla(valor, visitados);
+        }
+        if (valor instanceof estruturas_1.Caractere) {
+            return JSON.stringify(valor.conteudo);
+        }
+        if (Array.isArray(valor)) {
+            return this.paraTexto(valor, visitados);
+        }
+        if (typeof valor === 'object') {
+            if (typeof valor.toJSON === 'function') {
+                return JSON.stringify(valor);
+            }
+            return this.paraTextoDicionario(valor, visitados);
+        }
+        return JSON.stringify(valor);
     }
     paraTexto(objeto, visitados = new Set()) {
         if (objeto === null || objeto === undefined)
@@ -38442,7 +38647,10 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
                     continue;
                 }
                 if (typeof elemento === 'object') {
-                    retornoVetor += `${this.serializarSemEspacos(elemento, visitados)}, `;
+                    retornoVetor +=
+                        elemento === null
+                            ? 'null, '
+                            : `${this.paraTextoDicionario(elemento, visitados)}, `;
                     continue;
                 }
                 retornoVetor +=
@@ -38458,26 +38666,14 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
             return retornoVetor;
         }
         if (typeof objeto === primitivos_1.default.OBJETO) {
-            const objetoEscrita = {};
-            for (const propriedade in objeto) {
-                let valor = objeto[propriedade];
-                if (typeof valor === primitivos_1.default.BOOLEANO) {
-                    valor = valor ? 'verdadeiro' : 'falso';
-                }
-                if (valor instanceof estruturas_1.ReferenciaMontao ||
-                    (valor?.hasOwnProperty && valor?.hasOwnProperty('tipo'))) {
-                    valor = this.resolverValor(valor);
-                }
-                objetoEscrita[propriedade] = valor;
-            }
-            return this.serializarComTuplas(objetoEscrita, visitados);
+            return this.paraTextoDicionario(objeto, visitados);
         }
         switch (objeto.constructor) {
             case Object:
                 if ('tipo' in objeto) {
                     switch (objeto.tipo) {
                         case 'dicionário':
-                            return JSON.stringify(objeto.valor);
+                            return this.paraTextoDicionario(objeto.valor, visitados);
                         default:
                             return objeto.valor;
                     }
@@ -38487,6 +38683,11 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
     }
     avaliacaoDeclaracaoVarOuConst(declaracao) {
         if (declaracao.inicializador == null) {
+            if (declaracao instanceof declaracoes_1.Var &&
+                declaracao.tipoExplicito &&
+                (0, conversao_tipos_1.ehTipoEscalarNaoAnulavel)(declaracao.tipo)) {
+                return (0, conversao_tipos_1.valorPadraoParaTipo)(declaracao.tipo);
+            }
             return null;
         }
         return (0, encadear_1.encadear)(this.avaliar(declaracao.inicializador), (valorOuOutraVariavel) => {
@@ -39048,7 +39249,7 @@ class Interpretador extends interpretador_base_1.InterpretadorBase {
         for (const prop of declaracao.propriedades) {
             if (prop.estatico || declaracao.classeEstatica) {
                 // Propriedade estática sem valor começa com o valor padrão do tipo (issue #1512).
-                membrosEstaticos[prop.nome.lexema] = (0, conversao_tipos_2.valorPadraoParaTipo)(prop.tipo);
+                membrosEstaticos[prop.nome.lexema] = (0, conversao_tipos_1.valorPadraoParaTipo)(prop.tipo);
             }
             if (prop.acesso && prop.acesso !== 'publico') {
                 acessoPropriedades[prop.nome.lexema] = prop.acesso;
@@ -40334,6 +40535,9 @@ class PilhaEscoposExecucao {
             };
         }
         if (valor === null || valor === undefined) {
+            if ((0, conversao_tipos_1.ehTipoEscalarNaoAnulavel)(variavel.tipo)) {
+                throw new excecoes_1.ErroEmTempoDeExecucao(simbolo, `Variável '${simbolo.lexema}' é do tipo '${variavel.tipo}' e não pode receber um valor do tipo 'nulo'.`);
+            }
             return { valor: null, tipo: variavel.tipo, imutavel: false, tipoExplicito: true };
         }
         if ((0, conversao_tipos_1.ehTipoComposto)(variavel.tipo)) {
@@ -40742,7 +40946,7 @@ const compatibilidade_classes_1 = require("./compatibilidade-classes");
 const conversao_tipos_1 = require("./conversao-tipos");
 /**
  * Verifica se um valor (já resolvido) é compatível com um tipo explícito escalar
- * ou de classe (issues #1505, #1537, #1546). Retorna a mensagem de erro se houver
+ * ou de classe (issues #1505, #1537, #1546, #1554). Retorna a mensagem de erro se houver
  * incompatibilidade, ou `undefined` se o valor for aceito.
  * @param {string} nomeAlvo O nome da variável ou constante.
  * @param {string} tipo O tipo anotado.
@@ -40753,10 +40957,17 @@ const conversao_tipos_1 = require("./conversao-tipos");
  * @returns {string | undefined} A mensagem de erro, ou `undefined` se compatível.
  */
 function descreverIncompatibilidadeTipoExplicito(nomeAlvo, tipo, valor, descricao, buscarClasse, apenasTiposVerificaveisEmExecucao = false) {
-    if (valor === null || valor === undefined || tipo === 'qualquer') {
+    if (tipo === 'qualquer') {
         return undefined;
     }
-    const compativelComClasse = (0, compatibilidade_classes_1.valorCompativelComTipoClasse)(tipo, valor, buscarClasse);
+    if (valor === null || valor === undefined) {
+        if ((0, conversao_tipos_1.ehTipoEscalarNaoAnulavel)(tipo)) {
+            return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo 'nulo'.`;
+        }
+        return undefined;
+    }
+    const tipoBase = (0, conversao_tipos_1.removerAnulabilidade)(tipo);
+    const compativelComClasse = (0, compatibilidade_classes_1.valorCompativelComTipoClasse)(tipoBase, valor, buscarClasse);
     if (compativelComClasse === true) {
         return undefined;
     }
@@ -40764,13 +40975,13 @@ function descreverIncompatibilidadeTipoExplicito(nomeAlvo, tipo, valor, descrica
         const tipoDoValor = (0, compatibilidade_classes_1.nomeClasseDoValor)(valor) ?? (0, inferenciador_1.inferirTipoVariavel)(valor);
         return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
     }
-    if (apenasTiposVerificaveisEmExecucao && !conversao_tipos_1.tiposVerificaveisEmExecucao.includes(tipo)) {
+    if (apenasTiposVerificaveisEmExecucao && !conversao_tipos_1.tiposVerificaveisEmExecucao.includes(tipoBase)) {
         return undefined;
     }
     // Um texto de uma letra é aceito por uma variável `caractere` (issue #1537).
-    const valorVerificado = (0, conversao_tipos_1.textoUnicoParaCaractere)(tipo, valor);
+    const valorVerificado = (0, conversao_tipos_1.textoUnicoParaCaractere)(tipoBase, valor);
     const tipoDoValor = (0, compatibilidade_classes_1.nomeClasseDoValor)(valorVerificado) ?? (0, inferenciador_1.inferirTipoVariavel)(valorVerificado);
-    if (!(0, conversao_tipos_1.tiposCompativeis)(tipo, tipoDoValor)) {
+    if (!(0, conversao_tipos_1.tiposCompativeis)(tipoBase, tipoDoValor)) {
         return `${descricao} '${nomeAlvo}' é do tipo '${tipo}' e não pode receber um valor do tipo '${tipoDoValor}'.`;
     }
     return undefined;
@@ -43907,8 +44118,27 @@ class Lexador extends lexador_base_1.LexadorBase {
                 this.avancar();
             }
         }
+        if (this.simboloAtual() === 'e' || this.simboloAtual() === 'E') {
+            this.avancar();
+            if (this.simboloAtual() === '+' || this.simboloAtual() === '-') {
+                this.avancar();
+            }
+            if (!this.eDigito(this.simboloAtual())) {
+                const numeroInvalido = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
+                this.erros.push({
+                    linha: this.linha + 1,
+                    caractere: this.simboloAnterior(),
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`
+                });
+                return;
+            }
+            while (this.eDigito(this.simboloAtual())) {
+                this.avancar();
+            }
+        }
         const numeroCompleto = this.codigo[this.linha].substring(this.inicioSimbolo, this.atual);
-        this.adicionarSimbolo(delegua_1.default.NUMERO, parseFloat(numeroCompleto), numeroCompleto.includes('.'));
+        const valorNumerico = parseFloat(numeroCompleto);
+        this.adicionarSimbolo(delegua_1.default.NUMERO, valorNumerico, numeroCompleto.includes('.') || !Number.isInteger(valorNumerico));
     }
     analisarTexto(delimitador = '"') {
         let valor = '';
@@ -44758,6 +44988,24 @@ class MicroLexador {
         }
         if (this.codigo[this.atual] == '.' && this.eDigito(this.codigo[this.atual + 1])) {
             this.atual++;
+            while (this.eDigito(this.codigo[this.atual])) {
+                this.atual++;
+            }
+        }
+        if (this.codigo[this.atual] === 'e' || this.codigo[this.atual] === 'E') {
+            this.atual++;
+            if (this.codigo[this.atual] === '+' || this.codigo[this.atual] === '-') {
+                this.atual++;
+            }
+            if (!this.eDigito(this.codigo[this.atual])) {
+                const numeroInvalido = this.codigo.substring(this.inicioSimbolo, this.atual);
+                this.erros.push({
+                    linha: 1,
+                    caractere: this.codigo[this.atual - 1],
+                    mensagem: `Literal numérico inválido: ${numeroInvalido}`,
+                });
+                return;
+            }
             while (this.eDigito(this.codigo[this.atual])) {
                 this.atual++;
             }
